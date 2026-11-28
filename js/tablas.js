@@ -1,5 +1,5 @@
 // ==========================================
-// TABLAS DEL SISTEMA (tablas paramétricas del diagrama de clases)
+// TABLAS PARAMÉTRICAS del diagrama de clases
 // Un mismo ABM genérico para todas: cada tabla se describe en TABLAS_SISTEMA (campos, cómo contar sus usos y,
 // si los registros guardan el nombre en vez del id, cómo propagar un cambio de nombre).
 // Se usa en tablas.html y también desde otras pantallas para el alta rápida ("+") de una fila
@@ -16,6 +16,32 @@ function renombrarEnRegistros(listas, campo, viejo, nuevo) {
 
 const TABLAS_SISTEMA = [
     // ---------- Clientes, proveedores y empleados ----------
+    {
+        clave: 'empleados', slug: 'empleados', grupo: 'Personas', titulo: 'Empleados', singular: 'Empleado', entidad: 'Empleado', icono: 'id-card',
+        filas: () => listaEmpleados, id: 'legajo', nombre: f => f.nombreCompleto || `${f.nombre || ''} ${f.apellido || ''}`.trim(), Clase: Empleado,
+        campos: [
+            { k: 'nombre', label: 'Nombre', tipo: 'texto' }, { k: 'apellido', label: 'Apellido', tipo: 'texto' },
+            { k: 'tipo_documento', label: 'Tipo de documento', tipo: 'lista', opciones: () => dbTiposDocumento.map(d => [d.tipo, d.tipo]) },
+            { k: 'numero_documento', label: 'Número de documento', tipo: 'texto' },
+            { k: 'fecha_nacimiento', label: 'Fecha de nacimiento', tipo: 'fecha' },
+            { k: 'calleObj', label: 'Calle', tipo: 'calle', opciones: () => dbCalles.map(c => [c.id_calle, `${c.nombre} (${(dbLocalidades.find(l => l.id_localidad === c.id_localidad) || {}).nombre || '-'})`]) }, { k: 'altura', label: 'Altura', tipo: 'texto' },
+            { k: 'telefono', label: 'Teléfono', tipo: 'texto' }, { k: 'email', label: 'Correo electrónico', tipo: 'texto' },
+            { k: 'cargo', label: 'Cargo', tipo: 'texto' }, { k: 'fecha_ingreso', label: 'Fecha de ingreso', tipo: 'fecha' },
+            { k: 'sueldo', label: 'Sueldo', tipo: 'decimal' },
+            { k: 'turno', label: 'Turno', tipo: 'lista', opciones: () => [['Mañana', 'Mañana'], ['Tarde', 'Tarde'], ['Noche', 'Noche']] },
+            { k: 'fecha_alta', label: 'Fecha de alta', tipo: 'fecha' },
+            { k: 'estado_activo', label: 'Activo', tipo: 'booleano' }
+        ],
+        usos: f => {
+            const nombre = f.nombreCompleto;
+            return contar(listaPedidos, p => p.empleado === nombre)
+                + contar(listaOrdenesProduccion, o => o.id_empleado === nombre)
+                + contar(listaOrdenesMantenimiento, o => o.id_empleado === nombre)
+                + contar(listaComprobantesCompraProveedor, c => c.empleado === nombre)
+                + contar(listaComprobantesPagoProveedor, c => c.empleado === nombre);
+        },
+        crear: v => new Empleado(v.nombre, v.apellido, v.tipo_documento, v.numero_documento, v.fecha_nacimiento, v.calleObj, v.altura, v.telefono, v.email, numEmpleadoContador++, v.cargo, v.fecha_ingreso, v.sueldo, v.fecha_alta, v.turno, [], v.estado_activo)
+    },
     {
         clave: 'tiposIva', slug: 'tipos-iva', grupo: 'Personas', titulo: 'Tipos de IVA', singular: 'Tipo de IVA', entidad: 'Tipo_Iva', icono: 'percent',
         filas: () => dbTiposIva, id: 'id_tipo_iva', nombre: f => f.nombre_tipo_iva,
@@ -180,6 +206,7 @@ function filaProtegida(tabla, fila) {
 
 function valorCampoTexto(campo, fila) {
     const v = fila[campo.k];
+    if (campo.tipo === 'calle') return v ? `${v.nombre || ''} ${(v.id_localidad && (dbLocalidades.find(l => l.id_localidad === v.id_localidad) || {}).nombre) || ''}`.trim() : '-';
     if (campo.tipo === 'fk') {
         const op = campo.opciones().find(([id]) => id === v);
         return op ? op[1] : '-';
@@ -203,7 +230,7 @@ function asegurarModalParametrico() {
                 <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100">
                     <div>
                         <h3 id="titulo-modal-parametrico" class="text-lg font-bold text-slate-900"></h3>
-                        <p id="subtitulo-modal-parametrico" class="text-xs text-slate-400 font-mono"></p>
+                        <p id="subtitulo-modal-parametrico" class="hidden text-xs text-slate-400 font-mono"></p>
                     </div>
                     <button type="button" onclick="cerrarModalParametrico()" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
                 </div>
@@ -224,18 +251,19 @@ function inputCampoParametrico(campo, fila, protegida) {
         return `<label class="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" id="${id}" ${valor === false ? '' : 'checked'} class="w-4 h-4 accent-red-600"> ${campo.label}</label>`;
     }
     let control;
-    if (campo.tipo === 'fk' || campo.tipo === 'lista') {
+    if (campo.tipo === 'fk' || campo.tipo === 'lista' || campo.tipo === 'calle') {
         const opciones = campo.opciones();
+        const valorSelect = campo.tipo === 'calle' ? valor?.id_calle : valor;
         control = `<div class="flex gap-2">
             <select id="${id}" required class="${base}">
-                <option value="" disabled ${valor === undefined ? 'selected' : ''}>Elegí una opción</option>
-                ${opciones.map(([v, t]) => `<option value="${v}" ${v === valor ? 'selected' : ''}>${t}</option>`).join('')}
+                <option value="" disabled ${valorSelect === undefined ? 'selected' : ''}>Elegí una opción</option>
+                ${opciones.map(([v, t]) => `<option value="${v}" ${String(v) === String(valorSelect) ? 'selected' : ''}>${t}</option>`).join('')}
             </select>
             ${campo.altaRapida ? `<button type="button" onclick="altaRapidaDesdeCampo('${campo.altaRapida}', '${id}')" title="Agregar ${tablaSistema(campo.altaRapida).singular.toLowerCase()}" class="shrink-0 w-10 border border-slate-300 rounded-lg text-red-600 hover:bg-red-50 flex items-center justify-center"><i data-lucide="plus" class="w-4 h-4"></i></button>` : ''}
         </div>`;
     } else {
-        const tipoInput = campo.tipo === 'numero' ? 'number' : 'text';
-        control = `<input id="${id}" type="${tipoInput}" required ${campo.max ? `maxlength="${campo.max}"` : ''} ${campo.tipo === 'numero' ? 'min="0" step="1"' : ''}
+        const tipoInput = campo.tipo === 'fecha' ? 'date' : ['numero', 'decimal'].includes(campo.tipo) ? 'number' : 'text';
+        control = `<input id="${id}" type="${tipoInput}" required ${campo.max ? `maxlength="${campo.max}"` : ''} ${['numero', 'decimal'].includes(campo.tipo) ? `min="0" step="${campo.tipo === 'decimal' ? '0.01' : '1'}"` : ''}
             value="${valor ?? ''}" ${protegida && campo === tablaEnFormulario.campos.find(c => c.tipo === 'texto') ? 'disabled' : ''} class="${base} disabled:bg-slate-100 disabled:text-slate-500">`;
     }
     return `<div>
@@ -257,7 +285,6 @@ function abrirFormularioParametrico(tabla, fila, alGuardar) {
     alGuardarFilaParametrica = alGuardar || null;
     const protegida = fila && filaProtegida(tabla, fila);
     document.getElementById('titulo-modal-parametrico').textContent = `${fila ? 'Editar' : 'Agregar'} ${tabla.singular}`;
-    document.getElementById('subtitulo-modal-parametrico').textContent = fila ? `${tabla.entidad} · ${tabla.id} = ${fila[tabla.id]}` : tabla.entidad;
     document.getElementById('campos-modal-parametrico').innerHTML =
         tabla.campos.map(c => inputCampoParametrico(c, fila, protegida)).join('') +
         (protegida ? `<p class="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2.5 flex gap-2"><i data-lucide="lock" class="w-3.5 h-3.5 shrink-0 mt-0.5"></i>El nombre de esta fila lo usa la lógica del sistema, por eso no se puede cambiar.</p>` : '');
@@ -266,7 +293,6 @@ function abrirFormularioParametrico(tabla, fila, alGuardar) {
     const primero = document.querySelector('#campos-modal-parametrico input:not([disabled]):not([type=checkbox]), #campos-modal-parametrico select');
     if (primero) primero.focus();
 }
-
 function cerrarModalParametrico() {
     document.getElementById('modal-tabla-parametrica').classList.add('hidden');
     pilaAltasRapidas.length = 0;
@@ -275,7 +301,8 @@ function cerrarModalParametrico() {
 function leerCampoParametrico(campo) {
     const el = document.getElementById(`param-${campo.k}`);
     if (campo.tipo === 'booleano') return el.checked;
-    if (campo.tipo === 'fk' || campo.tipo === 'numero') return el.value === '' ? NaN : Number(el.value);
+    if (campo.tipo === 'fk' || campo.tipo === 'numero' || campo.tipo === 'decimal') return el.value === '' ? NaN : Number(el.value);
+    if (campo.tipo === 'calle') return dbCalles.find(c => String(c.id_calle) === el.value);
     return el.value.trim();
 }
 
@@ -304,9 +331,10 @@ function guardarFilaParametrica() {
         Object.assign(fila, valores);
         if (tabla.renombrar && nombreViejo !== tabla.nombre(fila)) tabla.renombrar(nombreViejo, tabla.nombre(fila));
     } else {
-        const nuevoId = Math.max(0, ...tabla.filas().map(f => Number(f[tabla.id]) || 0)) + 1;
-        fila = { [tabla.id]: nuevoId, ...valores };
-        if (tabla.Clase) fila = Object.setPrototypeOf(fila, tabla.Clase.prototype);
+        const nuevoId = Math.max(0, ...tabla.filas().map(f => Number(String(f[tabla.id]).replace(/\D/g, '')) || 0)) + 1;
+        fila = tabla.crear ? tabla.crear(valores) : { [tabla.id]: nuevoId, ...valores };
+        if (tabla.crear && fila[tabla.id] === undefined) fila[tabla.id] = nuevoId;
+        if (tabla.Clase && !tabla.crear) fila = Object.setPrototypeOf(fila, tabla.Clase.prototype);
         tabla.filas().push(fila);
     }
     guardarDatos();
@@ -388,7 +416,6 @@ function renderizarTablaSistema() {
     const tabla = tablaSistemaActual;
     renderizarMenuTablasSistema();
     document.getElementById('titulo-tabla-sistema').textContent = tabla.titulo;
-    document.getElementById('entidad-tabla-sistema').textContent = tabla.entidad;
     document.getElementById('texto-boton-agregar-tabla').textContent = 'Agregar';
     document.getElementById('texto-boton-agregar-tabla').parentElement.title = `Agregar ${tabla.singular.toLowerCase()}`;
     document.getElementById('encabezado-tabla-sistema').innerHTML = `
@@ -432,8 +459,5 @@ function initPaginaTablas() {
     const slug = (window.location.hash || '').replace('#', '');
     const pedida = TABLAS_SISTEMA.find(t => t.slug === slug);
     if (pedida) tablaSistemaActual = pedida;
-    // El submenú resalta "Tablas paramétricas" (#parametricas); la tabla pedida por link ya quedó elegida.
-    history.replaceState(null, '', '#parametricas');
-    actualizarSubnavActivo();
     renderizarTablaSistema();
 }

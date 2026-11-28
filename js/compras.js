@@ -4,7 +4,7 @@
 // Mismo patrón que Ventas (Presupuesto -> Pedido), aplicado a Proveedores / Materias Primas.
 // ==========================================
 
-const SUBVISTAS_COMPRAS = ['ordenes-compra', 'registrar-orden-compra', 'detalle-orden-compra', 'presupuestos-proveedor', 'registrar-presupuesto-proveedor', 'presupuesto-proveedor-detalle', 'remitos', 'registrar-remito', 'detalle-remito'];
+const SUBVISTAS_COMPRAS = ['ordenes-compra', 'registrar-orden-compra', 'detalle-orden-compra', 'presupuestos-proveedor', 'registrar-presupuesto-proveedor', 'presupuesto-proveedor-detalle', 'remitos', 'registrar-remito', 'detalle-remito', 'comprobantes-compra', 'registrar-comprobante-compra-proveedor', 'comprobantes-pago', 'registrar-comprobante-pago-proveedor', 'comprobante-proveedor-detalle'];
 function mostrarSubvistaCompras(subvista) {
     SUBVISTAS_COMPRAS.forEach(v => document.getElementById(`vista-${v}`).classList.add('hidden'));
     const vistaDestino = document.getElementById(`vista-${subvista}`);
@@ -27,6 +27,14 @@ function irASubvistaDesdeHashCompras() {
     } else if (hash === 'remitos') {
         renderizarTablaRemitos();
         mostrarSubvistaCompras('remitos');
+    } else if (hash === 'comprobantes-compra') {
+        renderizarComprobantesProveedor('compra'); mostrarSubvistaCompras('comprobantes-compra');
+    } else if (hash === 'comprobantes-pago') {
+        renderizarComprobantesProveedor('pago'); mostrarSubvistaCompras('comprobantes-pago');
+    } else if (hash === 'registrar-comprobante-compra') {
+        resetFormularioComprobanteProveedor('compra'); mostrarSubvistaCompras('registrar-comprobante-compra-proveedor');
+    } else if (hash === 'registrar-comprobante-pago') {
+        resetFormularioComprobanteProveedor('pago'); mostrarSubvistaCompras('registrar-comprobante-pago-proveedor');
     } else if (hash === 'registrar-remito') {
         resetFormularioRemito();
         mostrarSubvistaCompras('registrar-remito');
@@ -100,7 +108,11 @@ function guardarProveedorDesdeCompras() {
     listaProveedores.unshift(nuevo);
     guardarDatos();
 
-    elegirProveedorPresupuesto(listaProveedores.indexOf(nuevo));
+    const formularioCompraVisible = !document.getElementById('vista-registrar-comprobante-compra-proveedor').classList.contains('hidden');
+    const formularioPagoVisible = !document.getElementById('vista-registrar-comprobante-pago-proveedor').classList.contains('hidden');
+    if (formularioCompraVisible) elegirProveedorComprobante('compra', nuevo.numero_documento);
+    else if (formularioPagoVisible) elegirProveedorComprobante('pago', nuevo.numero_documento);
+    else elegirProveedorPresupuesto(listaProveedores.indexOf(nuevo));
     cerrarModalNuevoProveedor();
 }
 
@@ -1322,6 +1334,167 @@ function verDetalleRemito(id) {
         </div>` : ''}`;
     mostrarSubvistaCompras('detalle-remito');
     lucide.createIcons();
+}
+
+// ==========================================
+// COMPROBANTES DE COMPRA Y PAGO A PROVEEDORES
+// ==========================================
+const archivoComprobanteProveedorActual = { compra: null, pago: null };
+let ordenComprobantesProveedor = { compra: 'asc', pago: 'asc' };
+function irARegistrarComprobanteProveedor(tipo) {
+    resetFormularioComprobanteProveedor(tipo);
+    const hash = tipo === 'compra' ? 'registrar-comprobante-compra' : 'registrar-comprobante-pago';
+    mostrarSubvistaCompras(`registrar-comprobante-${tipo}-proveedor`);
+    if (window.location.hash !== `#${hash}`) window.location.hash = hash;
+}
+function volverAComprobantesProveedor(tipo) {
+    const hash = tipo === 'compra' ? 'comprobantes-compra' : 'comprobantes-pago';
+    renderizarComprobantesProveedor(tipo); mostrarSubvistaCompras(hash);
+    if (window.location.hash !== `#${hash}`) window.location.hash = hash;
+}
+function resetFormularioComprobanteProveedor(tipo) {
+    const prefijo = tipo === 'compra' ? 'cpcomp' : 'cppago';
+    [`${prefijo}-proveedor`, `${prefijo}-proveedor-id`, `${prefijo}-fecha`, `${prefijo}-total`].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+    document.getElementById(`${prefijo}-fecha`).value = new Date().toISOString().slice(0, 10);
+    document.getElementById(`${prefijo}-empleado`).textContent = usuarioInternoActual?.nombre || '-';
+    document.getElementById(`${prefijo}-ficha-proveedor`).classList.add('hidden');
+    document.getElementById(`${prefijo}-archivo-nombre`).textContent = '';
+    document.getElementById(`${prefijo}-archivo`).value = '';
+    archivoComprobanteProveedorActual[tipo] = null;
+    if (tipo === 'pago') { document.getElementById('cppago-compra').value = ''; document.getElementById('cppago-compra-id').value = ''; document.getElementById('cppago-compras').innerHTML = ''; }
+}
+function filtrarProveedorComprobante(tipo) {
+    const prefijo = tipo === 'compra' ? 'cpcomp' : 'cppago';
+    const termino = normalizarTexto(document.getElementById(`${prefijo}-proveedor`).value).trim();
+    document.getElementById(`${prefijo}-proveedor-id`).value = '';
+    const opciones = document.getElementById(`${prefijo}-proveedor-opciones`);
+    const lista = listaProveedores.filter(p => p.estado_activo && (!termino || normalizarTexto(`${p.nombreMostrado} ${p.numero_documento}`).includes(termino)));
+    opciones.innerHTML = lista.map(p => `<button type="button" onmousedown="event.preventDefault();elegirProveedorComprobante('${tipo}','${p.numero_documento}')" class="block w-full text-left px-3 py-2 text-sm hover:bg-slate-100">${p.nombreMostrado} · ${p.documentoCompleto}</button>`).join('') || '<p class="p-3 text-xs text-slate-400">Sin resultados.</p>';
+    opciones.classList.remove('hidden');
+}
+function elegirProveedorComprobante(tipo, documento) {
+    const p = listaProveedores.find(x => String(x.numero_documento) === String(documento)); if (!p) return;
+    const prefijo = tipo === 'compra' ? 'cpcomp' : 'cppago';
+    document.getElementById(`${prefijo}-proveedor`).value = p.nombreMostrado;
+    document.getElementById(`${prefijo}-proveedor-id`).value = documento;
+    document.getElementById(`${prefijo}-proveedor-opciones`).classList.add('hidden');
+    const ficha = document.getElementById(`${prefijo}-ficha-proveedor`);
+    ficha.innerHTML = `<div class="grid sm:grid-cols-2 gap-2"><p><b>Proveedor:</b> ${p.nombreMostrado}</p><p><b>Documento:</b> ${p.documentoCompleto}</p><p><b>Rubro:</b> ${p.rubro || '-'}</p></div>`; ficha.classList.remove('hidden');
+    if (tipo === 'pago') {
+        const compras = listaComprobantesCompraProveedor.filter(c => c.proveedorObj?.numero_documento === p.numero_documento);
+        document.getElementById('cppago-compras').innerHTML = compras.map(c => `<option value="${formatearIdentificador('COMP-PROV', String(c.id).padStart(4, '0'))} · ${c.fecha_emision} · $ ${Number(c.total).toLocaleString()}" data-id="${c.id}"></option>`).join('');
+        document.getElementById('cppago-compra').value = ''; document.getElementById('cppago-compra-id').value = '';
+    }
+}
+function seleccionarCompraPagoProveedor() {
+    const valor = document.getElementById('cppago-compra').value;
+    const compra = listaComprobantesCompraProveedor.find(c => `${formatearIdentificador('COMP-PROV', String(c.id).padStart(4, '0'))} · ${c.fecha_emision} · $ ${Number(c.total).toLocaleString()}` === valor);
+    document.getElementById('cppago-compra-id').value = compra ? compra.id : '';
+    if (compra) document.getElementById('cppago-total').value = compra.total;
+}
+function elegirArchivoComprobanteProveedor(tipo, input) {
+    const archivo = input.files[0]; input.value = ''; if (!archivo) return;
+    leerArchivoAdjunto(archivo, true).then(adjunto => { archivoComprobanteProveedorActual[tipo] = adjunto; document.getElementById(`${tipo === 'compra' ? 'cpcomp' : 'cppago'}-archivo-nombre`).textContent = adjunto.nombre; }).catch(error => alert(error.message));
+}
+function abrirAdjuntoComprobanteProveedor(tipo, id) {
+    const lista = tipo === 'compra' ? listaComprobantesCompraProveedor : listaComprobantesPagoProveedor;
+    abrirArchivoAdjunto(lista.find(c => c.id === id)?.archivo);
+}
+function guardarComprobanteProveedor(tipo) {
+    const prefijo = tipo === 'compra' ? 'cpcomp' : 'cppago';
+    const proveedor = listaProveedores.find(p => String(p.numero_documento) === document.getElementById(`${prefijo}-proveedor-id`).value);
+    const fecha = document.getElementById(`${prefijo}-fecha`).value;
+    const total = Number(document.getElementById(`${prefijo}-total`).value);
+    const archivo = archivoComprobanteProveedorActual[tipo];
+    if (!proveedor) return alert('Seleccioná un proveedor de las sugerencias.');
+    if (tipo === 'pago' && !document.getElementById('cppago-compra-id').value) return alert('Seleccioná un comprobante de compra del proveedor elegido.');
+    if (!fecha || !total || total <= 0) return alert('Completá la fecha y un total válido.');
+    if (!archivo) return alert('Adjuntá el comprobante en PDF.');
+    const ahora = new Date();
+    const registro = { id: tipo === 'compra' ? numComprobanteCompraProveedorContador++ : numComprobantePagoProveedorContador++, proveedorObj: proveedor, proveedor: proveedor.nombreMostrado, fecha_emision: fecha, total, empleado: usuarioInternoActual.nombre, archivo, fecha_registro: ahora.toISOString().slice(0, 10) };
+    if (tipo === 'pago') registro.id_comprobante_compra_proveedor = Number(document.getElementById('cppago-compra-id').value);
+    (tipo === 'compra' ? listaComprobantesCompraProveedor : listaComprobantesPagoProveedor).unshift(registro);
+    guardarDatos(); volverAComprobantesProveedor(tipo);
+}
+function ordenarComprobantesProveedor(tipo) { ordenComprobantesProveedor[tipo] = ordenComprobantesProveedor[tipo] === 'asc' ? 'desc' : 'asc'; renderizarComprobantesProveedor(tipo); }
+function renderizarComprobantesProveedor(tipo) {
+    const compra = tipo === 'compra'; const prefijo = compra ? 'cpcomp' : 'cppago';
+    const lista = compra ? listaComprobantesCompraProveedor : listaComprobantesPagoProveedor;
+    const tbody = document.getElementById(compra ? 'tabla-comprobantes-compra-proveedor' : 'tabla-comprobantes-pago-proveedor'); if (!tbody) return;
+    const buscar = sufijo => normalizarTexto(document.getElementById(`filtro-${prefijo}-${sufijo}`)?.value || '').trim();
+    const num = buscar('num'), prov = buscar('prov'), emp = buscar('emp'), compraNum = buscar('compra');
+    const fechaExacta = document.getElementById(`filtro-${prefijo}-fecha`)?.value || '';
+    const montoDesde = document.getElementById(`filtro-${prefijo}-min`)?.value || '';
+    const montoHasta = document.getElementById(`filtro-${prefijo}-max`)?.value || '';
+    const filtrados = lista.filter(c => {
+        const compraOrigen = listaComprobantesCompraProveedor.find(x => x.id === c.id_comprobante_compra_proveedor);
+        return (!num || String(c.id).includes(num)) &&
+            (!compraNum || (compraOrigen && String(compraOrigen.id).includes(compraNum))) &&
+            (!prov || normalizarTexto(c.proveedorObj?.nombreMostrado || c.proveedor).includes(prov)) &&
+            (!emp || normalizarTexto(c.empleado).includes(emp)) &&
+            coincideFechaExacta(fechaExacta, c.fecha_emision) && coincideRangoMonto(montoDesde, montoHasta, c.total);
+    }).sort((a,b) => (a.proveedorObj?.nombreMostrado || a.proveedor || '').localeCompare(b.proveedorObj?.nombreMostrado || b.proveedor || '', 'es') * (ordenComprobantesProveedor[tipo] === 'asc' ? 1 : -1));
+    const fechaHoy = new Date(); const esteMes = lista.filter(c => c.fecha_emision?.slice(0,7) === fechaHoy.toISOString().slice(0,7));
+    const set = (id, valor) => { const el = document.getElementById(id); if (el) el.textContent = valor; };
+    set(`kpi-${prefijo}-total`, lista.length); set(`kpi-${prefijo}-monto`, `$ ${lista.reduce((a,c)=>a+Number(c.total||0),0).toLocaleString()}`); set(`kpi-${prefijo}-proveedores`, new Set(lista.map(c=>c.proveedorObj?.numero_documento || c.proveedor)).size); set(`kpi-${prefijo}-mes`, esteMes.length);
+    tbody.innerHTML = filtrados.map(c => {
+        const fecha = c.fecha_emision ? new Date(c.fecha_emision + 'T00:00:00').toLocaleDateString('es-AR') : '-';
+        const compraOrigen = listaComprobantesCompraProveedor.find(x => x.id === c.id_comprobante_compra_proveedor);
+        const numero = formatearIdentificador(compra ? 'COMP-PROV' : 'PAGO-PROV', String(c.id).padStart(4, '0'));
+        const acciones = `<div class="flex items-center justify-start gap-1.5"><button type="button" onclick="verDetalleComprobanteProveedor('${tipo}',${c.id})" title="Ver comprobante" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition"><i data-lucide="eye" class="w-4 h-4"></i></button>${c.archivo ? `<button type="button" onclick="abrirAdjuntoComprobanteProveedor('${tipo}',${c.id})" title="Abrir PDF" class="p-2 rounded-lg text-red-600 hover:bg-red-50 transition"><i data-lucide="paperclip" class="w-4 h-4"></i></button>` : ''}</div>`;
+        return `<tr class="hover:bg-slate-50"><td class="px-6 py-4 font-semibold text-slate-900">${numero}</td>${compra ? '' : `<td class="px-6 py-4 text-slate-500">${compraOrigen ? formatearIdentificador('COMP-PROV', String(compraOrigen.id).padStart(4, '0')) : '-'}</td>`}<td class="px-6 py-4 text-slate-800">${c.proveedorObj?.nombreMostrado || c.proveedor || '-'}</td><td class="px-6 py-4 text-slate-500">${c.empleado || '-'}</td><td class="px-6 py-4 text-slate-500">${fecha}</td><td class="px-6 py-4 text-right font-medium whitespace-nowrap">$ ${Number(c.total).toLocaleString()}</td><td class="px-6 py-4">${acciones}</td></tr>`;
+    }).join('') || `<tr><td colspan="${compra ? 6 : 7}" class="px-6 py-10 text-center text-slate-400">No hay comprobantes con ese criterio.</td></tr>`;
+    lucide.createIcons();
+}
+
+let tipoComprobanteProveedorDetalleActual = 'compra';
+
+function construirHTMLComprobanteProveedor(tipo, comprobante) {
+    const proveedor = comprobante.proveedorObj;
+    const nombreProveedor = proveedor?.nombreMostrado || comprobante.proveedor || '-';
+    const numero = formatearIdentificador(tipo === 'compra' ? 'COMP-PROV' : 'PAGO-PROV', String(comprobante.id).padStart(4, '0'));
+    const fecha = comprobante.fecha_emision ? new Date(comprobante.fecha_emision + 'T00:00:00').toLocaleDateString('es-AR') : '-';
+    const importe = Number(comprobante.total || 0).toLocaleString('es-AR');
+    const compraOrigen = listaComprobantesCompraProveedor.find(c => c.id === comprobante.id_comprobante_compra_proveedor);
+    const ordenCompraOrigen = listaOrdenesCompra.find(oc => oc.id === comprobante.id_orden_compra_proveedor);
+
+    if (tipo === 'compra') {
+        return `<div class="space-y-6 text-slate-800">
+            <div class="grid grid-cols-[1fr_auto_1fr] gap-4 items-start border border-slate-300 p-4">
+                <div class="text-[11px] text-slate-700 space-y-0.5"><p class="font-bold text-sm">${proveedor?.razon_social || nombreProveedor}</p><p>${proveedor?.direccionCompleta || 'Domicilio del proveedor no registrado'}</p><p>Condición frente al IVA: ${proveedor?.condicion_iva || '-'}</p><p>CUIT: ${proveedor?.numero_documento || '-'}</p></div>
+                <div class="border border-slate-400 px-4 py-1 text-center"><p class="text-3xl font-bold leading-none">X</p><p class="text-[10px]">Interno</p></div>
+                <div class="text-right text-[11px] text-slate-700 space-y-0.5"><p class="text-sm font-bold">Comprobante de Compra</p><p>N°: ${numero}</p><p>Fecha de Emisión: ${fecha}</p><p>Cargado por: ${comprobante.empleado || '-'}</p></div>
+            </div>
+            <div class="border border-slate-200 p-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]"><p><b>Comprador:</b> ${DATOS_EMPRESA.razonSocial}</p><p><b>CUIT:</b> ${DATOS_EMPRESA.cuit}</p><p><b>Condición frente al IVA:</b> ${DATOS_EMPRESA.condicionIva}</p><p><b>Proveedor:</b> ${nombreProveedor}</p></div>
+            <table class="w-full text-xs text-left"><thead class="border-y border-slate-300 text-slate-700"><tr><th class="py-2">Fecha</th><th class="py-2">Concepto</th><th class="py-2 text-center">Cant.</th><th class="py-2 text-right">Precio Unitario</th><th class="py-2 text-right">% Bonif.</th><th class="py-2 text-right">Total</th></tr></thead><tbody>${(ordenCompraOrigen?.detalle?.length ? ordenCompraOrigen.detalle : [{ nombre: 'Compra a proveedor', cantidad: 1, precioUnitario: comprobante.total, subtotal: comprobante.total }]).map(item => `<tr class="border-b border-slate-200"><td class="py-3">${fecha}</td><td class="py-3">${item.nombre || item.descripcion || 'Compra a proveedor'}</td><td class="py-3 text-center">${item.cantidad || 1}</td><td class="py-3 text-right">$ ${Number(item.precioUnitario ?? item.precio_unitario ?? comprobante.total).toLocaleString('es-AR')}</td><td class="py-3 text-right">0</td><td class="py-3 text-right">$ ${Number(item.subtotal ?? comprobante.total).toLocaleString('es-AR')}</td></tr>`).join('')}</tbody></table>
+            <div class="border-t border-slate-300 pt-3 text-right"><p class="text-lg font-bold">Importe Total: ARS $ ${importe}</p></div>
+            <p class="text-[10px] text-slate-500 text-right">Representación interna de datos cargados. No reemplaza el comprobante fiscal adjunto.</p>
+        </div>`;
+    }
+
+    return `<div class="comprobante-pago-proveedor-documento border border-stone-300 p-6 sm:p-8 min-h-[680px] flex flex-col text-slate-800">
+        <div class="flex items-start justify-between border-b border-dotted border-stone-400 pb-5"><div class="flex items-center gap-3"><div class="w-10 h-10 flex items-center justify-center rounded-lg bg-red-50 text-red-700"><i data-lucide="warehouse" class="w-6 h-6"></i></div><p class="text-sm font-bold">${DATOS_EMPRESA.razonSocial}</p></div><div class="text-right"><h1 class="text-2xl font-serif uppercase tracking-wide">Recibo de Pago</h1><div class="mt-2 grid grid-cols-2 gap-x-5 text-[10px] uppercase text-slate-500"><span>Fecha</span><span>Número</span><b class="text-slate-700 normal-case">${fecha}</b><b class="text-slate-700 normal-case">${numero}</b></div></div></div>
+        <div class="py-5 border-b border-dotted border-stone-400"><h2 class="text-[10px] font-bold uppercase tracking-[0.18em] text-stone-500 mb-3">Información del Proveedor</h2><div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-[11px]"><p><b class="block text-stone-500 uppercase text-[9px]">Nombre</b>${nombreProveedor}</p><p><b class="block text-stone-500 uppercase text-[9px]">Documento</b>${proveedor?.documentoCompleto || '-'}</p><p><b class="block text-stone-500 uppercase text-[9px]">Dirección</b>${proveedor?.direccionCompleta || '-'}</p><p><b class="block text-stone-500 uppercase text-[9px]">Condición frente al IVA</b>${proveedor?.condicion_iva || '-'}</p><p><b class="block text-stone-500 uppercase text-[9px]">Registrado por</b>${comprobante.empleado || '-'}</p><p><b class="block text-stone-500 uppercase text-[9px]">CUIT de la empresa</b>${DATOS_EMPRESA.cuit}</p></div></div>
+        <div class="pt-5"><h2 class="text-[10px] font-bold uppercase tracking-[0.18em] text-stone-500 mb-3">Descripción</h2><table class="w-full text-xs"><thead class="border-b border-stone-400 text-[9px] uppercase tracking-widest text-stone-500"><tr><th class="py-2 text-left">Concepto</th><th class="py-2 text-center">Moneda</th><th class="py-2 text-right">Total</th></tr></thead><tbody><tr class="border-b border-stone-200"><td class="py-3">Pago del comprobante ${compraOrigen ? formatearIdentificador('COMP-PROV', String(compraOrigen.id).padStart(4, '0')) : 'de compra'}</td><td class="py-3 text-center text-stone-500">ARS</td><td class="py-3 text-right">${importe}</td></tr></tbody></table><div class="ml-auto mt-3 max-w-xs space-y-2 text-right text-xs"><p class="text-stone-500">Subtotal <b class="ml-8 text-slate-700">ARS ${importe}</b></p><p class="inline-block bg-stone-100 px-4 py-3"><span class="block text-[9px] uppercase text-stone-500">Total</span><b class="text-lg tracking-wide">ARS ${importe}</b></p></div></div>
+        <div class="mt-auto border-t border-stone-300 pt-4"><p class="text-[9px] font-bold uppercase tracking-widest text-stone-500">Observaciones</p><p class="text-[10px] text-slate-600">Pago registrado para ${compraOrigen ? formatearIdentificador('COMP-PROV', String(compraOrigen.id).padStart(4, '0')) : 'un comprobante de compra'}.</p><p class="mt-7 text-center font-serif italic text-sm">Gracias por su confianza.</p><p class="mt-1 text-center text-[9px] text-stone-500">Recibo interno de pago. No válido como factura.</p></div>
+    </div>`;
+}
+
+function verDetalleComprobanteProveedor(tipo, id) {
+    const lista = tipo === 'compra' ? listaComprobantesCompraProveedor : listaComprobantesPagoProveedor;
+    const comprobante = lista.find(c => c.id === id);
+    if (!comprobante) return;
+    tipoComprobanteProveedorDetalleActual = tipo;
+    document.getElementById('titulo-detalle-comprobante-proveedor').textContent = tipo === 'compra' ? 'Comprobante de Compra' : 'Comprobante de Pago';
+    document.getElementById('area-comprobante-proveedor').innerHTML = construirHTMLComprobanteProveedor(tipo, comprobante);
+    const btn = document.getElementById('detalle-comprobante-proveedor-archivo');
+    btn.classList.toggle('hidden', !comprobante.archivo);
+    btn.onclick = () => abrirAdjuntoComprobanteProveedor(tipo, id);
+    mostrarSubvistaCompras('comprobante-proveedor-detalle'); lucide.createIcons();
+}
+
+function volverDesdeDetalleComprobanteProveedor() {
+    volverAComprobantesProveedor(tipoComprobanteProveedorDetalleActual);
 }
 
 function initPaginaCompras() {

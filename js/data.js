@@ -1064,6 +1064,33 @@ function registrarComprobantePago({ comprobanteVenta, idMedioPago, condicionPago
 // ==========================================
 const CLAVE_ALMACENAMIENTO = 'fabricaPastasDB_v1';
 
+function crearPDFComprobanteEjemplo(nombre, proveedor, fecha, total) {
+    const limpiar = texto => String(texto).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7E]/g, '?').replace(/[\\()]/g, '\\$&');
+    const lineas = [
+        'COMPROBANTE DE EJEMPLO',
+        `Proveedor: ${proveedor}`,
+        `Fecha de emision: ${fecha}`,
+        `Total: $ ${Number(total).toLocaleString('en-US')}`,
+        'Documento demostrativo - no valido fiscalmente.'
+    ];
+    const contenido = `BT /F1 16 Tf 50 740 Td (${limpiar(lineas[0])}) Tj /F1 11 Tf 0 -32 Td (${limpiar(lineas[1])}) Tj 0 -22 Td (${limpiar(lineas[2])}) Tj 0 -22 Td (${limpiar(lineas[3])}) Tj 0 -40 Td (${limpiar(lineas[4])}) Tj ET`;
+    const objetos = [
+        '<< /Type /Catalog /Pages 2 0 R >>',
+        '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+        '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+        '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+        `<< /Length ${contenido.length} >>\nstream\n${contenido}\nendstream`
+    ];
+    let pdf = '%PDF-1.4\n';
+    const offsets = [0];
+    objetos.forEach((objeto, i) => { offsets.push(pdf.length); pdf += `${i + 1} 0 obj\n${objeto}\nendobj\n`; });
+    const posicionXref = pdf.length;
+    pdf += `xref\n0 ${objetos.length + 1}\n0000000000 65535 f \n`;
+    offsets.slice(1).forEach(offset => { pdf += `${String(offset).padStart(10, '0')} 00000 n \n`; });
+    pdf += `trailer\n<< /Size ${objetos.length + 1} /Root 1 0 R >>\nstartxref\n${posicionXref}\n%%EOF`;
+    return { nombre, tipo: 'application/pdf', datos: `data:application/pdf;base64,${btoa(pdf)}` };
+}
+
 function crearDatosIniciales() {
     const clientes = [
         new Cliente('', '', 'CUIT', '30712345678', dbCalles[0], '450', '(02392) 456789', 'compras@hotelplaza.com', 'Responsable Inscripto', 'Mayorista', 150000, 'Hotel Plaza S.A.', '2023-02-10', true, [], 'hotelplaza', 'hotelplaza123'),
@@ -1409,6 +1436,19 @@ function crearDatosIniciales() {
           total: 36000 }
     ];
 
+    // Comprobantes de ejemplo asociados a proveedores y compras existentes.
+    const comprobantesCompraProveedor = [
+        { id: 1, id_orden_compra_proveedor: 102, proveedorObj: proveedores[0], proveedor: proveedores[0].nombreMostrado, fecha_emision: '2026-09-29', total: 250000, empleado: 'Carlos Gómez', archivo: crearPDFComprobanteEjemplo('EJEMPLO-FC-0001.pdf', proveedores[0].nombreMostrado, '2026-09-29', 250000) },
+        { id: 2, id_orden_compra_proveedor: 101, proveedorObj: proveedores[1], proveedor: proveedores[1].nombreMostrado, fecha_emision: '2026-09-11', total: 36000, empleado: 'Laura Rodríguez', archivo: crearPDFComprobanteEjemplo('EJEMPLO-FC-0002.pdf', proveedores[1].nombreMostrado, '2026-09-11', 36000) },
+        { id: 3, id_orden_compra_proveedor: 104, proveedorObj: proveedores[4], proveedor: proveedores[4].nombreMostrado, fecha_emision: '2026-10-01', total: 90000, empleado: 'Carlos Gómez', archivo: crearPDFComprobanteEjemplo('EJEMPLO-FC-0003.pdf', proveedores[4].nombreMostrado, '2026-10-01', 90000) },
+        { id: 4, id_orden_compra_proveedor: 105, proveedorObj: proveedores[5], proveedor: proveedores[5].nombreMostrado, fecha_emision: '2026-10-06', total: 45000, empleado: 'Laura Rodríguez', archivo: crearPDFComprobanteEjemplo('EJEMPLO-FC-0004.pdf', proveedores[5].nombreMostrado, '2026-10-06', 45000) }
+    ];
+    const comprobantesPagoProveedor = [
+        { id: 1, id_comprobante_compra_proveedor: 1, proveedorObj: proveedores[0], proveedor: proveedores[0].nombreMostrado, fecha_emision: '2026-10-02', total: 250000, empleado: 'Carlos Gómez', archivo: crearPDFComprobanteEjemplo('EJEMPLO-PAGO-0001.pdf', proveedores[0].nombreMostrado, '2026-10-02', 250000) },
+        { id: 2, id_comprobante_compra_proveedor: 2, proveedorObj: proveedores[1], proveedor: proveedores[1].nombreMostrado, fecha_emision: '2026-09-12', total: 36000, empleado: 'Laura Rodríguez', archivo: crearPDFComprobanteEjemplo('EJEMPLO-PAGO-0002.pdf', proveedores[1].nombreMostrado, '2026-09-12', 36000) },
+        { id: 3, id_comprobante_compra_proveedor: 3, proveedorObj: proveedores[4], proveedor: proveedores[4].nombreMostrado, fecha_emision: '2026-10-05', total: 90000, empleado: 'Carlos Gómez', archivo: crearPDFComprobanteEjemplo('EJEMPLO-PAGO-0003.pdf', proveedores[4].nombreMostrado, '2026-10-05', 90000) }
+    ];
+
     // Remitos de Proveedores: mercadería ya recibida contra una Orden de Compra (las Órdenes "Enviada" todavía no tienen remito).
     const remitos = [
         { id_remito_proveedor: 2, id_proveedor: proveedores[4].numero_documento, proveedorObj: proveedores[4], proveedor: proveedores[4].nombreMostrado,
@@ -1497,12 +1537,13 @@ function crearDatosIniciales() {
 
     return {
         clientes, proveedores, empleados, maquinaria, productos, materiasPrimas, recetas, detallesReceta, pedidos, comprobantesVenta, comprobantesPago,
-        presupuestos, presupuestosProveedor, remitos,
+        presupuestos, presupuestosProveedor, comprobantesCompraProveedor, comprobantesPagoProveedor, comprobantesProveedorDemoInicializados: true, remitos,
         ordenesProduccion, ordenesMantenimiento, ordenesCompra,
         cajaDiaria: 0,
         contadores: {
             recibo: 1, ordenCompra: 106, lote: 10, pedido: 1053, empleado: 7, maquinaria: 5, ordenMant: 6, ordenProduccion: 8,
-            comprobanteVenta: contadorComprobanteVenta, comprobantePago: contadorComprobantePago, presupuesto: 8, presupuestoProveedor: 7, remito: 3,
+            comprobanteVenta: contadorComprobanteVenta, comprobantePago: contadorComprobantePago, presupuesto: 8, presupuestoProveedor: 7,
+            comprobanteCompraProveedor: 5, comprobantePagoProveedor: 4, remito: 3,
             producto: productos.length + 1, materiaPrima: materiasPrimas.length + 1, receta: recetas.length + 1
         }
     };
@@ -1547,6 +1588,12 @@ function cargarDatos() {
     if (!crudo) return crearDatosIniciales();
     try {
         const datos = JSON.parse(crudo);
+        if (!datos.comprobantesProveedorDemoInicializados) {
+            const datosEjemploComprobantes = crearDatosIniciales();
+            if (!(datos.comprobantesCompraProveedor || []).length) datos.comprobantesCompraProveedor = datosEjemploComprobantes.comprobantesCompraProveedor;
+            if (!(datos.comprobantesPagoProveedor || []).length) datos.comprobantesPagoProveedor = datosEjemploComprobantes.comprobantesPagoProveedor;
+            datos.comprobantesProveedorDemoInicializados = true;
+        }
         restaurarTablasSistema(datos.tablasSistema);
         datos.clientes = datos.clientes.map(c => revivirPersona(c, Cliente));
         datos.proveedores = datos.proveedores.map(p => revivirPersona(p, Proveedor));
@@ -1591,6 +1638,8 @@ function cargarDatos() {
             if (!pr.empleado) pr.empleado = datos.empleados[indice % datos.empleados.length]?.nombreMostrado || datos.empleados[indice % datos.empleados.length]?.nombre || '-';
             delete pr.tipo;
         });
+        datos.comprobantesCompraProveedor = (datos.comprobantesCompraProveedor || []).map(c => { const { proveedorDocumento, ...resto } = c; const documento = proveedorDocumento || resto.proveedorObj?.numero_documento; resto.proveedorObj = datos.proveedores.find(p => p.numero_documento === documento) || null; return resto; });
+        datos.comprobantesPagoProveedor = (datos.comprobantesPagoProveedor || []).map(c => { const { proveedorDocumento, ...resto } = c; const documento = proveedorDocumento || resto.proveedorObj?.numero_documento; resto.proveedorObj = datos.proveedores.find(p => p.numero_documento === documento) || null; return resto; });
         datos.remitos = (datos.remitos || []).map(r => {
             const { proveedorDocumento, ...resto } = r;
             resto.proveedorObj = datos.proveedores.find(p => p.numero_documento === proveedorDocumento) || null;
@@ -1629,6 +1678,10 @@ function cargarDatos() {
         datos.contadores.presupuesto = datos.contadores.presupuesto || 1;
         datos.contadores.presupuestoProveedor = datos.contadores.presupuestoProveedor || 1;
         datos.contadores.presupuestoProveedor = Math.max(datos.contadores.presupuestoProveedor, ...datos.presupuestosProveedor.map(pr => (Number(pr.id_presupuesto_proveedor) || 0) + 1));
+        datos.contadores.comprobanteCompraProveedor = datos.contadores.comprobanteCompraProveedor || 1;
+        datos.contadores.comprobantePagoProveedor = datos.contadores.comprobantePagoProveedor || 1;
+        datos.contadores.comprobanteCompraProveedor = Math.max(datos.contadores.comprobanteCompraProveedor, ...datos.comprobantesCompraProveedor.map(c => (Number(c.id) || 0) + 1));
+        datos.contadores.comprobantePagoProveedor = Math.max(datos.contadores.comprobantePagoProveedor, ...datos.comprobantesPagoProveedor.map(c => (Number(c.id) || 0) + 1));
         datos.contadores.remito = datos.contadores.remito || 1;
         datos.contadores.producto = datos.contadores.producto || (datos.productos.length + 1);
         datos.contadores.materiaPrima = datos.contadores.materiaPrima || (datos.materiasPrimas.length + 1);
@@ -1660,6 +1713,8 @@ let listaOrdenesProduccion = DATOS.ordenesProduccion;
 let listaOrdenesMantenimiento = DATOS.ordenesMantenimiento;
 let listaOrdenesCompra = DATOS.ordenesCompra;
 let listaPresupuestosProveedor = DATOS.presupuestosProveedor;
+let listaComprobantesCompraProveedor = DATOS.comprobantesCompraProveedor || [];
+let listaComprobantesPagoProveedor = DATOS.comprobantesPagoProveedor || [];
 let listaRemitos = DATOS.remitos;
 let totalCajaAcumulado = DATOS.cajaDiaria;
 
@@ -1678,10 +1733,13 @@ let numComprobanteVentaContador = DATOS.contadores.comprobanteVenta;
 let numComprobantePagoContador = DATOS.contadores.comprobantePago;
 let numPresupuestoContador = DATOS.contadores.presupuesto;
 let numPresupuestoProveedorContador = DATOS.contadores.presupuestoProveedor;
+let numComprobanteCompraProveedorContador = DATOS.contadores.comprobanteCompraProveedor;
+let numComprobantePagoProveedorContador = DATOS.contadores.comprobantePagoProveedor;
 let numRemitoContador = DATOS.contadores.remito;
 
 function guardarDatos() {
     const serializado = {
+        comprobantesProveedorDemoInicializados: true,
         tablasSistema: serializarTablasSistema(),
         clientes: listaClientes,
         proveedores: listaProveedores,
@@ -1700,6 +1758,7 @@ function guardarDatos() {
             ordenMant: numOrdenMantContador, ordenProduccion: numOrdenProduccionContador,
             comprobanteVenta: numComprobanteVentaContador, comprobantePago: numComprobantePagoContador,
             presupuesto: numPresupuestoContador, presupuestoProveedor: numPresupuestoProveedorContador,
+            comprobanteCompraProveedor: numComprobanteCompraProveedorContador, comprobantePagoProveedor: numComprobantePagoProveedorContador,
             remito: numRemitoContador, producto: numProductoContador, materiaPrima: numMateriaPrimaContador,
             receta: numRecetaContador
         },
@@ -1711,6 +1770,8 @@ function guardarDatos() {
             const { proveedorObj, ...resto } = pr;
             return { ...resto, proveedorDocumento: proveedorObj ? proveedorObj.numero_documento : null };
         }),
+        comprobantesCompraProveedor: listaComprobantesCompraProveedor.map(c => { const { proveedorObj, ...resto } = c; return { ...resto, proveedorDocumento: proveedorObj ? proveedorObj.numero_documento : null }; }),
+        comprobantesPagoProveedor: listaComprobantesPagoProveedor.map(c => { const { proveedorObj, ...resto } = c; return { ...resto, proveedorDocumento: proveedorObj ? proveedorObj.numero_documento : null }; }),
         remitos: listaRemitos.map(r => {
             const { proveedorObj, ...resto } = r;
             return { ...resto, proveedorDocumento: proveedorObj ? proveedorObj.numero_documento : null };
@@ -1739,7 +1800,7 @@ function guardarDatos() {
     }
 }
 
-// ---------- Archivos adjuntos (presupuestos de proveedor, remitos) ----------
+// ---------- Archivos adjuntos (presupuestos de proveedor, remitos y comprobantes de proveedor) ----------
 // Se guardan dentro de los datos de la sesión como data URL, por eso se limita el tamaño.
 const TAMANIO_MAXIMO_ADJUNTO = 1024 * 1024;
 

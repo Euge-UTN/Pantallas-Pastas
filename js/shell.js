@@ -46,6 +46,8 @@ const MODULOS = [
     { id: 'compras', nombre: 'Compras', icono: 'shopping-basket', grupo: 'Módulo', submenu: [
         { id: 'presupuestos', nombre: 'Presupuestos', icono: 'file-text' },
         { id: 'ordenes-compra', nombre: 'Órdenes de Compra', icono: 'layout-dashboard' },
+        { id: 'comprobantes-compra', nombre: 'Comprobantes de Compra', icono: 'receipt' },
+        { id: 'comprobantes-pago', nombre: 'Comprobantes de Pago', icono: 'wallet' },
         { id: 'remitos', nombre: 'Remitos', icono: 'truck' },
         { id: 'historial', nombre: 'Proveedores', icono: 'warehouse', pagina: 'proveedores' }
     ] },
@@ -59,10 +61,7 @@ const MODULOS = [
     { id: 'mantenimiento', nombre: 'Mantenimiento', icono: 'wrench', grupo: 'Módulo', submenu: [
         { id: 'historial', nombre: 'Órdenes de Mantenimiento', icono: 'layout-dashboard' }
     ] },
-    { id: 'administracion', nombre: 'Tablas del sistema', icono: 'building-2', grupo: 'Módulo', submenu: [
-        { id: 'historial', nombre: 'Empleados', icono: 'id-card', pagina: 'empleados' },
-        { id: 'parametricas', nombre: 'Tablas paramétricas', icono: 'table-2', pagina: 'tablas' }
-    ] }
+    { id: 'tablas', nombre: 'Tablas paramétricas', icono: 'building-2', grupo: 'Módulo' }
 ];
 
 function urlDeModulo(id) { return `${id}.html`; }
