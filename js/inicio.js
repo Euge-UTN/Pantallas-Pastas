@@ -78,7 +78,7 @@ function renderizarStatsInicio() {
         stats.push(tarjetaStatInicio({ icono: 'users-round', color: 'sky', valor: listaClientes.length, label: 'Clientes Registrados' }));
     }
     if ((ROLES_POR_MODULO.produccion || []).includes(rol)) {
-        const activas = listaOrdenesProduccion.filter(o => o.estado === 'A iniciar' || o.estado === 'En Proceso').length;
+        const activas = listaOrdenesProduccion.filter(o => ['Planificada', 'Con faltantes', 'Reservada', 'En proceso', 'Suspendida'].includes(o.estado)).length;
         stats.push(tarjetaStatInicio({ icono: 'chef-hat', color: 'blue', valor: activas, label: 'Órdenes de Producción Activas' }));
     }
     if ((ROLES_POR_MODULO.mantenimiento || []).includes(rol)) {
@@ -131,8 +131,8 @@ function renderizarGraficosInicio() {
     });
 
     // Pedidos por estado (incluye Cancelado).
-    const estadosConCancelado = [...ESTADOS_PEDIDO, 'Cancelado'];
-    const coloresEstado = { 'Pendiente': '#f59e0b', 'En preparación': '#3b82f6', 'Listo': '#6366f1', 'Entregado': '#10b981', 'Cancelado': '#94a3b8' };
+    const estadosConCancelado = ESTADOS_PEDIDO;
+    const coloresEstado = { 'Pendiente': '#f59e0b', 'Confirmado': '#0ea5e9', 'Cancelado': '#94a3b8', 'En preparación': '#3b82f6', 'Despachado': '#6366f1', 'Entregado': '#10b981' };
     const conteoPorEstado = estadosConCancelado.map(e => listaPedidos.filter(p => p.estado === e).length);
     if (graficoPedidosEstado) graficoPedidosEstado.destroy();
     graficoPedidosEstado = new Chart(document.getElementById('grafico-pedidos-estado'), {

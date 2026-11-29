@@ -567,8 +567,78 @@ function moverStockProductos(items, signo) {
     });
 }
 
-// Un pedido se puede editar mientras no haya sido entregado (ni cancelado o devuelto).
-const ESTADOS_PEDIDO_EDITABLES = ['Pendiente', 'En preparación', 'Listo'];
+class DetalleComprobanteDevolucionCliente {
+    constructor(idComprobanteDevolucionCliente, idProducto, cantidad, seReincorporaAlStock, nombreProducto = '', tipo = '', subtipo = '') {
+        this.idComprobanteDevolucionCliente = idComprobanteDevolucionCliente;
+        this.idProducto = idProducto;
+        this.cantidad = Number(cantidad) || 0;
+        this.seReincorporaAlStock = !!seReincorporaAlStock;
+        this.nombreProducto = nombreProducto || String(idProducto || '');
+        this.tipo = tipo;
+        this.subtipo = subtipo;
+    }
+}
+
+class ComprobanteDevolucionCliente {
+    constructor(idComprobanteDevolucionCliente, idOrdenPedidoCliente, idOrdenReposicionCliente, fechaEmision, horaEmision, fechaDevolucion, horaDevolucion, motivoDevolucion, idCliente, clienteObj, empleado, detalle = []) {
+        this.idComprobanteDevolucionCliente = idComprobanteDevolucionCliente;
+        this.idOrdenPedidoCliente = idOrdenPedidoCliente;
+        this.idOrdenReposicionCliente = idOrdenReposicionCliente || 0;
+        this.fechaEmision = fechaEmision;
+        this.horaEmision = horaEmision;
+        this.fechaDevolucion = fechaDevolucion;
+        this.horaDevolucion = horaDevolucion;
+        this.motivoDevolucion = motivoDevolucion;
+        this.idCliente = idCliente;
+        this.clienteObj = clienteObj || null;
+        this.empleado = empleado || '';
+        this.detalle = detalle;
+    }
+}
+
+const ESTADOS_ORDEN_REPOSICION_CLIENTE = ['Pendiente', 'En preparación', 'Despachada', 'Entregada', 'Cancelada'];
+const COLOR_ESTADO_ORDEN_REPOSICION_CLIENTE = {
+    'Pendiente': 'bg-amber-100 text-amber-800', 'En preparación': 'bg-blue-100 text-blue-800',
+    'Despachada': 'bg-indigo-100 text-indigo-800', 'Entregada': 'bg-emerald-100 text-emerald-800',
+    'Cancelada': 'bg-red-100 text-red-700'
+};
+function nombreEstadoOrdenReposicion(idEstado) {
+    return typeof idEstado === 'string' && ESTADOS_ORDEN_REPOSICION_CLIENTE.includes(idEstado)
+        ? idEstado : ESTADOS_ORDEN_REPOSICION_CLIENTE[(Number(idEstado) || 1) - 1] || 'Pendiente';
+}
+function idEstadoOrdenReposicion(estado) {
+    if (Number.isInteger(Number(estado)) && Number(estado) >= 1 && Number(estado) <= ESTADOS_ORDEN_REPOSICION_CLIENTE.length) return Number(estado);
+    const indice = ESTADOS_ORDEN_REPOSICION_CLIENTE.indexOf(estado);
+    return indice < 0 ? 1 : indice + 1;
+}
+class DetalleOrdenReposicionCliente {
+    constructor(idOrdenReposicionCliente, idProducto, cantidad, nombreProducto = '') {
+        this.idOrdenReposicionCliente = idOrdenReposicionCliente;
+        this.idProducto = Number(idProducto) || idProducto;
+        this.cantidad = Number(cantidad) || 0;
+        this.nombreProducto = nombreProducto || '';
+    }
+}
+class OrdenReposicionCliente {
+    constructor(idOrdenReposicionCliente, idEmpleado, idEstado, fechaEmision, horaEmision, fechaReposicion, horaReposicion, observaciones, detalle = [], idComprobanteDevolucionCliente = 0, idCliente = '', stockDescontado = false, idOrdenPedidoCliente = 0) {
+        this.idOrdenReposicionCliente = idOrdenReposicionCliente;
+        this.idEmpleado = idEmpleado || '';
+        this.idEstado = idEstadoOrdenReposicion(idEstado);
+        this.fechaEmision = fechaEmision;
+        this.horaEmision = horaEmision;
+        this.fechaReposicion = fechaReposicion;
+        this.horaReposicion = horaReposicion;
+        this.observaciones = observaciones || '';
+        this.detalle = detalle;
+        this.idComprobanteDevolucionCliente = Number(idComprobanteDevolucionCliente) || 0;
+        this.idCliente = idCliente || '';
+        this.stockDescontado = !!stockDescontado;
+        this.idOrdenPedidoCliente = Number(idOrdenPedidoCliente) || 0;
+    }
+}
+
+// Un pedido se puede editar mientras todavía no salió despachado.
+const ESTADOS_PEDIDO_EDITABLES = ['Pendiente', 'Confirmado', 'En preparación'];
 function pedidoEsEditable(pedido) {
     return ESTADOS_PEDIDO_EDITABLES.includes(pedido.estado);
 }
@@ -645,18 +715,21 @@ class MateriaPrima {
     }
 }
 
-const ESTADOS_PEDIDO = ['Pendiente', 'En preparación', 'Listo', 'Entregado'];
+const ESTADOS_PEDIDO = ['Pendiente', 'Confirmado', 'Cancelado', 'En preparación', 'Despachado', 'Entregado'];
+const FLUJO_ESTADOS_PEDIDO = ['Pendiente', 'Confirmado', 'En preparación', 'Despachado', 'Entregado'];
 const COLOR_ESTADO_PEDIDO = {
-    'Pendiente': 'bg-amber-100 text-amber-800', 'En preparación': 'bg-blue-100 text-blue-800',
-    'Listo': 'bg-indigo-100 text-indigo-800', 'Entregado': 'bg-emerald-100 text-emerald-800', 'Cancelado': 'bg-slate-200 text-slate-600',
-    'Devuelto': 'bg-orange-100 text-orange-800'
+    'Pendiente': 'bg-amber-100 text-amber-800', 'Confirmado': 'bg-sky-100 text-sky-800',
+    'Cancelado': 'bg-slate-200 text-slate-600', 'En preparación': 'bg-blue-100 text-blue-800',
+    'Despachado': 'bg-indigo-100 text-indigo-800', 'Entregado': 'bg-emerald-100 text-emerald-800'
 };
 
 // ---------- Producción: estados de Orden de Producción ----------
-const ESTADOS_ORDEN_PRODUCCION = ['A iniciar', 'En Proceso', 'Finalizada', 'Cancelada'];
+const ESTADOS_ORDEN_PRODUCCION = ['Planificada', 'Con faltantes', 'Reservada', 'Cancelada', 'En proceso', 'Suspendida', 'Finalizada'];
 const COLOR_ESTADO_ORDEN_PRODUCCION = {
-    'A iniciar': 'bg-amber-100 text-amber-800', 'En Proceso': 'bg-blue-100 text-blue-800',
-    'Finalizada': 'bg-emerald-100 text-emerald-800', 'Cancelada': 'bg-red-100 text-red-700'
+    'Planificada': 'bg-amber-100 text-amber-800', 'Con faltantes': 'bg-red-100 text-red-700',
+    'Reservada': 'bg-indigo-100 text-indigo-800', 'Cancelada': 'bg-red-100 text-red-700',
+    'En proceso': 'bg-blue-100 text-blue-800', 'Suspendida': 'bg-orange-100 text-orange-800',
+    'Finalizada': 'bg-emerald-100 text-emerald-800'
 };
 
 // ---------- Mantenimiento: estados de Orden de Mantenimiento (según diagrama de estados del TP) ----------
@@ -1167,7 +1240,7 @@ function crearDatosIniciales() {
           detalle: [{ id: 1, nombre: 'Sorrentinos de Jamón y Queso', tipo: 'Pastas Rellenas', cantidad: 25, precioUnitario: 4200, subtotal: 105000 }], total: 84000 },
 
         { id: 1051, clienteObj: clientes[2], cliente: 'María Gómez', tipo: 'Mostrador', esDonacion: false, esWeb: true, bonificacion: 0,
-          empleado: 'Sistema Web', observaciones: 'Pedido ingresado automáticamente desde tienda-online.html.', estado: 'Listo', fecha: '2026-10-08', hora: '21:40',
+          empleado: 'Sistema Web', observaciones: 'Pedido ingresado automáticamente desde tienda-online.html.', estado: 'Despachado', fecha: '2026-10-08', hora: '21:40',
           detalle: [{ id: 1, nombre: 'Tallarines al Huevo', tipo: 'Pastas Secas', cantidad: 3, precioUnitario: 2800, subtotal: 8400 }], total: 8400 },
 
         { id: 1050, clienteObj: clientes[0], cliente: 'Hotel Plaza S.A.', tipo: 'Mayorista', esDonacion: false, bonificacion: 15,
@@ -1183,13 +1256,13 @@ function crearDatosIniciales() {
           fechaEntregaEstimada: '2026-10-17', horaEntregaEstimada: '15:30',
           detalle: [{ id: 1, nombre: 'Tallarines al Huevo', tipo: 'Pastas Secas', cantidad: 8, precioUnitario: 2800, subtotal: 22400 }], total: 20160 },
 
-        // Mostrador normal (ni evento ni donación): nace directamente "Listo" para facturar, no pasa por Pendiente.
+        // Mostrador normal (ni evento ni donación): nace Pendiente y se entrega en el momento.
         { id: 1048, clienteObj: clientes[2], cliente: 'María Gómez', tipo: 'Mostrador', esDonacion: false, bonificacion: 0,
-          empleado: 'Laura Rodríguez', observaciones: '', estado: 'Listo', fecha: '2026-10-06', hora: '10:45',
+          empleado: 'Laura Rodríguez', observaciones: '', estado: 'Pendiente', fecha: '2026-10-06', hora: '10:45',
           detalle: [{ id: 1, nombre: 'Ñoquis de Papa', tipo: 'Pastas Secas', cantidad: 6, precioUnitario: 3000, subtotal: 18000 }], total: 18000 },
 
         { id: 1047, clienteObj: clientes[3], cliente: 'Lucas Fernández', tipo: 'Mostrador', esDonacion: false, bonificacion: 0,
-          empleado: 'Laura Rodríguez', observaciones: '', estado: 'Listo', fecha: '2026-10-04', hora: '16:20',
+          empleado: 'Laura Rodríguez', observaciones: '', estado: 'Despachado', fecha: '2026-10-04', hora: '16:20',
           detalle: [{ id: 1, nombre: 'Ravioles de Ricotta y Verdura', tipo: 'Pastas Rellenas', cantidad: 5, precioUnitario: 3500, subtotal: 17500 }], total: 17500 },
 
         { id: 1046, clienteObj: clientes[0], cliente: 'Hotel Plaza S.A.', tipo: 'Mayorista', esDonacion: false, bonificacion: 15,
@@ -1200,7 +1273,7 @@ function crearDatosIniciales() {
           ], total: 54400 },
 
         { id: 1045, clienteObj: clientes[3], cliente: 'Lucas Fernández', tipo: 'Mostrador', esDonacion: false, bonificacion: 0,
-          empleado: 'Laura Rodríguez', observaciones: '', estado: 'Listo', fecha: '2026-10-01', hora: '11:00',
+          empleado: 'Laura Rodríguez', observaciones: '', estado: 'Despachado', fecha: '2026-10-01', hora: '11:00',
           detalle: [{ id: 1, nombre: 'Ñoquis de Papa', tipo: 'Pastas Secas', cantidad: 4, precioUnitario: 3000, subtotal: 12000 }], total: 12000 },
 
         { id: 1044, clienteObj: clientes[2], cliente: 'María Gómez', tipo: 'Mostrador', esDonacion: false, bonificacion: 0,
@@ -1212,11 +1285,11 @@ function crearDatosIniciales() {
           detalle: [{ id: 1, nombre: 'Ñoquis de Papa', tipo: 'Pastas Secas', cantidad: 3, precioUnitario: 3000, subtotal: 9000 }], total: 9000 },
 
         { id: 1042, clienteObj: clientes[1], cliente: 'Restaurante Don Mosa', tipo: 'Mayorista', esDonacion: false, bonificacion: 10,
-          empleado: 'Eugenia Fernández', observaciones: 'Entrega habitual de los lunes.', estado: 'Listo', fecha: '2026-09-29', hora: '10:30',
+          empleado: 'Eugenia Fernández', observaciones: 'Entrega habitual de los lunes.', estado: 'Despachado', fecha: '2026-09-29', hora: '10:30',
           detalle: [{ id: 1, nombre: 'Sorrentinos de Jamón y Queso', tipo: 'Pastas Rellenas', cantidad: 10, precioUnitario: 4200, subtotal: 42000 }], total: 37800 },
 
         { id: 1041, clienteObj: clientes[0], cliente: 'Hotel Plaza S.A.', tipo: 'Mayorista', esDonacion: false, bonificacion: 15, idPresupuestoOrigen: 5,
-          empleado: 'Carlos Gómez', observaciones: 'Entregar en la cocina del hotel, preguntar por el chef Darío.', estado: 'Listo', fecha: '2026-09-27', hora: '11:00',
+          empleado: 'Carlos Gómez', observaciones: 'Entregar en la cocina del hotel, preguntar por el chef Darío.', estado: 'Despachado', fecha: '2026-09-27', hora: '11:00',
           detalle: [
               { id: 1, nombre: 'Sorrentinos de Jamón y Queso', tipo: 'Pastas Rellenas', cantidad: 15, precioUnitario: 4200, subtotal: 63000 },
               { id: 2, nombre: 'Salsa Bolognesa en Pote', tipo: 'Salsas', cantidad: 15, precioUnitario: 1800, subtotal: 27000 }
@@ -1237,15 +1310,15 @@ function crearDatosIniciales() {
           detalle: [{ id: 1, nombre: 'Salsa Fileto en Pote', tipo: 'Salsas', cantidad: 10, precioUnitario: 1200, subtotal: 12000 }], total: 12000 },
 
         { id: 1037, clienteObj: clientes[1], cliente: 'Restaurante Don Mosa', tipo: 'Mayorista', esDonacion: false, bonificacion: 10,
-          empleado: 'Carlos Gómez', observaciones: '', estado: 'Listo', fecha: '2026-09-21', hora: '10:00',
+          empleado: 'Carlos Gómez', observaciones: '', estado: 'Despachado', fecha: '2026-09-21', hora: '10:00',
           detalle: [{ id: 1, nombre: 'Ravioles de Ricotta y Verdura', tipo: 'Pastas Rellenas', cantidad: 12, precioUnitario: 3500, subtotal: 42000 }], total: 37800 },
 
         { id: 1036, clienteObj: clientes[2], cliente: 'María Gómez', tipo: 'Mostrador', esDonacion: false, bonificacion: 0,
-          empleado: 'Laura Rodríguez', observaciones: '', estado: 'Listo', fecha: '2026-09-20', hora: '13:20',
+          empleado: 'Laura Rodríguez', observaciones: '', estado: 'Despachado', fecha: '2026-09-20', hora: '13:20',
           detalle: [{ id: 1, nombre: 'Salsa Fileto en Pote', tipo: 'Salsas', cantidad: 4, precioUnitario: 1200, subtotal: 4800 }], total: 4800 },
 
         { id: 1035, clienteObj: clientes[0], cliente: 'Hotel Plaza S.A.', tipo: 'Mayorista', esDonacion: false, bonificacion: 5,
-          empleado: 'Carlos Gómez', observaciones: 'Retira el proveedor habitual del hotel.', estado: 'Listo', fecha: '2026-09-19', hora: '09:40',
+          empleado: 'Carlos Gómez', observaciones: 'Retira el proveedor habitual del hotel.', estado: 'Despachado', fecha: '2026-09-19', hora: '09:40',
           detalle: [{ id: 1, nombre: 'Ñoquis de Papa', tipo: 'Pastas Secas', cantidad: 20, precioUnitario: 3000, subtotal: 60000 }], total: 57000 },
 
         { id: 1034, clienteObj: clientes[3], cliente: 'Lucas Fernández', tipo: 'Mostrador', esDonacion: false, bonificacion: 0,
@@ -1253,14 +1326,29 @@ function crearDatosIniciales() {
           fechaEntrega: '2026-09-18', horaEntrega: '18:30',
           detalle: [{ id: 1, nombre: 'Tallarines al Huevo', tipo: 'Pastas Secas', cantidad: 1, precioUnitario: 2800, subtotal: 2800 }], total: 2800 },
 
-        // Pedido con devolución parcial ya registrada, para tener un caso real de estado "Devuelto" en los datos de ejemplo.
+        // Pedido entregado con una devolución parcial registrada en su historial.
         { id: 1033, clienteObj: clientes[2], cliente: 'María Gómez', tipo: 'Mostrador', esDonacion: false, bonificacion: 0,
-          empleado: 'Laura Rodríguez', observaciones: '', estado: 'Devuelto', fecha: '2026-09-17', hora: '10:30',
+          empleado: 'Laura Rodríguez', observaciones: '', estado: 'Entregado', devuelto: true, fecha: '2026-09-17', hora: '10:30',
           fechaEntrega: '2026-09-17', horaEntrega: '11:15',
           detalle: [{ id: 1, nombre: 'Ñoquis de Papa', tipo: 'Pastas Secas', cantidad: 4, precioUnitario: 3000, subtotal: 12000 }], total: 12000,
           devoluciones: [{ id: 1, registradoPor: 'Laura Rodríguez', motivo: 'El cliente encontró 1 unidad en mal estado.',
               items: [{ nombre: 'Ñoquis de Papa', tipo: 'Pastas Secas', cantidad: 1 }], fecha: '2026-09-18', hora: '09:40' }] }
     ];
+
+    const pedidoConDevolucionEjemplo = pedidos.find(p => p.id === 1033);
+    const comprobantesDevolucionCliente = [new ComprobanteDevolucionCliente(
+        1, pedidoConDevolucionEjemplo.id, 0, '2026-09-18', '09:40', '2026-09-18', '09:40',
+        'El cliente encontró 1 unidad en mal estado.', pedidoConDevolucionEjemplo.clienteObj.numero_documento,
+        pedidoConDevolucionEjemplo.clienteObj, 'Laura Rodríguez', [new DetalleComprobanteDevolucionCliente(
+            1, 'Ñoquis de Papa', 1, false, 'Ñoquis de Papa', 'Pastas Secas', 'Seca'
+        )]
+    )];
+    const ordenesReposicionCliente = [new OrdenReposicionCliente(
+        1, empleados[1].legajo, 'Pendiente', '2026-09-19', '10:00', '2026-09-21', '12:00',
+        'Reposición de la unidad informada en el comprobante de devolución.',
+        [new DetalleOrdenReposicionCliente(1, 4, 1, 'Ñoquis de Papa')], 1, clientes[2].numero_documento, false, 1033
+    )];
+    comprobantesDevolucionCliente[0].idOrdenReposicionCliente = 1;
 
     // Presupuestos: cotizaciones previas a confirmar un pedido. Algunos ya se convirtieron en una de las órdenes de arriba.
     const presupuestos = [
@@ -1302,10 +1390,9 @@ function crearDatosIniciales() {
           ], total: 150000 }
     ];
 
-    // El Comprobante de Venta recién nace cuando el pedido llega a "Listo" (ver actualizarComprobanteVenta);
-    // los que siguen Pendiente o En preparación todavía no tienen uno.
+    // El Comprobante de Venta se genera al despachar; los pedidos previos a ese estado no tienen uno.
     let contadorComprobanteVenta = 1;
-    const comprobantesVenta = pedidos.slice().reverse().filter(pedido => !['Pendiente', 'En preparación'].includes(pedido.estado)).map(pedido => {
+    const comprobantesVenta = pedidos.slice().reverse().filter(pedido => ['Despachado', 'Entregado', 'Cancelado'].includes(pedido.estado)).map(pedido => {
         const idComprobante = contadorComprobanteVenta++;
         return {
             id_comprobante_venta_cliente: idComprobante,
@@ -1462,8 +1549,8 @@ function crearDatosIniciales() {
           detalle: [{ clave: 'huevos', tipo: 'Huevos', marca: 'Avícola Sur', nombre: 'Huevos Frescos (Cajón 30 dzn)', cantidad: 2 }] }
     ];
 
-    // Órdenes de Producción: datos de prueba. Toda OP nace "A iniciar" (todavía sin descontar stock); al marcarla
-    // "En Proceso" descuenta la MP planificada, y las Finalizadas ya pasaron por el Cierre.
+    // Órdenes de Producción: datos de prueba. Las Planificadas todavía no reservan stock; Reservada aparta MP,
+    // En proceso ya la consumió y Finalizada ya pasó por el Cierre.
     const ordenesProduccion = [
         { id_orden_produccion: 7, id_empleado: 'Carlos Gómez', id_receta: 2,
           fecha_emision: '2026-10-12', hora_emision: '09:30', fecha_inicio: '2026-10-13', hora_inicio: '08:00', fecha_fin: '2026-10-13', hora_fin: '16:00',
@@ -1489,25 +1576,25 @@ function crearDatosIniciales() {
 
         { id_orden_produccion: 4, id_empleado: 'Laura Rodríguez', id_receta: 2,
           fecha_emision: '2026-10-07', hora_emision: '09:00', fecha_inicio: '2026-11-03', hora_inicio: '08:00', fecha_fin: '2026-11-03', hora_fin: '12:00',
-          estado: 'A iniciar', observaciones: '', stockDescontado: false,
+          estado: 'Reservada', observaciones: '', stockDescontado: false, stockReservado: true,
           detalleProductos: [{ id_receta: 2, nombre_producto: 'Tallarines al Huevo', nombre_receta: 'Receta Tallarines al Huevo', cantidad_planificada: 2, cantidad_real: null, numero_lote_proyectado: 'LOT-4', numero_lote_definitivo: null, fecha_vencimiento: null }],
           detalleMateriaPrima: [{ id_materia_prima: 1, nombre: 'Harina 0000', cantidad_planificada: 1.2 }, { id_materia_prima: 2, nombre: 'Huevos Frescos', cantidad_planificada: 0.2 }] },
 
         { id_orden_produccion: 3, id_empleado: 'Carlos Gómez', id_receta: 3,
           fecha_emision: '2026-10-06', hora_emision: '10:30', fecha_inicio: '2026-11-04', hora_inicio: '07:00', fecha_fin: '2026-11-04', hora_fin: '10:00',
-          estado: 'A iniciar', observaciones: '', stockDescontado: false,
+          estado: 'Planificada', observaciones: '', stockDescontado: false, stockReservado: false,
           detalleProductos: [{ id_receta: 3, nombre_producto: 'Ñoquis de Papa', nombre_receta: 'Receta Ñoquis de Papa', cantidad_planificada: 3, cantidad_real: null, numero_lote_proyectado: 'LOT-3', numero_lote_definitivo: null, fecha_vencimiento: null }],
           detalleMateriaPrima: [{ id_materia_prima: 1, nombre: 'Harina 0000', cantidad_planificada: 0.9 }] },
 
         { id_orden_produccion: 2, id_empleado: 'Carlos Gómez', id_receta: 1,
           fecha_emision: '2026-10-05', hora_emision: '08:00', fecha_inicio: '2026-10-06', hora_inicio: '07:00', fecha_fin: '2026-10-06', hora_fin: '11:00',
-          estado: 'En Proceso', observaciones: 'Producción para reponer stock de góndola.', stockDescontado: true,
+          estado: 'En proceso', observaciones: 'Producción para reponer stock de góndola.', stockDescontado: true,
           detalleProductos: [{ id_receta: 1, nombre_producto: 'Ravioles de Ricotta y Verdura', nombre_receta: 'Receta Ravioles de Ricotta', cantidad_planificada: 10, cantidad_real: null, numero_lote_proyectado: 'LOT-2', numero_lote_definitivo: null, fecha_vencimiento: null }],
           detalleMateriaPrima: [{ id_materia_prima: 1, nombre: 'Harina 0000', cantidad_planificada: 4 }, { id_materia_prima: 3, nombre: 'Ricotta Fresca', cantidad_planificada: 3 }] },
 
         { id_orden_produccion: 1, id_empleado: 'Laura Rodríguez', id_receta: 3,
           fecha_emision: '2026-10-04', hora_emision: '14:00', fecha_inicio: '2026-10-09', hora_inicio: '08:00', fecha_fin: '2026-10-09', hora_fin: '11:00',
-          estado: 'En Proceso', observaciones: '', stockDescontado: true,
+          estado: 'En proceso', observaciones: '', stockDescontado: true,
           detalleProductos: [{ id_receta: 3, nombre_producto: 'Ñoquis de Papa', nombre_receta: 'Receta Ñoquis de Papa', cantidad_planificada: 15, cantidad_real: null, numero_lote_proyectado: 'LOT-1', numero_lote_definitivo: null, fecha_vencimiento: null }],
           detalleMateriaPrima: [{ id_materia_prima: 1, nombre: 'Harina 0000', cantidad_planificada: 4.5 }] }
     ];
@@ -1536,13 +1623,13 @@ function crearDatosIniciales() {
     ];
 
     return {
-        clientes, proveedores, empleados, maquinaria, productos, materiasPrimas, recetas, detallesReceta, pedidos, comprobantesVenta, comprobantesPago,
+        clientes, proveedores, empleados, maquinaria, productos, materiasPrimas, recetas, detallesReceta, pedidos, comprobantesVenta, comprobantesPago, comprobantesDevolucionCliente, ordenesReposicionCliente,
         presupuestos, presupuestosProveedor, comprobantesCompraProveedor, comprobantesPagoProveedor, comprobantesProveedorDemoInicializados: true, remitos,
         ordenesProduccion, ordenesMantenimiento, ordenesCompra,
         cajaDiaria: 0,
         contadores: {
             recibo: 1, ordenCompra: 106, lote: 10, pedido: 1053, empleado: 7, maquinaria: 5, ordenMant: 6, ordenProduccion: 8,
-            comprobanteVenta: contadorComprobanteVenta, comprobantePago: contadorComprobantePago, presupuesto: 8, presupuestoProveedor: 7,
+            comprobanteVenta: contadorComprobanteVenta, comprobantePago: contadorComprobantePago, comprobanteDevolucionCliente: 2, ordenReposicionCliente: 2, presupuesto: 8, presupuestoProveedor: 7,
             comprobanteCompraProveedor: 5, comprobantePagoProveedor: 4, remito: 3,
             producto: productos.length + 1, materiaPrima: materiasPrimas.length + 1, receta: recetas.length + 1
         }
@@ -1604,7 +1691,46 @@ function cargarDatos() {
             const { clienteDocumento, ...resto } = p;
             resto.clienteObj = datos.clientes.find(c => c.numero_documento === clienteDocumento) || null;
             resto.calleEntregaObj = calleVigente(resto.calleEntregaObj);
+            if (resto.estado === 'Listo') resto.estado = 'Despachado';
+            if (resto.estado === 'Devuelto') { resto.estado = 'Entregado'; resto.devuelto = true; }
             return resto;
+        });
+        if (!Array.isArray(datos.comprobantesDevolucionCliente)) {
+            datos.comprobantesDevolucionCliente = [];
+            datos.pedidos.forEach(pedido => (pedido.devoluciones || []).forEach(d => {
+                const idComprobante = datos.comprobantesDevolucionCliente.length + 1;
+                const fecha = d.fecha || pedido.fecha;
+                const hora = d.hora || pedido.hora || '00:00';
+                const detalle = (d.items || []).map(item => new DetalleComprobanteDevolucionCliente(
+                    idComprobante, item.idProducto ?? item.id ?? item.nombre, item.cantidad, false,
+                    item.nombre || String(item.idProducto || item.id || ''), item.tipo || '', item.subtipo || ''
+                ));
+                datos.comprobantesDevolucionCliente.push(new ComprobanteDevolucionCliente(
+                    idComprobante, pedido.id, 0, fecha, hora, fecha, hora, d.motivo || 'Devolución registrada anteriormente.',
+                    pedido.clienteObj?.numero_documento, pedido.clienteObj, d.registradoPor || pedido.empleado || '', detalle
+                ));
+            }));
+        }
+        datos.comprobantesDevolucionCliente = datos.comprobantesDevolucionCliente.map(c => {
+            const { clienteDocumento, ...resto } = c;
+            resto.clienteObj = datos.clientes.find(cliente => cliente.numero_documento === (clienteDocumento || resto.idCliente)) || null;
+            resto.detalle = (resto.detalle || []).map(d => Object.setPrototypeOf(d, DetalleComprobanteDevolucionCliente.prototype));
+            return Object.setPrototypeOf(resto, ComprobanteDevolucionCliente.prototype);
+        });
+        if (!Array.isArray(datos.ordenesReposicionCliente)) {
+            datos.ordenesReposicionCliente = crearDatosIniciales().ordenesReposicionCliente;
+        }
+        datos.ordenesReposicionCliente = datos.ordenesReposicionCliente.map(o => {
+            const resto = { ...o, idEstado: o.idEstado ?? o.estado ?? 1 };
+            resto.detalle = (resto.detalle || []).map(d => Object.setPrototypeOf(d, DetalleOrdenReposicionCliente.prototype));
+            return Object.setPrototypeOf(resto, OrdenReposicionCliente.prototype);
+        });
+        datos.ordenesProduccion = (datos.ordenesProduccion || []).map(o => {
+            if (o.estado === 'A iniciar') o.estado = 'Planificada';
+            if (o.estado === 'En Proceso') o.estado = 'En proceso';
+            if (o.estado === 'Planificada' && o.stockDescontado === undefined) o.stockDescontado = false;
+            if (o.estado === 'Reservada') o.stockReservado = true;
+            return o;
         });
         datos.comprobantesVenta = (datos.comprobantesVenta || []).map(cv => {
             const { clienteDocumento, ...resto } = cv;
@@ -1682,6 +1808,8 @@ function cargarDatos() {
         datos.contadores.comprobantePagoProveedor = datos.contadores.comprobantePagoProveedor || 1;
         datos.contadores.comprobanteCompraProveedor = Math.max(datos.contadores.comprobanteCompraProveedor, ...datos.comprobantesCompraProveedor.map(c => (Number(c.id) || 0) + 1));
         datos.contadores.comprobantePagoProveedor = Math.max(datos.contadores.comprobantePagoProveedor, ...datos.comprobantesPagoProveedor.map(c => (Number(c.id) || 0) + 1));
+        datos.contadores.comprobanteDevolucionCliente = Math.max(datos.contadores.comprobanteDevolucionCliente || 1, ...datos.comprobantesDevolucionCliente.map(c => (Number(c.idComprobanteDevolucionCliente) || 0) + 1));
+        datos.contadores.ordenReposicionCliente = Math.max(datos.contadores.ordenReposicionCliente || 1, ...datos.ordenesReposicionCliente.map(o => (Number(o.idOrdenReposicionCliente) || 0) + 1));
         datos.contadores.remito = datos.contadores.remito || 1;
         datos.contadores.producto = datos.contadores.producto || (datos.productos.length + 1);
         datos.contadores.materiaPrima = datos.contadores.materiaPrima || (datos.materiasPrimas.length + 1);
@@ -1709,6 +1837,8 @@ let listaPedidos = DATOS.pedidos;
 let listaPresupuestos = DATOS.presupuestos;
 let listaComprobantesVenta = DATOS.comprobantesVenta;
 let listaComprobantesPago = DATOS.comprobantesPago;
+let listaComprobantesDevolucionCliente = DATOS.comprobantesDevolucionCliente || [];
+let listaOrdenesReposicionCliente = DATOS.ordenesReposicionCliente || [];
 let listaOrdenesProduccion = DATOS.ordenesProduccion;
 let listaOrdenesMantenimiento = DATOS.ordenesMantenimiento;
 let listaOrdenesCompra = DATOS.ordenesCompra;
@@ -1731,6 +1861,8 @@ let numOrdenMantContador = DATOS.contadores.ordenMant;
 let numOrdenProduccionContador = DATOS.contadores.ordenProduccion;
 let numComprobanteVentaContador = DATOS.contadores.comprobanteVenta;
 let numComprobantePagoContador = DATOS.contadores.comprobantePago;
+let numComprobanteDevolucionClienteContador = DATOS.contadores.comprobanteDevolucionCliente || 1;
+let numOrdenReposicionClienteContador = DATOS.contadores.ordenReposicionCliente || 1;
 let numPresupuestoContador = DATOS.contadores.presupuesto;
 let numPresupuestoProveedorContador = DATOS.contadores.presupuestoProveedor;
 let numComprobanteCompraProveedorContador = DATOS.contadores.comprobanteCompraProveedor;
@@ -1757,6 +1889,8 @@ function guardarDatos() {
             pedido: numPedidoContador, empleado: numEmpleadoContador, maquinaria: numMaquinariaContador,
             ordenMant: numOrdenMantContador, ordenProduccion: numOrdenProduccionContador,
             comprobanteVenta: numComprobanteVentaContador, comprobantePago: numComprobantePagoContador,
+            comprobanteDevolucionCliente: numComprobanteDevolucionClienteContador,
+            ordenReposicionCliente: numOrdenReposicionClienteContador,
             presupuesto: numPresupuestoContador, presupuestoProveedor: numPresupuestoProveedorContador,
             comprobanteCompraProveedor: numComprobanteCompraProveedorContador, comprobantePagoProveedor: numComprobantePagoProveedorContador,
             remito: numRemitoContador, producto: numProductoContador, materiaPrima: numMateriaPrimaContador,
@@ -1791,7 +1925,12 @@ function guardarDatos() {
         comprobantesPago: listaComprobantesPago.map(cp => {
             const { clienteObj, ...resto } = cp;
             return { ...resto, clienteDocumento: clienteObj ? clienteObj.numero_documento : null };
-        })
+        }),
+        comprobantesDevolucionCliente: listaComprobantesDevolucionCliente.map(c => {
+            const { clienteObj, ...resto } = c;
+            return { ...resto, clienteDocumento: clienteObj ? clienteObj.numero_documento : c.idCliente };
+        }),
+        ordenesReposicionCliente: listaOrdenesReposicionCliente
     };
     try {
         sessionStorage.setItem(CLAVE_ALMACENAMIENTO, JSON.stringify(serializado));

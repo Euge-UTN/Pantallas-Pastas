@@ -87,24 +87,30 @@
     justify-content: center;
 }
 @media print {
+    body.imprimir-devolucion-activa #contenido-modulo,
+    body.imprimir-devolucion-activa #sec-ventas { overflow: visible !important; height: auto !important; max-height: none !important; }
     body * { visibility: hidden; }
     #area-impresion, #area-impresion *,
     #area-comprobante-pago, #area-comprobante-pago *,
     #area-comprobante-venta, #area-comprobante-venta *,
     #area-comprobante-venta-detalle, #area-comprobante-venta-detalle *,
+    #area-comprobante-devolucion-detalle, #area-comprobante-devolucion-detalle *,
     #area-resumen-deuda, #area-resumen-deuda *,
     #area-detalle-pedido, #area-detalle-pedido *,
     #area-orden-mantenimiento, #area-orden-mantenimiento *,
     #area-detalle-orden-compra, #area-detalle-orden-compra *,
+    #area-detalle-orden-reposicion, #area-detalle-orden-reposicion *,
     #area-presupuesto-proveedor, #area-presupuesto-proveedor *,
     #detalle-orden-contenido, #detalle-orden-contenido *,
     #area-receta, #area-receta *,
     #area-detalle-remito, #area-detalle-remito *,
     #area-comprobante-proveedor, #area-comprobante-proveedor * { visibility: visible; }
     #area-impresion, #area-comprobante-pago, #area-comprobante-venta, #area-comprobante-venta-detalle,
-    #area-resumen-deuda, #area-detalle-pedido, #area-orden-mantenimiento,
-    #area-detalle-orden-compra, #area-presupuesto-proveedor, #detalle-orden-contenido, #area-receta,
+    #area-resumen-deuda, #area-detalle-pedido, #area-comprobante-devolucion-detalle, #area-orden-mantenimiento,
+    #area-detalle-orden-compra, #area-detalle-orden-reposicion, #area-presupuesto-proveedor, #detalle-orden-contenido, #area-receta,
     #area-detalle-remito { position: absolute; left: 0; top: 0; width: 100%; }
+    #area-comprobante-devolucion-detalle { max-width: none; margin: 0; border: 0; border-radius: 0; box-shadow: none; overflow: visible; }
+    #area-comprobante-devolucion-detalle tr { break-inside: avoid; page-break-inside: avoid; }
     #area-comprobante-proveedor { position: absolute; left: 0; top: 0; width: 100%; max-width: none; border: 0; border-radius: 0; box-shadow: none; }
     .no-print { display: none !important; }
 }

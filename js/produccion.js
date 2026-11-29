@@ -1,7 +1,7 @@
 // ==========================================
 // MÓDULO DE PRODUCCIÓN: Orden_Producción (ejecuta una Receta: id_receta) + detalle de producto y de materia prima
-// Ciclo: A iniciar (nace así; se puede editar o cancelar) -> En Proceso (descuenta la MP planificada; ya no se
-// edita ni se cancela) -> Finalizada (Cierre: cantidad real y vencimiento por producto, ajusta stock por la MP real)
+// Ciclo: Planificada / Con faltantes -> Reservada (aparta MP) -> En proceso (consume MP) -> Finalizada;
+// una orden En proceso puede quedar Suspendida y luego retomarse.
 // Pantallas: Historial (listado + KPIs) / Registrar-Editar Orden / Detalle de Orden (consulta + cierre)
 // ==========================================
 const SUBVISTAS_PRODUCCION = [
@@ -231,7 +231,15 @@ function calcularRequerimientoConsolidado(items) {
     });
 }
 
-const stockDisponibleMP = d => materiaPrimaDeItem(d)?.stock_actual || 0;
+function stockReservadoEnOtrasOrdenes(d, excluirId = null) {
+    const idMp = materiaPrimaDeItem(d)?.id_materia_prima;
+    if (idMp == null) return 0;
+    return listaOrdenesProduccion
+        .filter(o => o.id_orden_produccion !== excluirId && o.estado === 'Reservada' && o.stockReservado)
+        .reduce((total, o) => total + (o.detalleMateriaPrima || []).filter(x => materiaPrimaDeItem(x)?.id_materia_prima === idMp)
+            .reduce((subtotal, x) => subtotal + (x.cantidad_planificada || 0), 0), 0);
+}
+const stockDisponibleMP = (d, excluirId = null) => Math.max(0, (materiaPrimaDeItem(d)?.stock_actual || 0) - stockReservadoEnOtrasOrdenes(d, excluirId));
 const unidadMP = d => { const mp = materiaPrimaDeItem(d); return mp ? abreviaturaUnidadMedida(mp.id_unidad_medida) : 'kg'; };
 
 function recalcularRequerimientoMP() {
@@ -273,7 +281,7 @@ function generarNotaPedidoMP() {
     const faltantes = ultimoRequerimientoMP
         .map(d => {
             const mp = materiaPrimaDeItem(d);
-            const faltante = d.cantidad_planificada - mp.stock_actual;
+            const faltante = d.cantidad_planificada - stockDisponibleMP(d);
             if (faltante <= 0) return null;
             const item = itemCatalogoComprasDeMateriaPrima(mp);
             return { clave: item.clave, cantidad: Math.ceil(faltante / item.contenido) };
@@ -287,11 +295,11 @@ function generarNotaPedidoMP() {
 }
 
 // ==========================================
-// REGISTRAR / EDITAR ORDEN DE PRODUCCIÓN (solo editable mientras está "A iniciar")
+// REGISTRAR / EDITAR ORDEN DE PRODUCCIÓN (editable mientras está Planificada o Con faltantes)
 // ==========================================
 function editarOrdenProduccion(id) {
     const o = listaOrdenesProduccion.find(x => x.id_orden_produccion === id);
-    if (!o || o.estado !== 'A iniciar') return alert('Solo se pueden modificar órdenes en estado "A iniciar".');
+    if (!o || !['Planificada', 'Con faltantes'].includes(o.estado)) return alert('Solo se pueden modificar órdenes Planificadas o Con faltantes.');
 
     resetFormularioNuevaOrden();
     ordenProduccionEnEdicionId = id;
@@ -330,8 +338,7 @@ function registrarOrdenProduccion() {
 
     const detalleMateriaPrima = calcularRequerimientoConsolidado(itemsProductosProduccionActual);
 
-    const faltante = detalleMateriaPrima.find(d => d.cantidad_planificada > stockDisponibleMP(d));
-    if (faltante) return alert(`Stock insuficiente de ${faltante.nombre} para esta orden. Generá una Nota de Pedido de MP desde Compras antes de continuar.`);
+    const hayFaltantes = detalleMateriaPrima.some(d => d.cantidad_planificada > stockDisponibleMP(d, ordenProduccionEnEdicionId));
 
     const detalleProductos = itemsProductosProduccionActual.map(it => ({
         id_receta: it.id_receta,
@@ -346,10 +353,11 @@ function registrarOrdenProduccion() {
 
     if (ordenProduccionEnEdicionId) {
         const ordenEditada = listaOrdenesProduccion.find(o => o.id_orden_produccion === ordenProduccionEnEdicionId);
-        if (!ordenEditada || ordenEditada.estado !== 'A iniciar') return alert('Solo se pueden modificar órdenes en estado "A iniciar".');
+        if (!ordenEditada || !['Planificada', 'Con faltantes'].includes(ordenEditada.estado)) return alert('Solo se pueden modificar órdenes Planificadas o Con faltantes.');
         Object.assign(ordenEditada, {
             fecha_inicio: fechaInicio, hora_inicio: horaInicio, fecha_fin: fechaFin, hora_fin: horaFin,
-            observaciones, id_receta: detalleProductos[0].id_receta, detalleProductos, detalleMateriaPrima
+            observaciones, id_receta: detalleProductos[0].id_receta, detalleProductos, detalleMateriaPrima,
+            estado: hayFaltantes ? 'Con faltantes' : 'Planificada'
         });
         ordenProduccionEnEdicionId = null;
         guardarDatos();
@@ -370,9 +378,10 @@ function registrarOrdenProduccion() {
         fecha_fin: fechaFin,
         hora_fin: horaFin,
         fecha_vencimiento: null,
-        estado: 'A iniciar',
+        estado: hayFaltantes ? 'Con faltantes' : 'Planificada',
         observaciones: observaciones,
         stockDescontado: false,
+        stockReservado: false,
         detalleProductos,
         detalleMateriaPrima
     };
@@ -462,7 +471,7 @@ function renderizarHistorialProduccion() {
     ordenes.forEach(o => {
         const prodTexto = o.detalleProductos.map(d => d.nombre_producto).join(', ');
 
-        const aIniciar = o.estado === 'A iniciar';
+        const editable = ['Planificada', 'Con faltantes'].includes(o.estado);
 
         const tr = document.createElement('tr');
         tr.className = 'hover:bg-slate-50 border-b border-slate-100';
@@ -476,10 +485,13 @@ function renderizarHistorialProduccion() {
             <td class="px-6 py-3 text-slate-500 max-w-[180px] truncate" title="${o.observaciones || ''}">${o.observaciones || '-'}</td>
             <td class="px-6 py-3 text-center whitespace-nowrap">
                 <button type="button" onclick="verDetalleOrdenProduccion(${o.id_orden_produccion})" title="Ver detalle" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition"><i data-lucide="eye" class="w-4 h-4"></i></button>
-                ${aIniciar ? `
+                ${editable ? `
                 <button type="button" onclick="editarOrdenProduccion(${o.id_orden_produccion})" title="Editar orden" class="p-2 rounded-lg text-amber-600 hover:bg-amber-50 transition"><i data-lucide="pencil" class="w-4 h-4"></i></button>
-                <button type="button" onclick="marcarEnProcesoOrdenProduccion(${o.id_orden_produccion})" title="Marcar En Proceso" class="p-2 rounded-lg text-blue-600 hover:bg-blue-50 transition"><i data-lucide="play-circle" class="w-4 h-4"></i></button>
-                <button type="button" onclick="cancelarOrdenProduccion(${o.id_orden_produccion})" title="Cancelar orden" class="p-2 rounded-lg text-red-500 hover:bg-red-50 transition"><i data-lucide="x-circle" class="w-4 h-4"></i></button>` : ''}
+                <button type="button" onclick="reservarOrdenProduccion(${o.id_orden_produccion})" title="${o.estado === 'Con faltantes' ? 'Volver a Planificada cuando haya stock' : 'Reservar materia prima'}" class="p-2 rounded-lg text-indigo-600 hover:bg-indigo-50 transition"><i data-lucide="package-check" class="w-4 h-4"></i></button>` : ''}
+                ${o.estado === 'Reservada' ? `<button type="button" onclick="marcarEnProcesoOrdenProduccion(${o.id_orden_produccion})" title="Iniciar producción" class="p-2 rounded-lg text-blue-600 hover:bg-blue-50 transition"><i data-lucide="play-circle" class="w-4 h-4"></i></button>` : ''}
+                ${o.estado === 'En proceso' ? `<button type="button" onclick="suspenderOrdenProduccion(${o.id_orden_produccion})" title="Suspender producción" class="p-2 rounded-lg text-orange-600 hover:bg-orange-50 transition"><i data-lucide="pause-circle" class="w-4 h-4"></i></button>` : ''}
+                ${o.estado === 'Suspendida' ? `<button type="button" onclick="reanudarOrdenProduccion(${o.id_orden_produccion})" title="Reanudar producción" class="p-2 rounded-lg text-blue-600 hover:bg-blue-50 transition"><i data-lucide="play-circle" class="w-4 h-4"></i></button>` : ''}
+                ${editable || o.estado === 'Reservada' ? `<button type="button" onclick="cancelarOrdenProduccion(${o.id_orden_produccion})" title="Cancelar orden" class="p-2 rounded-lg text-red-500 hover:bg-red-50 transition"><i data-lucide="x-circle" class="w-4 h-4"></i></button>` : ''}
             </td>
         `;
         tbody.appendChild(tr);
@@ -487,21 +499,56 @@ function renderizarHistorialProduccion() {
     if (typeof lucide !== 'undefined') lucide.createIcons();
 }
 
-// Al pasar a "En Proceso" recién se descuenta la MP planificada (mientras está "A iniciar" la orden todavía se puede editar).
+function reservarOrdenProduccion(id) {
+    const orden = listaOrdenesProduccion.find(o => o.id_orden_produccion === id);
+    if (!orden || !['Planificada', 'Con faltantes'].includes(orden.estado)) return;
+    const faltante = orden.detalleMateriaPrima.find(d => d.cantidad_planificada > stockDisponibleMP(d, id));
+    if (faltante) {
+        orden.estado = 'Con faltantes';
+        orden.stockReservado = false;
+        guardarDatos();
+        renderizarHistorialProduccion();
+        renderizarStatsProduccion();
+        return alert(`No alcanza la materia prima ${faltante.nombre} para reservar la orden ${formatearIdentificador("OP", id)}. Generá una Nota de Pedido desde Compras.`);
+    }
+    if (orden.estado === 'Con faltantes') {
+        orden.estado = 'Planificada';
+        orden.stockReservado = false;
+        guardarDatos();
+        renderizarHistorialProduccion();
+        renderizarStatsProduccion();
+        return;
+    }
+    orden.estado = 'Reservada';
+    orden.stockReservado = true;
+    guardarDatos();
+    renderizarHistorialProduccion();
+    renderizarStatsProduccion();
+}
+
+// Al iniciar, la reserva se convierte en consumo real de la materia prima planificada.
 function marcarEnProcesoOrdenProduccion(id) {
     const orden = listaOrdenesProduccion.find(o => o.id_orden_produccion === id);
-    if (!orden || orden.estado !== 'A iniciar') return;
+    if (!orden || orden.estado !== 'Reservada') return;
 
-    const faltante = orden.detalleMateriaPrima.find(d => d.cantidad_planificada > stockDisponibleMP(d));
-    if (faltante) return alert(`Stock insuficiente de ${faltante.nombre} para iniciar la orden ${formatearIdentificador("OP", id)}. Generá una Nota de Pedido de MP desde Compras antes de continuar.`);
-    if (!confirm(`¿Marcar la orden ${formatearIdentificador("OP", id)} como En Proceso? A partir de ahora no se podrá modificar ni cancelar.`)) return;
+    const faltante = orden.detalleMateriaPrima.find(d => d.cantidad_planificada > stockDisponibleMP(d, id) || d.cantidad_planificada > (materiaPrimaDeItem(d)?.stock_actual || 0));
+    if (faltante) {
+        orden.estado = 'Con faltantes';
+        orden.stockReservado = false;
+        guardarDatos();
+        renderizarHistorialProduccion();
+        renderizarStatsProduccion();
+        return alert(`No alcanza la materia prima ${faltante.nombre} para iniciar. La orden volvió a Con faltantes.`);
+    }
+    if (!confirm(`¿Iniciar la orden ${formatearIdentificador("OP", id)}? La materia prima reservada se descontará del stock.`)) return;
 
     orden.detalleMateriaPrima.forEach(d => {
         const mp = materiaPrimaDeItem(d);
         if (mp) mp.stock_actual = +(mp.stock_actual - d.cantidad_planificada).toFixed(3);
     });
-    orden.estado = 'En Proceso';
+    orden.estado = 'En proceso';
     orden.stockDescontado = true;
+    orden.stockReservado = false;
     guardarDatos();
 
     renderizarStockUI();
@@ -509,13 +556,32 @@ function marcarEnProcesoOrdenProduccion(id) {
     renderizarStatsProduccion();
 }
 
+function suspenderOrdenProduccion(id) {
+    const orden = listaOrdenesProduccion.find(o => o.id_orden_produccion === id);
+    if (!orden || orden.estado !== 'En proceso') return;
+    orden.estado = 'Suspendida';
+    guardarDatos();
+    renderizarHistorialProduccion();
+    renderizarStatsProduccion();
+}
+
+function reanudarOrdenProduccion(id) {
+    const orden = listaOrdenesProduccion.find(o => o.id_orden_produccion === id);
+    if (!orden || orden.estado !== 'Suspendida') return;
+    orden.estado = 'En proceso';
+    guardarDatos();
+    renderizarHistorialProduccion();
+    renderizarStatsProduccion();
+}
+
 function cancelarOrdenProduccion(id) {
     const orden = listaOrdenesProduccion.find(o => o.id_orden_produccion === id);
     if (!orden) return;
-    if (orden.estado !== 'A iniciar') return alert('Solo se pueden cancelar órdenes en estado "A iniciar".');
+    if (!['Planificada', 'Con faltantes', 'Reservada'].includes(orden.estado)) return alert('Solo se pueden cancelar órdenes Planificadas, Con faltantes o Reservadas.');
     if (!confirm(`¿Cancelar la orden ${formatearIdentificador("OP", id)}? Esta acción no se puede deshacer.`)) return;
 
     orden.estado = 'Cancelada';
+    orden.stockReservado = false;
     guardarDatos();
 
     renderizarHistorialProduccion();
@@ -525,8 +591,8 @@ function cancelarOrdenProduccion(id) {
 function renderizarStatsProduccion() {
     if (!document.getElementById('kpi-prod-total')) return;
     document.getElementById('kpi-prod-total').textContent = listaOrdenesProduccion.length;
-    document.getElementById('kpi-prod-a-iniciar').textContent = listaOrdenesProduccion.filter(o => o.estado === 'A iniciar').length;
-    document.getElementById('kpi-prod-en-proceso').textContent = listaOrdenesProduccion.filter(o => o.estado === 'En Proceso').length;
+    document.getElementById('kpi-prod-a-iniciar').textContent = listaOrdenesProduccion.filter(o => ['Planificada', 'Con faltantes'].includes(o.estado)).length;
+    document.getElementById('kpi-prod-en-proceso').textContent = listaOrdenesProduccion.filter(o => o.estado === 'En proceso' || o.estado === 'Suspendida').length;
     document.getElementById('kpi-prod-finalizadas').textContent = listaOrdenesProduccion.filter(o => o.estado === 'Finalizada').length;
     document.getElementById('kpi-prod-canceladas').textContent = listaOrdenesProduccion.filter(o => o.estado === 'Cancelada').length;
     document.getElementById('kpi-prod-stock-bajo').textContent = listaMateriasPrimas.filter(mp => mp.estado_activa && stockBajoMateriaPrima(mp)).length;
@@ -587,7 +653,7 @@ function renderizarDetalleOrdenProduccion() {
 
     const acciones = document.getElementById('detalle-orden-acciones');
     if (acciones) {
-        acciones.innerHTML = o.estado === 'En Proceso' ? `
+        acciones.innerHTML = o.estado === 'En proceso' ? `
             <button type="button" onclick="abrirModalCierreOrden(${o.id_orden_produccion})" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center space-x-2 shadow-sm transition">
                 <i data-lucide="check-check" class="w-4 h-4"></i><span>Cerrar Orden de Producción</span>
             </button>` : '';
@@ -715,7 +781,7 @@ function abrirModalCierreOrden(id) {
 
 function confirmarCierreOrden() {
     const orden = listaOrdenesProduccion.find(o => o.id_orden_produccion === ordenEnCierreId);
-    if (!orden) return;
+    if (!orden || orden.estado !== 'En proceso') return;
 
     let primeraFechaVenc = null;
 

@@ -11,7 +11,7 @@ let filtroPedidoTipoDocSeleccionado = '';
 let filtroPedidoEstadoSeleccionado = '';
 let filtroPedidoTipoPedidoSeleccionado = ''; // '' | 'Normal' | 'Web' | 'Evento' | 'Donación' - filtro de la columna "Tipo Pedido"
 
-const SUBVISTAS_VENTAS = ['dashboard', 'nuevo-pedido', 'presupuesto', 'detalle-pedido', 'comprobante-venta', 'presupuestos', 'registrar-presupuesto', 'comprobantes-venta', 'comprobante-venta-detalle'];
+const SUBVISTAS_VENTAS = ['dashboard', 'nuevo-pedido', 'presupuesto', 'detalle-pedido', 'comprobante-venta', 'presupuestos', 'registrar-presupuesto', 'comprobantes-venta', 'comprobante-venta-detalle', 'comprobantes-devolucion', 'registrar-devolucion', 'comprobante-devolucion-detalle', 'ordenes-reposicion', 'registrar-orden-reposicion', 'orden-reposicion-detalle'];
 function mostrarSubvistaVentas(subvista) {
     SUBVISTAS_VENTAS.forEach(v => document.getElementById(`vista-${v}`).classList.add('hidden'));
     const vistaDestino = document.getElementById(`vista-${subvista}`);
@@ -21,6 +21,8 @@ function mostrarSubvistaVentas(subvista) {
 // Navegación por hash: sincroniza el sub-menú del sidebar (#dashboard / #registrar / #presupuestos / #registrar-presupuesto) con la subvista mostrada.
 function irASubvistaDesdeHash() {
     const hash = (window.location.hash || '').replace('#', '') || 'dashboard';
+    if (hash !== 'registrar-devolucion') formularioDevolucionInicializado = false;
+    if (hash !== 'registrar-orden-reposicion') formularioOrdenReposicionInicializado = false;
     if (hash === 'registrar') {
         if (!pedidoEnEdicionId && !presupuestoEnConversionId) resetFormularioPedido();
         mostrarSubvistaVentas('nuevo-pedido');
@@ -33,6 +35,25 @@ function irASubvistaDesdeHash() {
     } else if (hash === 'comprobantes-venta') {
         renderizarTablaComprobantesVenta();
         mostrarSubvistaVentas('comprobantes-venta');
+    } else if (hash === 'comprobantes-devolucion') {
+        renderizarTablaComprobantesDevolucion();
+        mostrarSubvistaVentas('comprobantes-devolucion');
+    } else if (hash === 'registrar-devolucion') {
+        if (!formularioDevolucionInicializado) prepararFormularioComprobanteDevolucion();
+        mostrarSubvistaVentas('registrar-devolucion');
+    } else if (hash.startsWith('comprobante-devolucion-detalle-')) {
+        const id = Number(hash.replace('comprobante-devolucion-detalle-', ''));
+        renderizarDetalleComprobanteDevolucion(id);
+        mostrarSubvistaVentas('comprobante-devolucion-detalle');
+    } else if (hash === 'ordenes-reposicion') {
+        renderizarTablaOrdenesReposicion();
+        mostrarSubvistaVentas('ordenes-reposicion');
+    } else if (hash === 'registrar-orden-reposicion') {
+        if (!formularioOrdenReposicionInicializado) prepararFormularioOrdenReposicion();
+        mostrarSubvistaVentas('registrar-orden-reposicion');
+    } else if (hash.startsWith('orden-reposicion-detalle-')) {
+        renderizarDetalleOrdenReposicion(Number(hash.replace('orden-reposicion-detalle-', '')));
+        mostrarSubvistaVentas('orden-reposicion-detalle');
     } else {
         pedidoEnEdicionId = null;
         mostrarSubvistaVentas('dashboard');
@@ -157,7 +178,7 @@ function anularComprobanteVentaListado(idComprobante) {
     if (!confirm(`¿Anular el comprobante ${formatearIdentificador("CV", String(idComprobante).padStart(4, '0'))}? Esto también cancela el pedido ${formatearIdentificador("PED", cv.id_orden_pedido_cliente)} asociado.`)) return;
     anularComprobanteVenta(cv);
     const pedido = listaPedidos.find(p => p.id === cv.id_orden_pedido_cliente);
-    if (pedido && pedido.estado !== 'Cancelado' && pedido.estado !== 'Entregado' && pedido.estado !== 'Devuelto') pedido.estado = 'Cancelado';
+    if (pedido && pedido.estado !== 'Cancelado' && pedido.estado !== 'Entregado') pedido.estado = 'Cancelado';
     guardarDatos();
     renderizarTablaComprobantesVenta();
 }
@@ -678,25 +699,20 @@ function confirmarPedido() {
         const pedido = listaPedidos.find(p => p.id === pedidoEnEdicionId);
         // esWeb no se toca acá: un pedido Web solo puede originarse automáticamente (mock data), nunca editarse a/desde Web en este formulario.
         Object.assign(pedido, { clienteObj: clienteSeleccionadoPedido, cliente: clienteSeleccionadoPedido.nombreMostrado, empleado, tipo, esEvento, esDonacion, bonificacion, observaciones, fechaEntregaEstimada, horaEntregaEstimada, detalle, total, calleEntregaObj, alturaEntrega, id_calle_entrega: idCalleEntrega, fecha: fechaEmision, hora: horaEmision });
-        // El comprobante recién nace cuando el pedido llega a "Listo"; si todavía está Pendiente, no hay nada que actualizar.
+        // El comprobante se emite al despachar el pedido.
         if (obtenerComprobanteVentaPorPedido(pedido.id)) actualizarComprobanteVenta(pedido);
         alert(`¡Pedido ${formatearIdentificador("PED", pedido.id)} actualizado con éxito!`);
     } else {
-        // Un pedido Mostrador normal (ni evento ni donación) nace directamente "Listo" para facturar: es una venta
-        // de stock ya producido, no necesita pasar por el circuito de fabricación (Pendiente -> En preparación).
-        const naceListo = tipo === 'Mostrador' && !esEvento && !esDonacion;
         const nuevoPedido = {
             id: numPedidoContador++, clienteObj: clienteSeleccionadoPedido, cliente: clienteSeleccionadoPedido.nombreMostrado,
             empleado, tipo, esEvento, esDonacion, esWeb: false, bonificacion, observaciones, fechaEntregaEstimada, horaEntregaEstimada, detalle, total,
-            estado: naceListo ? 'Listo' : 'Pendiente',
+            estado: 'Pendiente',
             calleEntregaObj, alturaEntrega, id_calle_entrega: idCalleEntrega,
             idPresupuestoOrigen: presupuestoEnConversionId,
             fecha: fechaEmision, hora: horaEmision
         };
         listaPedidos.unshift(nuevoPedido);
-        // El Comprobante de Venta se emite recién cuando el pedido llega a "Listo" (ver avanzarEstadoPedido y
-        // produccion.js > confirmarCierreOrden); si este pedido ya nace Listo, el comprobante se genera ahora mismo.
-        if (naceListo) generarComprobanteVenta(nuevoPedido);
+        // El Comprobante de Venta se emite al despachar el pedido.
         alert(`¡Pedido para "${clienteSeleccionadoPedido.nombreMostrado}" registrado con éxito!`);
 
         // Si este pedido se generó a partir de un presupuesto, recién ahora (confirmado el pedido) se marca como Convertido.
@@ -717,7 +733,7 @@ function renderizarTablaPedidosRegistrados() {
 
     const pedidosFacturables = listaPedidos.filter(p => p.estado !== 'Cancelado');
     document.getElementById('kpi-pedidos-pendientes').innerText = listaPedidos.filter(p => p.estado === 'Pendiente').length;
-    document.getElementById('kpi-pedidos-preparacion').innerText = listaPedidos.filter(p => p.estado === 'En preparación' || p.estado === 'Listo').length;
+    document.getElementById('kpi-pedidos-preparacion').innerText = listaPedidos.filter(p => p.estado === 'Confirmado' || p.estado === 'En preparación').length;
     document.getElementById('kpi-pedidos-entregados').innerText = listaPedidos.filter(p => p.estado === 'Entregado').length;
     document.getElementById('kpi-pedidos-cancelados').innerText = listaPedidos.filter(p => p.estado === 'Cancelado').length;
     document.getElementById('kpi-pedidos-total').innerText = `$ ${pedidosFacturables.reduce((a, p) => a + p.total, 0).toLocaleString()}`;
@@ -770,13 +786,13 @@ function renderizarTablaPedidosRegistrados() {
     pedidosFiltrados.forEach(p => {
         const tr = document.createElement('tr');
         tr.className = 'hover:bg-slate-50';
-        const activo = p.estado !== 'Cancelado' && p.estado !== 'Entregado' && p.estado !== 'Devuelto';
-        const siguiente = activo ? ESTADOS_PEDIDO[ESTADOS_PEDIDO.indexOf(p.estado) + 1] : null;
+        const activo = p.estado !== 'Cancelado' && p.estado !== 'Entregado';
+        const siguiente = activo ? siguienteEstadoPedido(p) : null;
         const fechaFormateada = p.fecha ? new Date(p.fecha + 'T00:00:00').toLocaleDateString('es-AR') : '-';
 
-        // El comprobante de venta solo puede verse cuando la orden de pedido llegó a "Listo", "Entregado" o "Devuelto".
+        // El comprobante de venta está disponible desde que el pedido se despacha.
         const comprobante = obtenerComprobanteVentaPorPedido(p.id);
-        const comprobanteVisible = comprobante && !comprobante.es_anulado && (p.estado === 'Listo' || p.estado === 'Entregado' || p.estado === 'Devuelto');
+        const comprobanteVisible = comprobante && !comprobante.es_anulado && ['Despachado', 'Entregado'].includes(p.estado);
 
         tr.innerHTML = `
             <td class="px-6 py-4 font-semibold text-slate-900">${formatearIdentificador('PED', p.id)}</td>
@@ -796,7 +812,7 @@ function renderizarTablaPedidosRegistrados() {
                     ${(comprobanteVisible && !p.esDonacion) ? `<button onclick="verComprobanteVenta(${p.id})" title="Generar comprobante de venta" class="p-2 rounded-lg text-indigo-600 hover:bg-indigo-50 transition"><i data-lucide="file-check-2" class="w-4 h-4"></i></button>` : ''}
                     ${pedidoEsEditable(p) ? `<button onclick="editarPedido(${p.id})" title="Editar pedido" class="p-2 rounded-lg text-amber-600 hover:bg-amber-50 transition"><i data-lucide="pencil" class="w-4 h-4"></i></button>` : ''}
                     ${siguiente ? `<button onclick="avanzarEstadoPedido(${p.id})" title="Marcar ${siguiente}" class="p-2 rounded-lg text-blue-600 hover:bg-blue-50 transition"><i data-lucide="arrow-right-circle" class="w-4 h-4"></i></button>` : ''}
-                    ${(p.estado === 'Entregado' || p.estado === 'Devuelto') ? `<button onclick="abrirModalDevolucion(${p.id})" title="Devolver pedido" class="p-2 rounded-lg text-orange-600 hover:bg-orange-50 transition"><i data-lucide="undo-2" class="w-4 h-4"></i></button>` : ''}
+                    ${p.estado === 'Entregado' ? `<button onclick="abrirRegistroComprobanteDevolucion(${p.id})" title="Registrar devolución" class="p-2 rounded-lg text-orange-600 hover:bg-orange-50 transition"><i data-lucide="undo-2" class="w-4 h-4"></i></button>` : ''}
                     ${activo ? `<button onclick="cancelarPedidoListado(${p.id})" title="Cancelar pedido" class="p-2 rounded-lg text-red-500 hover:bg-red-50 transition"><i data-lucide="x-circle" class="w-4 h-4"></i></button>` : ''}
                 </div>
             </td>
@@ -900,10 +916,20 @@ function actualizarIconoFiltroEstado() {
     });
 }
 
+function pedidoMostradorEntregaInmediata(pedido) {
+    return pedido.tipo === 'Mostrador' && !pedido.esEvento && !pedido.esDonacion && !pedido.esWeb;
+}
+
+function siguienteEstadoPedido(pedido) {
+    if (pedido.estado === 'Pendiente' && pedidoMostradorEntregaInmediata(pedido)) return 'Entregado';
+    return FLUJO_ESTADOS_PEDIDO[FLUJO_ESTADOS_PEDIDO.indexOf(pedido.estado) + 1] || null;
+}
+
 function avanzarEstadoPedido(id) {
     const pedido = listaPedidos.find(p => p.id === id);
+    if (!pedido) return;
     if (pedido.estado === 'Cancelado' || pedido.estado === 'Entregado') return;
-    const siguiente = ESTADOS_PEDIDO[ESTADOS_PEDIDO.indexOf(pedido.estado) + 1];
+    const siguiente = siguienteEstadoPedido(pedido);
     // Todo pedido de Evento exige una seña mínima del 50% del total antes de poder marcarse como Entregado.
     if (siguiente === 'Entregado' && pedido.esEvento) {
         const cv = obtenerComprobanteVentaPorPedido(id);
@@ -916,9 +942,8 @@ function avanzarEstadoPedido(id) {
     }
     if (siguiente) {
         pedido.estado = siguiente;
-        // El Comprobante de Venta recién se emite cuando el pedido llega a "Listo" (no antes), para que
-        // no quede facturado algo que todavía ni empezó a prepararse.
-        if (siguiente === 'Listo') actualizarComprobanteVenta(pedido);
+        // En mostrador, la entrega es inmediata y el comprobante se emite al confirmar esa entrega.
+        if (siguiente === 'Despachado' || (siguiente === 'Entregado' && pedidoMostradorEntregaInmediata(pedido))) actualizarComprobanteVenta(pedido);
         if (siguiente === 'Entregado') {
             const ahora = new Date();
             pedido.fechaEntrega = ahora.toISOString().slice(0, 10);
@@ -993,9 +1018,9 @@ function verDetallePedido(id) {
     const subtotalPedido = (p.detalle || []).reduce((acc, i) => acc + i.subtotal, 0);
     const descuentoPct = p.esDonacion ? 100 : (p.bonificacion || 0);
     const descuentoMonto = p.esDonacion ? subtotalPedido : subtotalPedido * ((p.bonificacion || 0) / 100);
-    // El comprobante de venta solo puede verse cuando la orden de pedido llegó a "Listo" o "Entregado".
+    // El comprobante de venta está disponible desde que el pedido se despacha.
     const comprobanteVenta = obtenerComprobanteVentaPorPedido(p.id);
-    const comprobanteVisible = comprobanteVenta && !comprobanteVenta.es_anulado && !p.esDonacion && (p.estado === 'Listo' || p.estado === 'Entregado');
+    const comprobanteVisible = comprobanteVenta && !comprobanteVenta.es_anulado && !p.esDonacion && ['Despachado', 'Entregado'].includes(p.estado);
 
     // Seña (solo para pedidos de Evento): 50% mínimo del total antes de poder entregar.
     let bloqueSena = '';
@@ -1716,94 +1741,469 @@ function generarPedidoDesdePresupuesto(id) {
 // ==========================================
 // MÓDULO DE DEVOLUCIÓN DE PEDIDOS
 // ==========================================
-let pedidoParaDevolucion = null;
+let formularioDevolucionInicializado = false;
+let comprobanteDevolucionDetalleActualId = null;
 
 function cantidadYaDevuelta(pedido, item) {
-    return (pedido.devoluciones || []).reduce((acc, d) =>
-        acc + d.items.filter(i => i.nombre === item.nombre && i.tipo === item.tipo && i.subtipo === item.subtipo).reduce((a, i) => a + i.cantidad, 0), 0);
+    return listaComprobantesDevolucionCliente
+        .filter(c => c.idOrdenPedidoCliente === pedido.id)
+        .flatMap(c => c.detalle || [])
+        .filter(d => d.nombreProducto === item.nombre || d.idProducto === item.nombre)
+        .reduce((total, d) => total + (Number(d.cantidad) || 0), 0);
 }
 
-function abrirModalDevolucion(id) {
-    const pedido = listaPedidos.find(p => p.id === id);
-    if (!pedido || (pedido.estado !== 'Entregado' && pedido.estado !== 'Devuelto')) return;
+function pedidosDisponiblesParaDevolucion() {
+    return listaPedidos.filter(p => p.estado === 'Entregado' && (p.detalle || []).some(i => i.cantidad - cantidadYaDevuelta(p, i) > 0));
+}
 
-    pedidoParaDevolucion = pedido;
-    document.getElementById('devolucion-pedido-id').innerText = `${formatearIdentificador("PED", pedido.id)}`;
-    document.getElementById('devolucion-pedido-cliente').innerText = pedido.clienteObj ? pedido.clienteObj.nombreMostrado : pedido.cliente;
+function prepararFormularioComprobanteDevolucion(idPedido = null) {
+    const select = document.getElementById('devolucion-pedido');
+    if (!select) return;
+    const pedidos = pedidosDisponiblesParaDevolucion();
+    select.innerHTML = `<option value="">Elegí un pedido entregado</option>` + pedidos.map(p =>
+        `<option value="${p.id}" ${Number(idPedido) === p.id ? 'selected' : ''}>${formatearIdentificador('PED', p.id)} · ${p.clienteObj ? p.clienteObj.nombreMostrado : p.cliente}</option>`
+    ).join('');
+    const ahora = new Date();
+    const fecha = `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, '0')}-${String(ahora.getDate()).padStart(2, '0')}`;
+    const hora = ahora.toTimeString().slice(0, 5);
+    document.getElementById('devolucion-emision-fecha').value = fecha;
+    document.getElementById('devolucion-emision-hora').value = hora;
+    document.getElementById('devolucion-fecha').value = fecha;
+    document.getElementById('devolucion-hora').value = hora;
+    const ordenesDisponibles = listaOrdenesReposicionCliente.filter(o => !o.idComprobanteDevolucionCliente);
+    const selectorReposicion = document.getElementById('devolucion-reposicion');
+    selectorReposicion.innerHTML = `<option value="0">Sin orden de reposición asociada</option>` + ordenesDisponibles.map(o => {
+        const detalle = (o.detalle || []).map(d => `${d.nombreProducto || listaProductos.find(p => p.id_producto === Number(d.idProducto))?.nombre || d.idProducto} × ${d.cantidad}`).join(', ');
+        const estado = nombreEstadoOrdenReposicion(o.idEstado);
+        const fechaReposicion = o.fechaReposicion ? new Date(`${o.fechaReposicion}T00:00:00`).toLocaleDateString('es-AR') : 'Sin fecha';
+        return `<option value="${o.idOrdenReposicionCliente}">${formatearIdentificador('ORP', o.idOrdenReposicionCliente)} · ${fechaReposicion} · ${estado} · ${detalle}</option>`;
+    }).join('');
+    selectorReposicion.value = '0';
+    mostrarInfoOrdenReposicionDevolucion();
     document.getElementById('devolucion-motivo').value = '';
-    renderizarTablaItemsDevolucion();
-    renderizarHistorialDevoluciones();
-    document.getElementById('modal-devolucion').classList.remove('hidden');
+    document.getElementById('devolucion-empleado').value = usuarioInternoActual?.nombre || '';
+    formularioDevolucionInicializado = true;
+    renderizarItemsRegistroDevolucion();
+}
+
+function mostrarInfoOrdenReposicionDevolucion() {
+    const orden = listaOrdenesReposicionCliente.find(o => o.idOrdenReposicionCliente === Number(document.getElementById('devolucion-reposicion')?.value));
+    const info = document.getElementById('devolucion-reposicion-info');
+    if (!info) return;
+    if (!orden) {
+        info.innerHTML = '';
+        info.classList.add('hidden');
+        return;
+    }
+    const detalle = (orden.detalle || []).map(d => `<li>${d.nombreProducto || listaProductos.find(p => p.id_producto === Number(d.idProducto))?.nombre || d.idProducto}: <b>${d.cantidad}</b></li>`).join('');
+    info.innerHTML = `<div class="flex flex-wrap items-center gap-x-4 gap-y-1 mb-1"><b class="text-slate-800">${formatearIdentificador('ORP', orden.idOrdenReposicionCliente)}</b><span>Fecha: ${orden.fechaReposicion ? new Date(`${orden.fechaReposicion}T00:00:00`).toLocaleDateString('es-AR') : '-'}</span><span>Estado: <b>${nombreEstadoOrdenReposicion(orden.idEstado)}</b></span></div><ul class="list-disc pl-4">${detalle || '<li>Sin productos cargados.</li>'}</ul>`;
+    info.classList.remove('hidden');
+}
+
+function abrirRegistroComprobanteDevolucion(idPedido = null) {
+    prepararFormularioComprobanteDevolucion(idPedido);
+    mostrarSubvistaVentas('registrar-devolucion');
+    if (window.location.hash !== '#registrar-devolucion') window.location.hash = 'registrar-devolucion';
     lucide.createIcons();
 }
 
-function cerrarModalDevolucion() {
-    pedidoParaDevolucion = null;
-    document.getElementById('modal-devolucion').classList.add('hidden');
+// Compatibilidad con el botón de devolución presente en la fila del pedido.
+function abrirModalDevolucion(idPedido) { abrirRegistroComprobanteDevolucion(idPedido); }
+
+function volverAComprobantesDevolucion() {
+    formularioDevolucionInicializado = false;
+    renderizarTablaComprobantesDevolucion();
+    mostrarSubvistaVentas('comprobantes-devolucion');
+    if (window.location.hash !== '#comprobantes-devolucion') window.location.hash = 'comprobantes-devolucion';
 }
 
-function renderizarTablaItemsDevolucion() {
-    const tbody = document.getElementById('tabla-items-devolucion');
-    tbody.innerHTML = pedidoParaDevolucion.detalle.map((item, idx) => {
-        const yaDevuelto = cantidadYaDevuelta(pedidoParaDevolucion, item);
-        const disponible = item.cantidad - yaDevuelto;
-        return `
-        <tr>
-            <td class="p-3 font-medium text-slate-800">${item.nombre}</td>
-            <td class="p-3 text-center">${item.cantidad}</td>
-            <td class="p-3 text-center text-slate-500">${yaDevuelto}</td>
-            <td class="p-3 text-center">
-                <input type="number" id="devolver-cant-${idx}" min="0" max="${disponible}" value="0" ${disponible <= 0 ? 'disabled' : ''} class="w-20 text-center border border-slate-300 rounded-md p-1 text-sm outline-none focus:ring-2 focus:ring-red-500 disabled:bg-slate-100">
-            </td>
+function renderizarItemsRegistroDevolucion() {
+    const tbody = document.getElementById('tabla-items-registro-devolucion');
+    const pedido = listaPedidos.find(p => p.id === Number(document.getElementById('devolucion-pedido')?.value));
+    if (!tbody) return;
+    if (!pedido) {
+        tbody.innerHTML = `<tr><td colspan="5" class="px-4 py-8 text-center text-slate-400">Elegí un pedido para cargar sus productos.</td></tr>`;
+        return;
+    }
+    tbody.innerHTML = pedido.detalle.map((item, idx) => {
+        const yaDevuelto = cantidadYaDevuelta(pedido, item);
+        const disponible = Math.max(0, +(item.cantidad - yaDevuelto).toFixed(3));
+        return `<tr class="hover:bg-slate-50">
+            <td class="px-4 py-3 font-medium text-slate-800">${item.nombre}</td>
+            <td class="px-4 py-3 text-center">${item.cantidad}</td>
+            <td class="px-4 py-3 text-center text-slate-500">${yaDevuelto}</td>
+            <td class="px-4 py-3 text-center"><input type="number" id="devolucion-cantidad-${idx}" min="0" max="${disponible}" step="0.001" value="0" ${disponible <= 0 ? 'disabled' : ''} class="w-24 text-center border border-slate-300 rounded-md p-1.5 text-sm outline-none focus:ring-2 focus:ring-red-500 disabled:bg-slate-100"></td>
+            <td class="px-4 py-3 text-center"><input type="checkbox" id="devolucion-stock-${idx}" ${disponible <= 0 ? 'disabled' : ''} class="w-4 h-4 accent-red-600" title="Reincorporar al stock"></td>
         </tr>`;
     }).join('');
 }
 
-function renderizarHistorialDevoluciones() {
-    const wrap = document.getElementById('devolucion-historial');
-    const lista = document.getElementById('devolucion-historial-lista');
-    const devoluciones = pedidoParaDevolucion.devoluciones || [];
-    if (!devoluciones.length) { wrap.classList.add('hidden'); return; }
-    lista.innerHTML = devoluciones.map(d => `
-        <div class="border border-slate-200 rounded-lg p-2.5">
-            <p class="font-semibold text-slate-700">${new Date(d.fecha + 'T00:00:00').toLocaleDateString('es-AR')} ${d.hora} - registrado por ${d.registradoPor}</p>
-            <p class="text-slate-500">${d.items.map(i => `${i.cantidad} × ${i.nombre}`).join(', ')}</p>
-            ${d.motivo ? `<p class="text-slate-400 italic">"${d.motivo}"</p>` : ''}
-        </div>`).join('');
-    wrap.classList.remove('hidden');
+function renderizarTablaComprobantesDevolucion() {
+    const tbody = document.getElementById('tabla-comprobantes-devolucion');
+    if (!tbody) return;
+    const termino = normalizarTexto(document.getElementById('buscar-comprobantes-devolucion')?.value || '').trim();
+    const comprobantes = listaComprobantesDevolucionCliente.filter(c => {
+        const pedido = listaPedidos.find(p => p.id === c.idOrdenPedidoCliente);
+        const cliente = c.clienteObj ? c.clienteObj.nombreMostrado : (pedido?.cliente || '');
+        return !termino || [c.idComprobanteDevolucionCliente, c.idOrdenPedidoCliente, cliente, c.motivoDevolucion, c.empleado]
+            .some(v => normalizarTexto(String(v || '')).includes(termino));
+    }).slice().sort((a, b) => b.idComprobanteDevolucionCliente - a.idComprobanteDevolucionCliente);
+    const totalItems = comprobantes.reduce((total, c) => total + (c.detalle || []).reduce((suma, d) => suma + (Number(d.cantidad) || 0), 0), 0);
+    const totalReincorporado = comprobantes.reduce((total, c) => total + (c.detalle || []).filter(d => d.seReincorporaAlStock).reduce((suma, d) => suma + (Number(d.cantidad) || 0), 0), 0);
+    document.getElementById('kpi-devoluciones-total').textContent = listaComprobantesDevolucionCliente.length;
+    document.getElementById('kpi-devoluciones-unidades').textContent = totalItems.toLocaleString('es-AR');
+    document.getElementById('kpi-devoluciones-stock').textContent = totalReincorporado.toLocaleString('es-AR');
+    tbody.innerHTML = comprobantes.length ? comprobantes.map(c => {
+        const pedido = listaPedidos.find(p => p.id === c.idOrdenPedidoCliente);
+        const cliente = c.clienteObj ? c.clienteObj.nombreMostrado : (pedido?.cliente || '-');
+        const unidades = (c.detalle || []).reduce((suma, d) => suma + (Number(d.cantidad) || 0), 0);
+        const alStock = (c.detalle || []).some(d => d.seReincorporaAlStock);
+        const fecha = c.fechaDevolucion ? new Date(`${c.fechaDevolucion}T00:00:00`).toLocaleDateString('es-AR') : '-';
+        return `<tr class="hover:bg-slate-50">
+            <td class="px-6 py-3 font-semibold text-slate-900">${formatearIdentificador('DEV', c.idComprobanteDevolucionCliente)}</td>
+            <td class="px-6 py-3 text-slate-600">${formatearIdentificador('PED', c.idOrdenPedidoCliente)}</td>
+            <td class="px-6 py-3">${cliente}</td>
+            <td class="px-6 py-3 text-slate-500">${fecha} ${c.horaDevolucion || ''}</td>
+            <td class="px-6 py-3 text-slate-500 max-w-[240px] truncate" title="${c.motivoDevolucion}">${c.motivoDevolucion}</td>
+            <td class="px-6 py-3 text-center">${unidades}</td>
+            <td class="px-6 py-3 text-center"><span class="text-xs px-2.5 py-1 rounded-full ${alStock ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}">${alStock ? 'Sí' : 'No'}</span></td>
+            <td class="px-6 py-3 text-center whitespace-nowrap">
+                <button type="button" onclick="verComprobanteDevolucion(${c.idComprobanteDevolucionCliente})" title="Ver comprobante" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition"><i data-lucide="eye" class="w-4 h-4"></i></button>
+                <button type="button" onclick="imprimirComprobanteDevolucion(${c.idComprobanteDevolucionCliente})" title="Imprimir comprobante" class="p-2 rounded-lg text-blue-600 hover:bg-blue-50 transition"><i data-lucide="printer" class="w-4 h-4"></i></button>
+            </td>
+        </tr>`;
+    }).join('') : `<tr><td colspan="8" class="px-6 py-10 text-center text-slate-400">No hay comprobantes de devolución${termino ? ' con ese criterio' : ''}.</td></tr>`;
+    lucide.createIcons();
 }
 
-function registrarDevolucion() {
-    if (!pedidoParaDevolucion) return;
+function guardarComprobanteDevolucion() {
+    const pedido = listaPedidos.find(p => p.id === Number(document.getElementById('devolucion-pedido').value));
     const motivo = document.getElementById('devolucion-motivo').value.trim();
+    const fechaEmision = document.getElementById('devolucion-emision-fecha').value;
+    const horaEmision = document.getElementById('devolucion-emision-hora').value;
+    const fechaDevolucion = document.getElementById('devolucion-fecha').value;
+    const horaDevolucion = document.getElementById('devolucion-hora').value;
+    const ordenReposicionId = Number(document.getElementById('devolucion-reposicion').value) || 0;
+    const ordenReposicion = ordenReposicionId
+        ? listaOrdenesReposicionCliente.find(o => o.idOrdenReposicionCliente === ordenReposicionId)
+        : null;
+    if (!pedido || pedido.estado !== 'Entregado') return alert('Elegí un pedido entregado.');
     if (!motivo) return alert('Indicá el motivo de la devolución.');
+    if (!fechaEmision || !horaEmision || !fechaDevolucion || !horaDevolucion) return alert('Completá las fechas y horas de emisión y devolución.');
+    if (ordenReposicionId && (!ordenReposicion || ordenReposicion.idComprobanteDevolucionCliente)) return alert('Elegí una orden de reposición disponible.');
 
-    const itemsADevolver = [];
-    for (let idx = 0; idx < pedidoParaDevolucion.detalle.length; idx++) {
-        const item = pedidoParaDevolucion.detalle[idx];
-        const cantidad = parseInt(document.getElementById(`devolver-cant-${idx}`).value) || 0;
-        const yaDevuelto = cantidadYaDevuelta(pedidoParaDevolucion, item);
-        const disponible = item.cantidad - yaDevuelto;
-        if (cantidad > disponible) return alert(`No se puede devolver más de lo disponible para "${item.nombre}".`);
-        if (cantidad > 0) itemsADevolver.push({ nombre: item.nombre, tipo: item.tipo, subtipo: item.subtipo, cantidad });
+    const detalles = [];
+    const reincorporar = [];
+    for (let idx = 0; idx < pedido.detalle.length; idx++) {
+        const item = pedido.detalle[idx];
+        const input = document.getElementById(`devolucion-cantidad-${idx}`);
+        const crudo = input?.value || '0';
+        const cantidad = Number(crudo);
+        const yaDevuelto = cantidadYaDevuelta(pedido, item);
+        const disponible = Math.max(0, +(item.cantidad - yaDevuelto).toFixed(3));
+        if (!Number.isFinite(cantidad) || cantidad < 0) return alert(`Ingresá una cantidad válida para "${item.nombre}".`);
+        if (cantidad > disponible) return alert(`No se puede devolver más de ${disponible} unidades de "${item.nombre}".`);
+        if (cantidad <= 0) continue;
+        const seReincorporaAlStock = !!document.getElementById(`devolucion-stock-${idx}`)?.checked;
+        detalles.push(new DetalleComprobanteDevolucionCliente(
+            numComprobanteDevolucionClienteContador, item.nombre, cantidad, seReincorporaAlStock, item.nombre, item.tipo || '', item.subtipo || ''
+        ));
+        if (seReincorporaAlStock) reincorporar.push({ nombre: item.nombre, cantidad });
     }
+    if (!detalles.length) return alert('Agregá al menos un producto y una cantidad válida.');
 
-    if (!itemsADevolver.length) return alert('Indicá al menos una cantidad a devolver.');
-
-    const ahora = new Date();
-    if (!pedidoParaDevolucion.devoluciones) pedidoParaDevolucion.devoluciones = [];
-    pedidoParaDevolucion.devoluciones.push({
-        id: Date.now(), registradoPor: usuarioInternoActual.nombre, motivo,
-        items: itemsADevolver, fecha: ahora.toISOString().slice(0, 10), hora: ahora.toTimeString().slice(0, 5)
+    const id = numComprobanteDevolucionClienteContador++;
+    const comprobante = new ComprobanteDevolucionCliente(
+        id, pedido.id, ordenReposicionId,
+        fechaEmision, horaEmision, fechaDevolucion, horaDevolucion, motivo,
+        pedido.clienteObj?.numero_documento || null, pedido.clienteObj, usuarioInternoActual?.nombre || '', detalles
+    );
+    if (ordenReposicion) ordenReposicion.idComprobanteDevolucionCliente = id;
+    listaComprobantesDevolucionCliente.unshift(comprobante);
+    if (!pedido.devoluciones) pedido.devoluciones = [];
+    pedido.devoluciones.push({
+        id, registradoPor: usuarioInternoActual?.nombre || '', motivo, fecha: fechaDevolucion, hora: horaDevolucion,
+        fechaEmision, horaEmision, items: detalles.map(d => ({ nombre: d.nombreProducto, tipo: d.tipo, subtipo: d.subtipo, cantidad: d.cantidad }))
     });
-    // Cualquier devolución, aunque sea parcial, marca el pedido como "Devuelto".
-    pedidoParaDevolucion.estado = 'Devuelto';
+    pedido.devuelto = true;
+    if (reincorporar.length) moverStockProductos(reincorporar, +1);
     guardarDatos();
-    alert(`¡Devolución registrada para el pedido ${formatearIdentificador("PED", pedidoParaDevolucion.id)}!`);
-    document.getElementById('devolucion-motivo').value = '';
-    renderizarTablaItemsDevolucion();
-    renderizarHistorialDevoluciones();
+    formularioDevolucionInicializado = false;
     renderizarTablaPedidosRegistrados();
+    volverAComprobantesDevolucion();
+}
+
+function verComprobanteDevolucion(id) {
+    comprobanteDevolucionDetalleActualId = id;
+    renderizarDetalleComprobanteDevolucion(id);
+    mostrarSubvistaVentas('comprobante-devolucion-detalle');
+    const hash = `comprobante-devolucion-detalle-${id}`;
+    if (window.location.hash !== `#${hash}`) window.location.hash = hash;
+}
+
+function volverADetalleComprobanteDevolucion() {
+    volverAComprobantesDevolucion();
+}
+
+function imprimirComprobanteDevolucion(id) {
+    const comprobanteId = id === undefined ? comprobanteDevolucionDetalleActualId : Number(id);
+    if (!listaComprobantesDevolucionCliente.some(c => c.idComprobanteDevolucionCliente === Number(comprobanteId))) return;
+    verComprobanteDevolucion(comprobanteId);
+    document.body.classList.add('imprimir-devolucion-activa');
+    window.addEventListener('afterprint', () => document.body.classList.remove('imprimir-devolucion-activa'), { once: true });
+    requestAnimationFrame(() => requestAnimationFrame(() => window.print()));
+}
+
+function renderizarDetalleComprobanteDevolucion(id) {
+    const comprobante = listaComprobantesDevolucionCliente.find(c => c.idComprobanteDevolucionCliente === Number(id));
+    const area = document.getElementById('area-comprobante-devolucion-detalle');
+    if (!comprobante || !area) return;
+    comprobanteDevolucionDetalleActualId = comprobante.idComprobanteDevolucionCliente;
+    const pedido = listaPedidos.find(p => p.id === comprobante.idOrdenPedidoCliente);
+    const cliente = comprobante.clienteObj ? comprobante.clienteObj.nombreMostrado : (pedido?.cliente || '-');
+    const ordenReposicion = listaOrdenesReposicionCliente.find(o => o.idOrdenReposicionCliente === Number(comprobante.idOrdenReposicionCliente));
+    const detalleReposicion = (ordenReposicion?.detalle || []).map(d => `<li>${d.nombreProducto || listaProductos.find(p => p.id_producto === Number(d.idProducto))?.nombre || d.idProducto} × ${d.cantidad}</li>`).join('');
+    const filas = comprobante.detalle.map(d => `
+        <tr class="border-b border-slate-100">
+            <td class="py-3 font-medium">${d.nombreProducto || d.idProducto}</td>
+            <td class="py-3 text-center">${d.cantidad}</td>
+            <td class="py-3 text-center"><span class="text-xs px-2.5 py-1 rounded-full ${d.seReincorporaAlStock ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}">${d.seReincorporaAlStock ? 'Sí' : 'No'}</span></td>
+        </tr>`).join('');
+    area.innerHTML = `
+        <div class="border-b border-slate-200 pb-5 flex justify-between gap-6">
+            <div><p class="text-xl font-bold text-red-600">FÁBRICA DE PASTAS</p><p class="text-xs text-slate-500">Comprobante de Devolución de Cliente</p></div>
+            <div class="text-right text-sm"><p class="font-bold text-slate-900">${formatearIdentificador('DEV', comprobante.idComprobanteDevolucionCliente)}</p><p class="text-slate-500">Pedido ${formatearIdentificador('PED', comprobante.idOrdenPedidoCliente)}</p></div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+            <div><p class="text-xs text-slate-500">Cliente</p><p class="font-semibold text-slate-800">${cliente}</p></div>
+            <div><p class="text-xs text-slate-500">Registrado por</p><p class="font-semibold text-slate-800">${comprobante.empleado || '-'}</p></div>
+            <div><p class="text-xs text-slate-500">Fecha y hora de emisión</p><p class="text-slate-700">${comprobante.fechaEmision ? new Date(`${comprobante.fechaEmision}T00:00:00`).toLocaleDateString('es-AR') : '-'} ${comprobante.horaEmision || ''}</p></div>
+            <div><p class="text-xs text-slate-500">Fecha y hora de devolución</p><p class="text-slate-700">${comprobante.fechaDevolucion ? new Date(`${comprobante.fechaDevolucion}T00:00:00`).toLocaleDateString('es-AR') : '-'} ${comprobante.horaDevolucion || ''}</p></div>
+            <div class="sm:col-span-2 rounded-lg bg-blue-50 border border-blue-100 p-3"><p class="text-xs text-slate-500">Orden de reposición</p>${ordenReposicion ? `<p class="font-semibold text-slate-800">${formatearIdentificador('ORP', ordenReposicion.idOrdenReposicionCliente)} · ${ordenReposicion.fechaReposicion ? new Date(`${ordenReposicion.fechaReposicion}T00:00:00`).toLocaleDateString('es-AR') : '-'} · ${nombreEstadoOrdenReposicion(ordenReposicion.idEstado)}</p><ul class="mt-1 list-disc pl-4 text-slate-700">${detalleReposicion}</ul><button type="button" onclick="verOrdenReposicion(${ordenReposicion.idOrdenReposicionCliente})" class="no-print mt-2 text-xs font-semibold text-blue-600 hover:underline">Ver orden de reposición</button>` : `<p class="text-slate-700">No aplica</p><button type="button" onclick="abrirRegistroOrdenReposicion(${comprobante.idComprobanteDevolucionCliente})" class="no-print mt-1 text-xs font-semibold text-red-600 hover:underline">Crear orden de reposición</button>`}</div>
+            <div class="sm:col-span-2 rounded-lg bg-slate-50 border border-slate-200 p-3"><p class="text-xs text-slate-500">Motivo de devolución</p><p class="text-slate-800">${comprobante.motivoDevolucion}</p></div>
+        </div>
+        <div>
+            <h3 class="font-semibold text-slate-800 mb-2">Productos devueltos</h3>
+            <table class="w-full text-sm text-left"><thead class="bg-slate-50 text-xs text-slate-500 uppercase"><tr><th class="py-2">Producto</th><th class="py-2 text-center">Cantidad</th><th class="py-2 text-center">Reincorporado al stock</th></tr></thead><tbody>${filas}</tbody></table>
+        </div>`;
+}
+
+// ==========================================
+// ÓRDENES DE REPOSICIÓN DE CLIENTES
+// ==========================================
+let formularioOrdenReposicionInicializado = false;
+let itemsOrdenReposicionActual = [];
+let ordenReposicionDetalleActualId = null;
+
+function fechaLocalOrdenReposicion() {
+    const hoy = new Date();
+    return `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
+}
+function horaLocalOrdenReposicion() { return new Date().toTimeString().slice(0, 5); }
+function obtenerEmpleadoOrdenReposicion(idEmpleado) {
+    return listaEmpleados.find(e => e.legajo === idEmpleado || e.numero_documento === idEmpleado) || null;
+}
+function obtenerComprobanteDevolucionOrden(id) {
+    return listaComprobantesDevolucionCliente.find(c => c.idComprobanteDevolucionCliente === Number(id)) || null;
+}
+function abrirRegistroOrdenReposicion(idComprobanteDevolucionCliente = 0) {
+    const existente = listaOrdenesReposicionCliente.find(o => o.idComprobanteDevolucionCliente === Number(idComprobanteDevolucionCliente));
+    if (existente) return verOrdenReposicion(existente.idOrdenReposicionCliente);
+    prepararFormularioOrdenReposicion(idComprobanteDevolucionCliente);
+    mostrarSubvistaVentas('registrar-orden-reposicion');
+    if (window.location.hash !== '#registrar-orden-reposicion') window.location.hash = 'registrar-orden-reposicion';
+    lucide.createIcons();
+}
+function prepararFormularioOrdenReposicion(idComprobanteDevolucionCliente = 0) {
+    const ahoraFecha = fechaLocalOrdenReposicion();
+    const ahoraHora = horaLocalOrdenReposicion();
+    const select = document.getElementById('orden-reposicion-devolucion');
+    const comprobantes = listaComprobantesDevolucionCliente.filter(c => !c.idOrdenReposicionCliente || Number(c.idOrdenReposicionCliente) === Number(idComprobanteDevolucionCliente));
+    select.innerHTML = `<option value="">Sin comprobante de devolución asociado</option>${comprobantes.map(c => `<option value="${c.idComprobanteDevolucionCliente}" ${Number(idComprobanteDevolucionCliente) === c.idComprobanteDevolucionCliente ? 'selected' : ''}>${formatearIdentificador('DEV', c.idComprobanteDevolucionCliente)} · ${c.motivoDevolucion || 'Devolución'}</option>`).join('')}`;
+    document.getElementById('orden-reposicion-empleado').value = usuarioInternoActual?.nombre || '';
+    document.getElementById('orden-reposicion-estado').value = '1';
+    document.getElementById('orden-reposicion-emision-fecha').value = ahoraFecha;
+    document.getElementById('orden-reposicion-emision-hora').value = ahoraHora;
+    document.getElementById('orden-reposicion-fecha').value = ahoraFecha;
+    document.getElementById('orden-reposicion-hora').value = ahoraHora;
+    document.getElementById('orden-reposicion-observaciones').value = '';
+    itemsOrdenReposicionActual = [];
+    if (idComprobanteDevolucionCliente) precargarDetalleReposicionDesdeDevolucion();
+    else agregarItemOrdenReposicion();
+    formularioOrdenReposicionInicializado = true;
+}
+function precargarDetalleReposicionDesdeDevolucion() {
+    const comp = obtenerComprobanteDevolucionOrden(document.getElementById('orden-reposicion-devolucion')?.value);
+    itemsOrdenReposicionActual = comp ? (comp.detalle || []).map(d => {
+        const producto = listaProductos.find(p => p.id_producto === Number(d.idProducto) || normalizarTexto(p.nombre) === normalizarTexto(d.nombreProducto));
+        return { idProducto: producto?.id_producto || Number(d.idProducto) || '', cantidad: Number(d.cantidad) || 0, nombreProducto: producto?.nombre || d.nombreProducto || '' };
+    }) : [];
+    if (!itemsOrdenReposicionActual.length) itemsOrdenReposicionActual.push({ idProducto: '', cantidad: 1, nombreProducto: '' });
+    renderizarItemsOrdenReposicion();
+}
+function agregarItemOrdenReposicion() {
+    itemsOrdenReposicionActual.push({ idProducto: '', cantidad: 1, nombreProducto: '' });
+    renderizarItemsOrdenReposicion();
+}
+function quitarItemOrdenReposicion(indice) {
+    itemsOrdenReposicionActual.splice(indice, 1);
+    renderizarItemsOrdenReposicion();
+}
+function actualizarItemOrdenReposicion(indice, campo, valor) {
+    if (!itemsOrdenReposicionActual[indice]) return;
+    if (campo === 'idProducto') {
+        const producto = listaProductos.find(p => p.id_producto === Number(valor));
+        itemsOrdenReposicionActual[indice].idProducto = producto?.id_producto || '';
+        itemsOrdenReposicionActual[indice].nombreProducto = producto?.nombre || '';
+    } else itemsOrdenReposicionActual[indice][campo] = valor;
+    renderizarItemsOrdenReposicion();
+}
+function renderizarItemsOrdenReposicion() {
+    const tbody = document.getElementById('tabla-items-orden-reposicion');
+    if (!tbody) return;
+    const productos = listaProductos.filter(p => p.estado_activo !== false);
+    tbody.innerHTML = itemsOrdenReposicionActual.length ? itemsOrdenReposicionActual.map((item, idx) => `<tr class="border-b border-slate-100">
+        <td class="px-4 py-3"><select onchange="actualizarItemOrdenReposicion(${idx}, 'idProducto', this.value)" class="w-full min-w-48 border border-slate-300 rounded-lg p-2 text-sm"><option value="">Seleccioná un producto</option>${productos.map(p => `<option value="${p.id_producto}" ${Number(item.idProducto) === p.id_producto ? 'selected' : ''}>${p.nombre}</option>`).join('')}${item.nombreProducto && !productos.some(p => p.id_producto === Number(item.idProducto)) ? `<option value="${item.idProducto}" selected>${item.nombreProducto}</option>` : ''}</select></td>
+        <td class="px-4 py-3 text-center"><input type="number" min="0.001" step="0.001" value="${item.cantidad}" onchange="actualizarItemOrdenReposicion(${idx}, 'cantidad', this.value)" class="w-28 border border-slate-300 rounded-lg p-2 text-sm text-right"></td>
+        <td class="px-4 py-3 text-center"><button type="button" onclick="quitarItemOrdenReposicion(${idx})" title="Quitar producto" class="p-2 rounded-lg text-red-500 hover:bg-red-50"><i data-lucide="trash-2" class="w-4 h-4"></i></button></td>
+    </tr>`).join('') : `<tr><td colspan="3" class="px-4 py-8 text-center text-slate-400">Agregá al menos un producto.</td></tr>`;
+    lucide.createIcons();
+}
+function guardarOrdenReposicion() {
+    const fechaEmision = document.getElementById('orden-reposicion-emision-fecha').value;
+    const horaEmision = document.getElementById('orden-reposicion-emision-hora').value;
+    const fechaReposicion = document.getElementById('orden-reposicion-fecha').value;
+    const horaReposicion = document.getElementById('orden-reposicion-hora').value;
+    if (!fechaEmision || !horaEmision || !fechaReposicion || !horaReposicion) return alert('Completá las fechas y horas de emisión y reposición.');
+    const detalle = [];
+    for (const item of itemsOrdenReposicionActual) {
+        const producto = listaProductos.find(p => p.id_producto === Number(item.idProducto));
+        const cantidad = Number(item.cantidad);
+        if (!producto || !Number.isFinite(cantidad) || cantidad <= 0) return alert('Cada línea debe tener un producto y una cantidad válida mayor a cero.');
+        detalle.push(new DetalleOrdenReposicionCliente(numOrdenReposicionClienteContador, producto.id_producto, cantidad, producto.nombre));
+    }
+    if (!detalle.length) return alert('Agregá al menos un producto con cantidad válida.');
+    const comp = obtenerComprobanteDevolucionOrden(document.getElementById('orden-reposicion-devolucion').value);
+    if (comp?.idOrdenReposicionCliente) return alert('Este comprobante de devolución ya tiene una orden de reposición asociada.');
+    const empleado = usuarioInternoActual;
+    const id = numOrdenReposicionClienteContador++;
+    const orden = new OrdenReposicionCliente(
+        id, empleado?.legajo || empleado?.numero_documento || '', Number(document.getElementById('orden-reposicion-estado').value) || 1,
+        fechaEmision, horaEmision, fechaReposicion, horaReposicion,
+        document.getElementById('orden-reposicion-observaciones').value.trim(), detalle,
+        comp?.idComprobanteDevolucionCliente || 0, comp?.idCliente || comp?.clienteObj?.numero_documento || '', false,
+        comp?.idOrdenPedidoCliente || 0
+    );
+    listaOrdenesReposicionCliente.unshift(orden);
+    if (comp) comp.idOrdenReposicionCliente = id;
+    guardarDatos();
+    formularioOrdenReposicionInicializado = false;
+    renderizarTablaOrdenesReposicion();
+    volverAOrdenesReposicion();
+}
+function volverAOrdenesReposicion() {
+    formularioOrdenReposicionInicializado = false;
+    renderizarTablaOrdenesReposicion();
+    mostrarSubvistaVentas('ordenes-reposicion');
+    if (window.location.hash !== '#ordenes-reposicion') window.location.hash = 'ordenes-reposicion';
+}
+function renderizarTablaOrdenesReposicion() {
+    const tbody = document.getElementById('tabla-ordenes-reposicion');
+    if (!tbody) return;
+    const termino = normalizarTexto(document.getElementById('buscar-ordenes-reposicion')?.value || '').trim();
+    const ordenes = listaOrdenesReposicionCliente.filter(o => {
+        const comp = obtenerComprobanteDevolucionOrden(o.idComprobanteDevolucionCliente);
+        const empleado = obtenerEmpleadoOrdenReposicion(o.idEmpleado);
+        const cliente = listaClientes.find(c => c.numero_documento === o.idCliente);
+        return !termino || [o.idOrdenReposicionCliente, o.idComprobanteDevolucionCliente, empleado?.nombreCompleto, cliente?.nombreMostrado, nombreEstadoOrdenReposicion(o.idEstado)]
+            .some(v => normalizarTexto(String(v || '')).includes(termino));
+    }).slice().sort((a, b) => b.idOrdenReposicionCliente - a.idOrdenReposicionCliente);
+    document.getElementById('kpi-ordenes-reposicion-total').textContent = listaOrdenesReposicionCliente.length;
+    document.getElementById('kpi-ordenes-reposicion-pendientes').textContent = listaOrdenesReposicionCliente.filter(o => ['Pendiente', 'En preparación'].includes(nombreEstadoOrdenReposicion(o.idEstado))).length;
+    document.getElementById('kpi-ordenes-reposicion-entregadas').textContent = listaOrdenesReposicionCliente.filter(o => nombreEstadoOrdenReposicion(o.idEstado) === 'Entregada').length;
+    tbody.innerHTML = ordenes.length ? ordenes.map(o => {
+        const estado = nombreEstadoOrdenReposicion(o.idEstado);
+        const empleado = obtenerEmpleadoOrdenReposicion(o.idEmpleado);
+        const cliente = listaClientes.find(c => c.numero_documento === o.idCliente);
+        const siguiente = { Pendiente: 'En preparación', 'En preparación': 'Despachada', Despachada: 'Entregada' }[estado];
+        return `<tr class="hover:bg-slate-50">
+            <td class="px-5 py-3 font-semibold text-slate-900">${formatearIdentificador('ORP', o.idOrdenReposicionCliente)}</td>
+            <td class="px-5 py-3">${cliente?.nombreMostrado || '-'}</td>
+            <td class="px-5 py-3">${o.idComprobanteDevolucionCliente ? formatearIdentificador('DEV', o.idComprobanteDevolucionCliente) : '-'}</td>
+            <td class="px-5 py-3 text-slate-600">${empleado?.nombreCompleto || empleado?.nombre || o.idEmpleado || '-'}</td>
+            <td class="px-5 py-3 text-slate-500">${o.fechaReposicion ? new Date(`${o.fechaReposicion}T00:00:00`).toLocaleDateString('es-AR') : '-'}</td>
+            <td class="px-5 py-3"><span class="px-2.5 py-1 ${COLOR_ESTADO_ORDEN_REPOSICION_CLIENTE[estado] || 'bg-slate-100 text-slate-700'} text-xs font-semibold rounded-full whitespace-nowrap">${estado}</span></td>
+            <td class="px-4 py-3 text-center whitespace-nowrap"><button type="button" onclick="verOrdenReposicion(${o.idOrdenReposicionCliente})" title="Ver detalle" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100"><i data-lucide="eye" class="w-4 h-4"></i></button><button type="button" onclick="imprimirOrdenReposicion(${o.idOrdenReposicionCliente})" title="Imprimir" class="p-2 rounded-lg text-blue-600 hover:bg-blue-50"><i data-lucide="printer" class="w-4 h-4"></i></button>${siguiente ? `<button type="button" onclick="avanzarEstadoOrdenReposicion(${o.idOrdenReposicionCliente})" title="Avanzar a ${siguiente}" class="p-2 rounded-lg text-blue-600 hover:bg-blue-50"><i data-lucide="arrow-right-circle" class="w-4 h-4"></i></button>` : ''}${!['Cancelada', 'Entregada'].includes(estado) ? `<button type="button" onclick="cancelarOrdenReposicion(${o.idOrdenReposicionCliente})" title="Cancelar" class="p-2 rounded-lg text-red-500 hover:bg-red-50"><i data-lucide="x-circle" class="w-4 h-4"></i></button>` : ''}</td>
+        </tr>`;
+    }).join('') : `<tr><td colspan="7" class="px-5 py-10 text-center text-slate-400">No hay órdenes de reposición${termino ? ' con ese criterio' : ''}.</td></tr>`;
+    lucide.createIcons();
+}
+function stockOrdenReposicionDisponible(orden) {
+    const cantidadesPorProducto = new Map();
+    (orden.detalle || []).forEach(d => {
+        const idProducto = Number(d.idProducto);
+        cantidadesPorProducto.set(idProducto, (cantidadesPorProducto.get(idProducto) || 0) + (Number(d.cantidad) || 0));
+    });
+    return [...cantidadesPorProducto.entries()].every(([idProducto, cantidad]) => {
+        const producto = listaProductos.find(p => p.id_producto === idProducto);
+        return producto && producto.stock_actual >= cantidad;
+    });
+}
+function avanzarEstadoOrdenReposicion(id) {
+    const orden = listaOrdenesReposicionCliente.find(o => o.idOrdenReposicionCliente === Number(id));
+    if (!orden) return;
+    const estado = nombreEstadoOrdenReposicion(orden.idEstado);
+    const siguiente = { Pendiente: 'En preparación', 'En preparación': 'Despachada', Despachada: 'Entregada' }[estado];
+    if (!siguiente) return;
+    if (siguiente === 'Despachada' && !orden.stockDescontado) {
+        if (!stockOrdenReposicionDisponible(orden)) return alert('No hay stock suficiente para despachar todos los productos de esta orden.');
+        moverStockProductos(orden.detalle.map(d => ({ nombre: d.nombreProducto || listaProductos.find(p => p.id_producto === Number(d.idProducto))?.nombre, cantidad: d.cantidad })), -1);
+        orden.stockDescontado = true;
+    }
+    orden.idEstado = idEstadoOrdenReposicion(siguiente);
+    guardarDatos();
+    renderizarTablaOrdenesReposicion();
+}
+function cancelarOrdenReposicion(id) {
+    const orden = listaOrdenesReposicionCliente.find(o => o.idOrdenReposicionCliente === Number(id));
+    if (!orden || ['Cancelada', 'Entregada'].includes(nombreEstadoOrdenReposicion(orden.idEstado))) return;
+    if (!confirm(`¿Confirmás cancelar la orden ${formatearIdentificador('ORP', orden.idOrdenReposicionCliente)}?`)) return;
+    if (orden.stockDescontado) {
+        moverStockProductos(orden.detalle.map(d => ({ nombre: d.nombreProducto || listaProductos.find(p => p.id_producto === Number(d.idProducto))?.nombre, cantidad: d.cantidad })), +1);
+        orden.stockDescontado = false;
+    }
+    orden.idEstado = idEstadoOrdenReposicion('Cancelada');
+    guardarDatos();
+    renderizarTablaOrdenesReposicion();
+}
+function verOrdenReposicion(id) {
+    ordenReposicionDetalleActualId = Number(id);
+    renderizarDetalleOrdenReposicion(id);
+    mostrarSubvistaVentas('orden-reposicion-detalle');
+    const hash = `orden-reposicion-detalle-${id}`;
+    if (window.location.hash !== `#${hash}`) window.location.hash = hash;
+}
+function imprimirOrdenReposicion(id) {
+    if (id !== undefined) verOrdenReposicion(id);
+    else renderizarDetalleOrdenReposicion(ordenReposicionDetalleActualId);
+    setTimeout(() => window.print(), 0);
+}
+function renderizarDetalleOrdenReposicion(id) {
+    const orden = listaOrdenesReposicionCliente.find(o => o.idOrdenReposicionCliente === Number(id));
+    const area = document.getElementById('area-detalle-orden-reposicion');
+    if (!orden || !area) return;
+    ordenReposicionDetalleActualId = orden.idOrdenReposicionCliente;
+    const estado = nombreEstadoOrdenReposicion(orden.idEstado);
+    const empleado = obtenerEmpleadoOrdenReposicion(orden.idEmpleado);
+    const cliente = listaClientes.find(c => c.numero_documento === orden.idCliente);
+    const comp = obtenerComprobanteDevolucionOrden(orden.idComprobanteDevolucionCliente);
+    area.innerHTML = `<div class="space-y-5">
+        <div class="border-b border-slate-200 pb-5 flex justify-between gap-6"><div><p class="text-xl font-bold text-red-600">FÁBRICA DE PASTAS</p><p class="text-xs text-slate-500">Orden de Reposición de Cliente</p></div><div class="text-right text-sm"><p class="font-bold text-slate-900">${formatearIdentificador('ORP', orden.idOrdenReposicionCliente)}</p><span class="inline-flex mt-1 px-2.5 py-1 ${COLOR_ESTADO_ORDEN_REPOSICION_CLIENTE[estado]} text-xs font-semibold rounded-full">${estado}</span></div></div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm"><div><p class="text-xs text-slate-500">Cliente</p><p class="font-semibold text-slate-800">${cliente?.nombreMostrado || '-'}</p></div><div><p class="text-xs text-slate-500">Responsable</p><p class="font-semibold text-slate-800">${empleado?.nombreCompleto || empleado?.nombre || orden.idEmpleado || '-'}</p></div><div><p class="text-xs text-slate-500">Fecha y hora de emisión</p><p>${new Date(`${orden.fechaEmision}T00:00:00`).toLocaleDateString('es-AR')} ${orden.horaEmision}</p></div><div><p class="text-xs text-slate-500">Fecha y hora de reposición</p><p>${new Date(`${orden.fechaReposicion}T00:00:00`).toLocaleDateString('es-AR')} ${orden.horaReposicion}</p></div><div><p class="text-xs text-slate-500">Pedido asociado</p><p>${orden.idOrdenPedidoCliente ? formatearIdentificador('PED', orden.idOrdenPedidoCliente) : 'No aplica'}</p></div><div><p class="text-xs text-slate-500">Comprobante de devolución asociado</p><p>${comp ? formatearIdentificador('DEV', comp.idComprobanteDevolucionCliente) : 'No aplica'}</p></div></div>
+        <div><h3 class="font-semibold text-slate-800 mb-2">Productos a reponer</h3><table class="w-full text-sm text-left"><thead class="bg-slate-50 text-xs text-slate-500 uppercase"><tr><th class="py-2">Producto</th><th class="py-2 text-right">Cantidad</th></tr></thead><tbody>${orden.detalle.map(d => `<tr class="border-b border-slate-100"><td class="py-3 font-medium">${d.nombreProducto || listaProductos.find(p => p.id_producto === Number(d.idProducto))?.nombre || d.idProducto}</td><td class="py-3 text-right">${d.cantidad}</td></tr>`).join('')}</tbody></table></div>
+        <div class="rounded-lg bg-slate-50 border border-slate-200 p-3"><p class="text-xs text-slate-500">Observaciones</p><p class="text-slate-800">${orden.observaciones || 'Sin observaciones.'}</p></div>
+        <p class="no-print text-xs text-slate-400">Stock ${orden.stockDescontado ? 'descontado al despachar' : 'sin descontar'}.</p>
+    </div>`;
 }
 
 function initPaginaVentas() {
