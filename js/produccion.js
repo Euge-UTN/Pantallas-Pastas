@@ -496,7 +496,7 @@ function resetFormularioProducto() {
     document.getElementById('prodn-stock-actual').value = 0;
     document.getElementById('prodn-stock-minimo').value = 0;
     document.getElementById('prodn-descripcion').value = '';
-    document.getElementById('titulo-registrar-producto').innerText = 'Registrar Producto';
+    document.getElementById('titulo-registrar-producto').innerText = 'Registrar producto';
 }
 
 function renderizarTablaProductos() {
@@ -588,10 +588,10 @@ function verProducto(idx) {
         [
             ['Tipo', st ? st.tipo : '-'],
             ['Subtipo', st ? st.subtipo : '-'],
-            ['Unidad de Medida', nombreUnidadMedida(p.id_unidad_medida)],
-            ['Precio Unitario', `$ ${p.precio_unitario.toLocaleString()}`],
-            ['Stock Actual', stockConAviso(p.stock_actual, p.stock_minimo)],
-            ['Stock Mínimo', p.stock_minimo]
+            ['Unidad de medida', nombreUnidadMedida(p.id_unidad_medida)],
+            ['Precio unitario', `$ ${p.precio_unitario.toLocaleString()}`],
+            ['Stock actual', stockConAviso(p.stock_actual, p.stock_minimo)],
+            ['Stock mínimo', p.stock_minimo]
         ],
         campoVerRegistro('Descripción', p.descripcion || '-'));
 }
@@ -795,7 +795,7 @@ function actualizarUnidadIngredienteReceta() {
 function resetFormularioReceta() {
     recetaEnEdicionId = null;
     ingredientesRecetaActual = [];
-    document.getElementById('titulo-registrar-receta').innerText = 'Registrar Receta';
+    document.getElementById('titulo-registrar-receta').innerText = 'Registrar receta';
     document.getElementById('rec-nombre').value = '';
     document.getElementById('rec-version').value = 1;
     poblarSelectProductoReceta(null);
@@ -942,7 +942,7 @@ function verReceta(idx) {
         <div class="border border-slate-300 text-slate-800">
             <div class="text-center py-4 border-b border-slate-300">
                 <p class="text-[11px] uppercase tracking-wider text-slate-500">${DATOS_EMPRESA.razonSocial}</p>
-                <h2 class="text-xl font-bold">Receta Estándar de Producción</h2>
+                <h2 class="text-xl font-bold">Receta estándar de producción</h2>
             </div>
             <table class="w-full border-collapse">
                 <tr><td class="${celdaEtiqueta}">Nombre receta</td><td class="${celdaValor} font-semibold" colspan="3">${r.nombre_receta}</td></tr>

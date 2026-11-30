@@ -239,7 +239,7 @@ function proximoMantenimientoDeMaquina(id) {
 
 function prepararFormularioMaquinaria() {
     const m = listaMaquinaria.find(x => x.id_maquinaria === maquinariaEnEdicionId) || null;
-    document.getElementById('titulo-registrar-maquinaria').textContent = m ? `Modificar ${m.nombre}` : 'Registrar Máquina';
+    document.getElementById('titulo-registrar-maquinaria').textContent = m ? `Modificar ${m.nombre}` : 'Registrar máquina';
     document.getElementById('maq-nombre').value = m?.nombre || '';
     document.getElementById('maq-modelo').value = m?.modelo || '';
     document.getElementById('maq-descripcion').value = m?.descripcion || '';

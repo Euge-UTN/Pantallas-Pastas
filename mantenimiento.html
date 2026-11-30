@@ -20,8 +20,8 @@
                 <div id="vista-historial" class="space-y-6">
                     <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
                         <div class="flex items-center space-x-3"><div class="p-2.5 bg-violet-100 text-violet-600 rounded-xl"><i data-lucide="wrench" class="w-5 h-5"></i></div>
-                            <div><h2 class="text-2xl font-bold text-slate-900">Órdenes de Mantenimiento</h2><p class="text-sm text-slate-500">Mantenimientos realizados: máquinas intervenidas, tareas y próximo mantenimiento preventivo.</p></div></div>
-                        <button onclick="irARegistrarMantenimiento()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center space-x-2 shadow-sm transition"><i data-lucide="plus" class="w-4 h-4"></i><span>Registrar Orden</span></button>
+                            <div><h2 class="text-2xl font-bold text-slate-900">Órdenes de mantenimiento</h2><p class="text-sm text-slate-500">Mantenimientos realizados: máquinas intervenidas, tareas y próximo mantenimiento preventivo.</p></div></div>
+                        <button onclick="irARegistrarMantenimiento()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center space-x-2 shadow-sm transition"><i data-lucide="plus" class="w-4 h-4"></i><span>Registrar orden</span></button>
                     </div>
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
                         <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center space-x-3"><div class="p-2.5 bg-violet-100 text-violet-600 rounded-lg"><i data-lucide="clipboard-list" class="w-5 h-5"></i></div><div><p id="kpi-om-total" class="text-xl font-bold text-slate-900">0</p><p class="text-xs text-slate-500">Órdenes registradas</p></div></div>
@@ -36,14 +36,14 @@
                             <div><label class="block text-xs font-semibold text-slate-600 mb-1">Desde</label><input id="om-desde" type="date" onchange="renderizarHistorialMantenimiento()" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></div>
                             <div><label class="block text-xs font-semibold text-slate-600 mb-1">Hasta</label><input id="om-hasta" type="date" onchange="renderizarHistorialMantenimiento()" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></div>
                         </div>
-                        <div class="overflow-x-auto"><table class="w-full text-sm text-left"><thead class="bg-slate-50 text-xs text-slate-500 border-b border-slate-200 uppercase"><tr><th class="px-5 py-3">N° Orden</th><th class="px-5 py-3">Tipo</th><th class="px-5 py-3">Máquinas intervenidas</th><th class="px-5 py-3">Inicio</th><th class="px-5 py-3">Fin</th><th class="px-5 py-3">Responsable</th><th class="px-5 py-3">Próximo mantenimiento</th><th class="px-5 py-3 text-center">Acciones</th></tr></thead><tbody id="tabla-historial-mantenimiento" class="divide-y divide-slate-200"></tbody></table></div>
+                        <div class="overflow-x-auto"><table class="w-full text-sm text-left"><thead class="bg-slate-50 text-xs text-slate-500 border-b border-slate-200 uppercase"><tr><th class="px-5 py-3">N° orden</th><th class="px-5 py-3">Tipo</th><th class="px-5 py-3">Máquinas intervenidas</th><th class="px-5 py-3">Inicio</th><th class="px-5 py-3">Fin</th><th class="px-5 py-3">Responsable</th><th class="px-5 py-3">Próximo mantenimiento</th><th class="px-5 py-3 text-center">Acciones</th></tr></thead><tbody id="tabla-historial-mantenimiento" class="divide-y divide-slate-200"></tbody></table></div>
                     </div>
                 </div>
 
                 <!-- REGISTRAR ORDEN DE MANTENIMIENTO -->
                 <div id="vista-registrar" class="hidden space-y-6">
                     <div class="flex items-center space-x-3"><button type="button" onclick="volverAlHistorialMantenimiento()" class="p-2 hover:bg-slate-200 rounded-lg text-slate-600 transition flex items-center justify-center"><i data-lucide="arrow-left" class="w-5 h-5"></i></button>
-                        <div><h2 class="text-2xl font-bold text-slate-900">Registrar Orden de Mantenimiento</h2><p class="text-sm text-slate-500">Cargá cada máquina intervenida con sus fechas y tareas. Si es preventivo, podés programar el próximo mantenimiento.</p></div></div>
+                        <div><h2 class="text-2xl font-bold text-slate-900">Registrar orden de mantenimiento</h2><p class="text-sm text-slate-500">Cargá cada máquina intervenida con sus fechas y tareas. Si es preventivo, podés programar el próximo mantenimiento.</p></div></div>
                     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                         <div class="lg:col-span-2 space-y-6">
                             <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
@@ -82,7 +82,7 @@
                         <div><div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-3 sticky top-6">
                             <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider">Registrar</h4>
                             <p class="text-xs text-slate-500">El inicio y el fin de la orden se proponen con la primera y la última intervención; el fin no puede ser anterior al inicio.</p>
-                            <button type="button" onclick="registrarOrdenMantenimiento()" class="w-full bg-red-600 text-white py-3 rounded-lg text-sm font-semibold hover:bg-red-700 flex items-center justify-center space-x-2"><i data-lucide="save" class="w-4 h-4"></i><span>Registrar Orden</span></button>
+                            <button type="button" onclick="registrarOrdenMantenimiento()" class="w-full bg-red-600 text-white py-3 rounded-lg text-sm font-semibold hover:bg-red-700 flex items-center justify-center space-x-2"><i data-lucide="save" class="w-4 h-4"></i><span>Registrar orden</span></button>
                             <button type="button" onclick="volverAlHistorialMantenimiento()" class="w-full bg-slate-100 text-slate-600 py-2.5 rounded-lg text-sm font-semibold hover:bg-slate-200">Cancelar</button>
                         </div></div>
                     </div>
@@ -92,7 +92,7 @@
                 <div id="vista-orden-mantenimiento" class="hidden space-y-6">
                     <div class="flex items-center justify-between no-print">
                         <div class="flex items-center space-x-3"><button type="button" onclick="volverAlHistorialMantenimiento()" class="p-2 hover:bg-slate-200 rounded-lg text-slate-600 transition flex items-center justify-center"><i data-lucide="arrow-left" class="w-5 h-5"></i></button>
-                        <div><h2 class="text-2xl font-bold text-slate-900">Orden de Mantenimiento</h2></div></div>
+                        <div><h2 class="text-2xl font-bold text-slate-900">Orden de mantenimiento</h2></div></div>
                         <button onclick="window.print()" class="bg-slate-900 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-slate-800 flex items-center space-x-2"><i data-lucide="printer" class="w-4 h-4"></i><span>Imprimir</span></button>
                     </div>
                     <div id="area-orden-mantenimiento" class="max-w-3xl mx-auto bg-white border border-slate-200 p-8 rounded-xl shadow-lg space-y-6"></div>
@@ -103,7 +103,7 @@
                     <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
                         <div class="flex items-center space-x-3"><div class="p-2.5 bg-violet-100 text-violet-600 rounded-xl"><i data-lucide="cog" class="w-5 h-5"></i></div>
                             <div><h2 class="text-2xl font-bold text-slate-900">Maquinaria</h2><p class="text-sm text-slate-500">Equipos de la fábrica con sus marcas. Una máquina dada de baja se conserva en el historial.</p></div></div>
-                        <button onclick="irARegistrarMaquinaria()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center space-x-2 shadow-sm transition"><i data-lucide="plus" class="w-4 h-4"></i><span>Registrar Máquina</span></button>
+                        <button onclick="irARegistrarMaquinaria()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center space-x-2 shadow-sm transition"><i data-lucide="plus" class="w-4 h-4"></i><span>Registrar máquina</span></button>
                     </div>
                     <div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
                         <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center space-x-3"><div class="p-2.5 bg-violet-100 text-violet-600 rounded-lg"><i data-lucide="cog" class="w-5 h-5"></i></div><div><p id="kpi-maq-total" class="text-xl font-bold text-slate-900">0</p><p class="text-xs text-slate-500">Máquinas</p></div></div>
@@ -121,10 +121,10 @@
 
                 <div id="vista-registrar-maquinaria" class="hidden space-y-6">
                     <div class="flex items-center space-x-3"><button type="button" onclick="volverAMaquinaria()" class="p-2 hover:bg-slate-200 rounded-lg text-slate-600 transition flex items-center justify-center"><i data-lucide="arrow-left" class="w-5 h-5"></i></button>
-                        <div><h2 class="text-2xl font-bold text-slate-900"><span id="titulo-registrar-maquinaria">Registrar Máquina</span></h2></div></div>
+                        <div><h2 class="text-2xl font-bold text-slate-900"><span id="titulo-registrar-maquinaria">Registrar máquina</span></h2></div></div>
                     <div class="max-w-3xl bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div><label class="block text-xs font-semibold text-slate-600 mb-1">Nombre *</label><input id="maq-nombre" type="text" placeholder="Ej: Sobadora Industrial" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></div>
+                            <div><label class="block text-xs font-semibold text-slate-600 mb-1">Nombre *</label><input id="maq-nombre" type="text" placeholder="Ej: Sobadora industrial" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></div>
                             <div><label class="block text-xs font-semibold text-slate-600 mb-1">Modelo *</label><input id="maq-modelo" type="text" placeholder="Ej: IM-450" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></div>
                             <div class="md:col-span-2"><label class="block text-xs font-semibold text-slate-600 mb-1">Descripción</label><input id="maq-descripcion" type="text" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></div>
                             <div><label class="block text-xs font-semibold text-slate-600 mb-1">Fecha de adquisición *</label><input id="maq-fecha" type="date" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></div>
@@ -148,10 +148,10 @@
                 <div id="vista-presupuestos-maquinaria" class="hidden space-y-6">
                     <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
                         <div class="flex items-center space-x-3"><div class="p-2.5 bg-violet-100 text-violet-600 rounded-xl"><i data-lucide="file-text" class="w-5 h-5"></i></div>
-                            <div><h2 class="text-2xl font-bold text-slate-900">Reemplazo de Maquinaria</h2><p class="text-sm text-slate-500">Cuando una máquina no puede repararse, se piden presupuestos de un equipo nuevo y se registra la factura del elegido.</p></div></div>
+                            <div><h2 class="text-2xl font-bold text-slate-900">Reemplazo de maquinaria</h2><p class="text-sm text-slate-500">Cuando una máquina no puede repararse, se piden presupuestos de un equipo nuevo y se registra la factura del elegido.</p></div></div>
                         <div class="flex flex-wrap gap-2">
-                            <button id="btn-registrar-comprobante-maquinaria" onclick="irARegistrarComprobanteMaquinaria()" class="bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center space-x-2 shadow-sm transition"><i data-lucide="receipt" class="w-4 h-4"></i><span>Registrar Comprobante de Compra</span></button>
-                            <button onclick="irARegistrarPresupuestoMaquinaria()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center space-x-2 shadow-sm transition"><i data-lucide="plus" class="w-4 h-4"></i><span>Registrar Presupuesto</span></button>
+                            <button id="btn-registrar-comprobante-maquinaria" onclick="irARegistrarComprobanteMaquinaria()" class="bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center space-x-2 shadow-sm transition"><i data-lucide="receipt" class="w-4 h-4"></i><span>Registrar comprobante de compra</span></button>
+                            <button onclick="irARegistrarPresupuestoMaquinaria()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center space-x-2 shadow-sm transition"><i data-lucide="plus" class="w-4 h-4"></i><span>Registrar presupuesto</span></button>
                         </div>
                     </div>
                     <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
@@ -161,7 +161,7 @@
 
                 <div id="vista-registrar-presupuesto-maquinaria" class="hidden space-y-6">
                     <div class="flex items-center space-x-3"><button type="button" onclick="irAHashMantenimiento('presupuestos-maquinaria')" class="p-2 hover:bg-slate-200 rounded-lg text-slate-600 transition flex items-center justify-center"><i data-lucide="arrow-left" class="w-5 h-5"></i></button>
-                        <div><h2 class="text-2xl font-bold text-slate-900">Registrar Presupuesto de Maquinaria</h2><p class="text-sm text-slate-500">Se adjunta el presupuesto del proveedor y se cargan el monto total, la condición de entrega y el vencimiento.</p></div></div>
+                        <div><h2 class="text-2xl font-bold text-slate-900">Registrar presupuesto de maquinaria</h2><p class="text-sm text-slate-500">Se adjunta el presupuesto del proveedor y se cargan el monto total, la condición de entrega y el vencimiento.</p></div></div>
                     <div class="max-w-3xl bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div class="md:col-span-2"><label class="block text-xs font-semibold text-slate-600 mb-1">Orden de mantenimiento *</label><select id="pm-orden" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></select></div>
@@ -182,7 +182,7 @@
 
                 <div id="vista-registrar-comprobante-maquinaria" class="hidden space-y-6">
                     <div class="flex items-center space-x-3"><button type="button" onclick="irAHashMantenimiento('presupuestos-maquinaria')" class="p-2 hover:bg-slate-200 rounded-lg text-slate-600 transition flex items-center justify-center"><i data-lucide="arrow-left" class="w-5 h-5"></i></button>
-                        <div><h2 class="text-2xl font-bold text-slate-900">Registrar Comprobante de Compra de Maquinaria</h2><p class="text-sm text-slate-500">Elegí el presupuesto de la compra realizada y cargá la factura del equipo nuevo. El pago de la máquina no se registra.</p></div></div>
+                        <div><h2 class="text-2xl font-bold text-slate-900">Registrar comprobante de compra de maquinaria</h2><p class="text-sm text-slate-500">Elegí el presupuesto de la compra realizada y cargá la factura del equipo nuevo. El pago de la máquina no se registra.</p></div></div>
                     <div class="max-w-3xl bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
                         <div><label class="block text-xs font-semibold text-slate-600 mb-1">Orden de mantenimiento *</label><select id="ccm-orden" onchange="elegirOrdenComprobanteMaquinaria()" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></select>
                         <p class="text-[11px] text-slate-400 mt-1">Se listan las órdenes de mantenimiento con presupuestos de maquinaria pendientes y vigentes.</p></div>

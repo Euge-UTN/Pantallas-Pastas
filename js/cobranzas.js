@@ -1,6 +1,6 @@
 // ==========================================
 // MÓDULO DE COBRANZAS
-// Registrar Cobro -> Pagos (Comprobantes de Pago) -> Reporte de Caja.
+// Registrar Cobro -> Pagos (Comprobantes de Pago) -> Reporte de caja.
 // El listado de Comprobantes de Venta vive en el módulo de Ventas (js/ventas.js); desde ahí, el ícono
 // "Registrar cobro" llega hasta acá pasando el id elegido por sessionStorage (ver irASubvistaDesdeHashCobranzas).
 // ==========================================
@@ -143,7 +143,7 @@ function elegirClienteCobro(idx) {
     comprobanteVentaSeleccionadoCobro = null;
 }
 
-// Los clientes minoristas solo pueden pagar al Contado: se oculta "Cuenta Corriente" y, si estaba elegida, se fuerza a "Contado".
+// Los clientes minoristas solo pueden pagar al Contado: se oculta "Cuenta corriente" y, si estaba elegida, se fuerza a "Contado".
 function aplicarRestriccionCondicionPagoCobro() {
     const opcionCtaCte = document.getElementById('cobro-condicion-cuenta-corriente');
     const selectCondicion = document.getElementById('cobro-condicion');
@@ -153,7 +153,7 @@ function aplicarRestriccionCondicionPagoCobro() {
     opcionCtaCte.classList.toggle('hidden', esMostrador);
     opcionCtaCte.disabled = esMostrador;
     nota.classList.toggle('hidden', !esMostrador);
-    if (esMostrador && selectCondicion.value === 'Cuenta Corriente') selectCondicion.value = 'Contado';
+    if (esMostrador && selectCondicion.value === 'Cuenta corriente') selectCondicion.value = 'Contado';
 }
 
 // Abre el modal con la previsualización de cada comprobante cobrable del cliente elegido - muestra cliente,
@@ -225,7 +225,7 @@ function seleccionarComprobanteVentaCobro() {
     inputMonto.disabled = false;
     inputMonto.max = saldoPendiente;
     inputMonto.value = sena || saldoPendiente;
-    document.getElementById('cobro-condicion').value = sena ? 'Seña' : (p.esCuentaCorriente ? 'Cuenta Corriente' : 'Contado');
+    document.getElementById('cobro-condicion').value = sena ? 'Seña' : (p.esCuentaCorriente ? 'Cuenta corriente' : 'Contado');
     notaSaldo.textContent = sena
         ? `Pedido especial: seña del 50% pendiente ($ ${sena.toLocaleString()}). Al cobrarla, la orden pasa a "Confirmada". Saldo total: $ ${saldoPendiente.toLocaleString()}.`
         : `Saldo pendiente: $ ${saldoPendiente.toLocaleString()}. Podés registrar un pago parcial.`;
@@ -259,8 +259,8 @@ function procesarCobroYComprobante() {
     if (!comprobanteVentaSeleccionadoCobro) return alert('Seleccioná la orden de pedido a la que se imputa el pago.');
     if (!idMedioPago) return alert('Seleccioná el medio de pago.');
     if (!condicionPago) return alert('Seleccioná la condición de pago.');
-    if (!fechaPago) return alert('Seleccioná la Fecha de Pago.');
-    if (!horaPago) return alert('Seleccioná la Hora de Pago.');
+    if (!fechaPago) return alert('Seleccioná la fecha de pago.');
+    if (!horaPago) return alert('Seleccioná la hora de pago.');
     // (E-1) Importe inválido: mayor a cero y sin superar el saldo pendiente de la orden.
     const saldoPendiente = saldoPedido(comprobanteVentaSeleccionadoCobro);
     if (monto <= 0) return alert('Ingresá un importe mayor a cero.');
@@ -558,22 +558,22 @@ function mostrarComprobantePago(idComprobantePago) {
                 <p>${DATOS_EMPRESA.domicilioComercial}</p>
                 <p>Condición frente al IVA: ${DATOS_EMPRESA.condicionIva}</p>
                 <p>CUIT: ${DATOS_EMPRESA.cuit}</p>
-                <p>Fecha de Inicio de Actividades: ${DATOS_EMPRESA.fechaInicioActividades}</p>
+                <p>Fecha de inicio de actividades: ${DATOS_EMPRESA.fechaInicioActividades}</p>
             </div>
             <div class="text-xs text-slate-600 text-right space-y-0.5">
                 <p class="text-sm font-bold text-slate-900">${formatearIdentificador("CP", String(cp.id_comprobante_pago_cliente).padStart(4, '0'))}</p>
-                <p>Fecha de Emisión: ${fechaEmisionCP}${cp.hora_emision ? ` - ${cp.hora_emision}` : ''}</p>
-                <p>Fecha Pago: ${fechaPagoFormateada} - ${cp.hora_pago || '-'}</p>
+                <p>Fecha de emisión: ${fechaEmisionCP}${cp.hora_emision ? ` - ${cp.hora_emision}` : ''}</p>
+                <p>Fecha pago: ${fechaPagoFormateada} - ${cp.hora_pago || '-'}</p>
                 <p>Responsable: ${cp.empleado || '-'}</p>
             </div>
         </div>
         ${tarjetaClienteHTML(cp.clienteObj, cp.cliente, [
-            `<b class="text-slate-700">Condición Pago:</b> ${cp.condicion_pago}`,
-            `<b class="text-slate-700">Medio Pago:</b> ${nombreMedioPago(cp.id_medio_pago)}`
+            `<b class="text-slate-700">Condición pago:</b> ${cp.condicion_pago}`,
+            `<b class="text-slate-700">Medio pago:</b> ${nombreMedioPago(cp.id_medio_pago)}`
         ])}
         ${cp.es_anulado ? `<p class="text-xs"><span class="inline-block px-2.5 py-1 bg-slate-200 text-slate-600 font-semibold rounded-full">Anulado</span> ${cp.fecha_anulacion ? new Date(cp.fecha_anulacion + 'T00:00:00').toLocaleDateString('es-AR') : ''}${cp.motivo_anulacion ? ` · Motivo: ${cp.motivo_anulacion}` : ''}</p>` : ''}
         <div class="text-xs text-slate-500">
-            Orden de Pedido: ${formatearIdentificador("PED", cp.id_orden_pedido_cliente)}
+            Orden de pedido: ${formatearIdentificador("PED", cp.id_orden_pedido_cliente)}
         </div>
         ${cp.observaciones ? `<p class="text-xs text-slate-500"><b class="text-slate-700">Observaciones:</b> ${cp.observaciones}</p>` : ''}
         <div class="border-t border-slate-200 pt-4 text-right">
@@ -594,7 +594,7 @@ function volverDesdeComprobantePago() {
 }
 
 // ==========================================
-// REPORTE DE CAJA (reemplaza al antiguo "Cierre de Caja" - se recalcula en vivo, sin resetear nada)
+// REPORTE DE CAJA (reemplaza al antiguo "Cierre de caja" - se recalcula en vivo, sin resetear nada)
 // ==========================================
 // ==========================================
 // REALIZAR CIERRE DE CAJA (se calcula y se muestra; no se guarda)

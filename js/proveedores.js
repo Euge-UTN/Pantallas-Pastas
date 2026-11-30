@@ -107,7 +107,7 @@ function editarProveedor(idx) {
     document.getElementById('prov-condicion-pago').value = prov.condicion_pago || '';
     document.getElementById('prov-exige-pago-anticipado').checked = !!prov.exige_pago_anticipado;
     const titulo = document.getElementById('titulo-form-proveedor');
-    if (titulo) titulo.textContent = 'Modificar Proveedor';
+    if (titulo) titulo.textContent = 'Modificar proveedor';
     if (window.location.hash !== '#registrar') window.location.hash = 'registrar'; else irASubvistaDesdeHashProveedores();
 }
 
@@ -230,19 +230,19 @@ function guardarNuevoProveedor() {
     const { piso, departamento } = leerPisoDepartamento('prov');
 
     if (!razonSocial || !numeroDocumento) {
-        alert('Por favor complete el Nombre y el Número de Documento del proveedor.');
+        alert('Por favor complete el nombre y el número de documento del proveedor.');
         return;
     }
     if (!provincia || !localidad || !calleObj || !altura) {
-        alert('Por favor complete Provincia, Localidad, Calle y Altura.');
+        alert('Por favor complete provincia, localidad, calle y altura.');
         return;
     }
-    if (!telefono) { alert('Por favor complete el Teléfono.'); return; }
-    if (!email) { alert('Por favor complete el Correo Electrónico.'); return; }
-    if (!rubro) { alert('Por favor complete el Rubro.'); return; }
-    if (!fechaAlta) { alert('Por favor seleccione la Fecha de Alta.'); return; }
-    if (!tiempoEntrega) { alert('Por favor complete el Tiempo de Entrega Estimado.'); return; }
-    if (!condicionPago) { alert('Por favor complete la Condición de Pago.'); return; }
+    if (!telefono) { alert('Por favor complete el teléfono.'); return; }
+    if (!email) { alert('Por favor complete el correo electrónico.'); return; }
+    if (!rubro) { alert('Por favor complete el rubro.'); return; }
+    if (!fechaAlta) { alert('Por favor seleccione la fecha de alta.'); return; }
+    if (!tiempoEntrega) { alert('Por favor complete el tiempo de entrega estimado.'); return; }
+    if (!condicionPago) { alert('Por favor complete la condición de pago.'); return; }
     const repetido = listaProveedores.some((p, i) => i !== proveedorEnEdicionIdx && String(p.numero_documento) === numeroDocumento);
     if (repetido) { alert('Ya existe un proveedor con ese número de documento.'); return; }
 
@@ -287,7 +287,7 @@ function resetFormularioProveedor() {
     document.getElementById('prov-exige-pago-anticipado').checked = false;
     cargarPisoDepartamento('prov');
     const titulo = document.getElementById('titulo-form-proveedor');
-    if (titulo) titulo.textContent = 'Registrar Proveedor';
+    if (titulo) titulo.textContent = 'Registrar proveedor';
 }
 
 function initPaginaProveedores() {

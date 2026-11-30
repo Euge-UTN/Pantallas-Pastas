@@ -20,20 +20,20 @@
                         <div class="flex items-center space-x-3">
                             <div class="p-2.5 bg-sky-100 text-sky-600 rounded-xl"><i data-lucide="users-round" class="w-5 h-5"></i></div>
                             <div>
-                                <h2 class="text-2xl font-bold text-slate-900">Clientes Registrados</h2>
+                                <h2 class="text-2xl font-bold text-slate-900">Clientes registrados</h2>
                                 <p class="text-sm text-slate-500">Listado general de clientes.</p>
                             </div>
                         </div>
                         <button onclick="irARegistrarCliente()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center space-x-2 shadow-sm transition">
                             <i data-lucide="user-plus" class="w-4 h-4"></i>
-                            <span>Registrar Cliente</span>
+                            <span>Registrar cliente</span>
                         </button>
                     </div>
 
                     <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
                         <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center space-x-3">
                             <div class="p-2.5 bg-sky-100 text-sky-600 rounded-lg"><i data-lucide="users-round" class="w-5 h-5"></i></div>
-                            <div><p id="kpi-clientes-total" class="text-xl font-bold text-slate-900">0</p><p class="text-xs text-slate-500">Total Clientes</p></div>
+                            <div><p id="kpi-clientes-total" class="text-xl font-bold text-slate-900">0</p><p class="text-xs text-slate-500">Total clientes</p></div>
                         </div>
                         <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center space-x-3">
                             <div class="p-2.5 bg-amber-100 text-amber-600 rounded-lg"><i data-lucide="store" class="w-5 h-5"></i></div>
@@ -45,17 +45,17 @@
                         </div>
                         <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center space-x-3">
                             <div class="p-2.5 bg-violet-100 text-violet-600 rounded-lg"><i data-lucide="credit-card" class="w-5 h-5"></i></div>
-                            <div><p id="kpi-clientes-limite-total" class="text-xl font-bold text-slate-900">$ 0</p><p class="text-xs text-slate-500">Límite Crédito Total</p></div>
+                            <div><p id="kpi-clientes-limite-total" class="text-xl font-bold text-slate-900">$ 0</p><p class="text-xs text-slate-500">Límite crédito total</p></div>
                         </div>
                         <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center space-x-3">
                             <div class="p-2.5 bg-red-100 text-red-600 rounded-lg"><i data-lucide="mail-x" class="w-5 h-5"></i></div>
-                            <div><p id="kpi-clientes-sin-email" class="text-xl font-bold text-slate-900">0</p><p class="text-xs text-slate-500">Sin Email</p></div>
+                            <div><p id="kpi-clientes-sin-email" class="text-xl font-bold text-slate-900">0</p><p class="text-xs text-slate-500">Sin email</p></div>
                         </div>
                     </div>
 
                     <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
                         <div class="p-4 border-b border-slate-100">
-                            <h3 class="font-semibold text-slate-800">Listado de Clientes</h3>
+                            <h3 class="font-semibold text-slate-800">Listado de clientes</h3>
                         </div>
                         <div class="overflow-x-auto">
                         <table class="w-full text-sm text-left">
@@ -63,7 +63,7 @@
                                 <tr>
                                     <th class="px-6 py-3">
                                         <div class="flex items-center gap-1.5 popover-trigger">
-                                            <span>N° Cliente</span>
+                                            <span>N° cliente</span>
                                             <button type="button" onclick="togglePopoverColumna('pop-cli-numero')" title="Buscar N° Cliente" class="text-slate-400 hover:text-slate-700 normal-case"><i data-lucide="search" class="w-3.5 h-3.5"></i></button>
                                             <div id="pop-cli-numero" class="popover-columna hidden z-20 bg-white border border-slate-200 rounded-lg shadow-lg p-2 normal-case"><input type="text" id="buscar-cli-numero" oninput="aplicarFiltroClientes()" placeholder="Buscar N° Cliente..." class="w-40 border border-slate-300 rounded-md px-2 py-1.5 text-xs outline-none focus:ring-2 focus:ring-red-500"></div>
                                         </div>
@@ -88,10 +88,10 @@
                                             </div>
                                         </div>
                                     </th>
-                                    <th class="px-6 py-3">Razón Social</th>
+                                    <th class="px-6 py-3">Razón social</th>
                                     <th class="px-6 py-3">
                                         <div class="flex items-center gap-1.5 popover-trigger">
-                                            <span>Tipo Doc.</span>
+                                            <span>Tipo doc.</span>
                                             <button type="button" id="btn-filtro-cli-tipo-doc" onclick="togglePopoverColumna('pop-cli-tipo-doc')" title="Filtrar por tipo de documento" class="text-slate-400 hover:text-slate-700 normal-case"><i data-lucide="list-filter" class="w-3.5 h-3.5"></i></button>
                                             <div id="pop-cli-tipo-doc" class="popover-columna hidden z-20 bg-white border border-slate-200 rounded-lg shadow-lg p-1 min-w-[9rem] normal-case">
                                                 <button type="button" onclick="elegirFiltroCliTipoDoc('')" class="opcion-filtro-cli-tipo-doc block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="">Todos</button>
@@ -103,7 +103,7 @@
                                     </th>
                                     <th class="px-6 py-3">
                                         <div class="flex items-center gap-1.5 popover-trigger">
-                                            <span>N° Documento</span>
+                                            <span>N° documento</span>
                                             <button type="button" onclick="togglePopoverColumna('pop-cli-documento')" title="Buscar N° de documento" class="text-slate-400 hover:text-slate-700 normal-case"><i data-lucide="search" class="w-3.5 h-3.5"></i></button>
                                             <div id="pop-cli-documento" class="popover-columna hidden z-20 bg-white border border-slate-200 rounded-lg shadow-lg p-2 normal-case">
                                                 <input type="text" id="buscar-cli-documento" oninput="aplicarFiltroClientes()" placeholder="Buscar N° documento..." class="w-40 border border-slate-300 rounded-md px-2 py-1.5 text-xs outline-none focus:ring-2 focus:ring-red-500">
@@ -112,7 +112,7 @@
                                     </th>
                                     <th class="px-6 py-3">
                                         <div class="flex items-center gap-1.5 popover-trigger">
-                                            <span>Tipo Cliente</span>
+                                            <span>Tipo cliente</span>
                                             <button type="button" id="btn-filtro-cli-tipo" onclick="togglePopoverColumna('pop-cli-tipo')" title="Filtrar por tipo de cliente" class="text-slate-400 hover:text-slate-700 normal-case"><i data-lucide="list-filter" class="w-3.5 h-3.5"></i></button>
                                             <div id="pop-cli-tipo" class="popover-columna hidden z-20 bg-white border border-slate-200 rounded-lg shadow-lg p-1 min-w-[9rem] normal-case">
                                                 <button type="button" onclick="elegirFiltroCliTipo('')" class="opcion-filtro-cli-tipo block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="">Todos los tipos</button>
@@ -134,10 +134,10 @@
                                             </div>
                                         </div>
                                     </th>
-                                    <th class="px-6 py-3"><div class="flex items-center gap-1.5 popover-trigger"><span>Fecha Alta</span><button type="button" onclick="togglePopoverColumna('pop-cli-fecha-alta')" title="Filtrar Fecha Alta" class="text-slate-400 hover:text-slate-700 normal-case"><i data-lucide="calendar-search" class="w-3.5 h-3.5"></i></button><div id="pop-cli-fecha-alta" class="popover-columna hidden z-20 bg-white border border-slate-200 rounded-lg shadow-lg p-2 normal-case"><input id="buscar-cli-fecha-alta" type="date" onchange="aplicarFiltroClientes()" class="border border-slate-300 rounded-md px-2 py-1.5 text-xs"></div></div></th>
+                                    <th class="px-6 py-3"><div class="flex items-center gap-1.5 popover-trigger"><span>Fecha alta</span><button type="button" onclick="togglePopoverColumna('pop-cli-fecha-alta')" title="Filtrar fecha alta" class="text-slate-400 hover:text-slate-700 normal-case"><i data-lucide="calendar-search" class="w-3.5 h-3.5"></i></button><div id="pop-cli-fecha-alta" class="popover-columna hidden z-20 bg-white border border-slate-200 rounded-lg shadow-lg p-2 normal-case"><input id="buscar-cli-fecha-alta" type="date" onchange="aplicarFiltroClientes()" class="border border-slate-300 rounded-md px-2 py-1.5 text-xs"></div></div></th>
                                     <th class="px-6 py-3 text-center">
                                         <div class="flex items-center justify-center gap-1.5 popover-trigger">
-                                            <span>Cta. Cte.</span>
+                                            <span>Cta. cte.</span>
                                             <button type="button" id="btn-filtro-cli-ctacte" onclick="togglePopoverColumna('pop-cli-ctacte')" title="Filtrar por cuenta corriente" class="text-slate-400 hover:text-slate-700 normal-case"><i data-lucide="list-filter" class="w-3.5 h-3.5"></i></button>
                                             <div id="pop-cli-ctacte" class="popover-columna hidden z-20 bg-white border border-slate-200 rounded-lg shadow-lg p-1 min-w-[8rem] normal-case text-left">
                                                 <button type="button" onclick="elegirFiltroCliCtaCte('')" class="opcion-filtro-cli-ctacte block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="">Todos</button>
@@ -148,7 +148,7 @@
                                     </th>
                                     <th class="px-6 py-3"><div class="flex items-center gap-1.5 popover-trigger"><span>Teléfono</span><button type="button" id="btn-orden-telefono-cli" onclick="alternarOrdenClientes('telefono')" title="Ordenar teléfono" class="text-slate-400 hover:text-slate-700 normal-case"><i data-lucide="arrow-up-down" class="w-3.5 h-3.5"></i></button><button type="button" onclick="togglePopoverColumna('pop-cli-telefono')" title="Buscar teléfono" class="text-slate-400 hover:text-slate-700 normal-case"><i data-lucide="search" class="w-3.5 h-3.5"></i></button><div id="pop-cli-telefono" class="popover-columna hidden z-20 bg-white border border-slate-200 rounded-lg shadow-lg p-2 normal-case"><input id="buscar-cli-telefono" oninput="aplicarFiltroClientes()" placeholder="Buscar teléfono..." class="w-40 border border-slate-300 rounded-md px-2 py-1.5 text-xs"></div></div></th>
                                     <th class="px-6 py-3"><div class="flex items-center gap-1.5 popover-trigger"><span>Email</span><button type="button" id="btn-orden-email-cli" onclick="alternarOrdenClientes('email')" title="Ordenar email" class="text-slate-400 hover:text-slate-700 normal-case"><i data-lucide="arrow-up-down" class="w-3.5 h-3.5"></i></button><button type="button" onclick="togglePopoverColumna('pop-cli-email')" title="Buscar email" class="text-slate-400 hover:text-slate-700 normal-case"><i data-lucide="search" class="w-3.5 h-3.5"></i></button><div id="pop-cli-email" class="popover-columna hidden z-20 bg-white border border-slate-200 rounded-lg shadow-lg p-2 normal-case"><input id="buscar-cli-email" oninput="aplicarFiltroClientes()" placeholder="Buscar email..." class="w-40 border border-slate-300 rounded-md px-2 py-1.5 text-xs"></div></div></th>
-                                    <th class="px-6 py-3 text-right"><div class="flex items-center justify-end gap-1.5 popover-trigger"><span>Límite Crédito</span><button type="button" id="btn-orden-limite-cli" onclick="alternarOrdenClientes('limite_credito')" title="Ordenar por límite de crédito" class="text-slate-400 hover:text-slate-700 normal-case"><i data-lucide="arrow-up-down" class="w-3.5 h-3.5"></i></button><button type="button" onclick="togglePopoverColumna('pop-cli-limite')" title="Filtrar por límite de crédito" class="text-slate-400 hover:text-slate-700 normal-case"><i data-lucide="list-filter" class="w-3.5 h-3.5"></i></button><div id="pop-cli-limite" class="popover-columna hidden z-20 bg-white border border-slate-200 rounded-lg shadow-lg p-2 normal-case text-left space-y-1.5"><label class="block text-[11px] text-slate-500">Desde $<input id="buscar-cli-limite-desde" type="number" oninput="aplicarFiltroClientes()" class="w-28 border border-slate-300 rounded-md px-2 py-1 text-xs"></label><label class="block text-[11px] text-slate-500">Hasta $<input id="buscar-cli-limite-hasta" type="number" oninput="aplicarFiltroClientes()" class="w-28 border border-slate-300 rounded-md px-2 py-1 text-xs"></label></div></div></th>
+                                    <th class="px-6 py-3 text-right"><div class="flex items-center justify-end gap-1.5 popover-trigger"><span>Límite crédito</span><button type="button" id="btn-orden-limite-cli" onclick="alternarOrdenClientes('limite_credito')" title="Ordenar por límite de crédito" class="text-slate-400 hover:text-slate-700 normal-case"><i data-lucide="arrow-up-down" class="w-3.5 h-3.5"></i></button><button type="button" onclick="togglePopoverColumna('pop-cli-limite')" title="Filtrar por límite de crédito" class="text-slate-400 hover:text-slate-700 normal-case"><i data-lucide="list-filter" class="w-3.5 h-3.5"></i></button><div id="pop-cli-limite" class="popover-columna hidden z-20 bg-white border border-slate-200 rounded-lg shadow-lg p-2 normal-case text-left space-y-1.5"><label class="block text-[11px] text-slate-500">Desde $<input id="buscar-cli-limite-desde" type="number" oninput="aplicarFiltroClientes()" class="w-28 border border-slate-300 rounded-md px-2 py-1 text-xs"></label><label class="block text-[11px] text-slate-500">Hasta $<input id="buscar-cli-limite-hasta" type="number" oninput="aplicarFiltroClientes()" class="w-28 border border-slate-300 rounded-md px-2 py-1 text-xs"></label></div></div></th>
                                     <th class="px-6 py-3">Acciones</th>
                                 </tr>
                             </thead>
@@ -164,7 +164,7 @@
                             <i data-lucide="arrow-left" class="w-5 h-5"></i>
                         </button>
                         <div>
-                            <h2 id="titulo-form-cliente" class="text-2xl font-bold text-slate-900">Registrar Cliente</h2>
+                            <h2 id="titulo-form-cliente" class="text-2xl font-bold text-slate-900">Registrar cliente</h2>
                             <p class="text-sm text-slate-500">Complete los datos generales y la ubicación geográfica del cliente.</p>
                         </div>
                     </div>
@@ -180,12 +180,12 @@
                                 <input type="text" id="cli-apellido" placeholder="Ej: Rossi" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500">
                             </div>
                             <div>
-                                <label class="block text-xs font-semibold text-slate-600 mb-1">Razón Social<span id="cli-razon-social-requerido" class="hidden text-red-500"> *</span><span class="text-slate-400"> (obligatoria para clientes Mayoristas)</span></label>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Razón social<span id="cli-razon-social-requerido" class="hidden text-red-500"> *</span><span class="text-slate-400"> (obligatoria para clientes mayoristas)</span></label>
                                 <input type="text" id="cli-razon-social" placeholder="Ej: Trattoria Bella Italia" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none">
                             </div>
                             <div class="grid grid-cols-2 gap-2">
                                 <div>
-                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Tipo Doc. *</label>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Tipo doc. *</label>
                                     <select id="cli-tipo-documento" data-tabla-parametrica="tiposDocumento" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none">
                                         <option value="DNI">DNI</option>
                                         <option value="CUIT">CUIT</option>
@@ -193,7 +193,7 @@
                                     </select>
                                 </div>
                                 <div>
-                                    <label class="block text-xs font-semibold text-slate-600 mb-1">N° Documento *</label>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">N° documento *</label>
                                     <input type="text" id="cli-numero-documento" placeholder="30123456" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500">
                                 </div>
                             </div>
@@ -229,7 +229,7 @@
                                 <input type="text" id="cli-departamento" placeholder="Ej: B" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none">
                             </div>
                             <div>
-                                <label class="block text-xs font-semibold text-slate-600 mb-1">Código Postal</label>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Código postal</label>
                                 <input type="text" id="cli-cp" readonly placeholder="Se completa según la calle" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none bg-slate-100 text-slate-500">
                             </div>
 
@@ -243,11 +243,11 @@
                                 </div>
                             </div>
                             <div>
-                                <label class="block text-xs font-semibold text-slate-600 mb-1">Correo Electrónico *</label>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Correo electrónico *</label>
                                 <input type="email" id="cli-email" placeholder="contacto@cliente.com" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none">
                             </div>
                             <div>
-                                <label class="block text-xs font-semibold text-slate-600 mb-1">Condición Frente al IVA *</label>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Condición frente al IVA *</label>
                                 <select id="cli-iva" data-tabla-parametrica="tiposIva" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none">
                                     <option>Responsable Inscripto</option>
                                     <option>Monotributo</option>
@@ -256,14 +256,14 @@
                                 </select>
                             </div>
                             <div>
-                                <label class="block text-xs font-semibold text-slate-600 mb-1">Tipo de Cliente *</label>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Tipo de cliente *</label>
                                 <select id="cli-tipo" data-tabla-parametrica="tiposCliente" onchange="actualizarVisibilidadRazonSocialCliente()" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none">
                                     <option value="Mayorista">Mayorista (Restaurante / Hotel)</option>
                                     <option value="Minorista">Minorista (Consumidor Final)</option>
                                 </select>
                             </div>
                             <div>
-                                <label class="block text-xs font-semibold text-slate-600 mb-1">Fecha de Alta *</label>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Fecha de alta *</label>
                                 <input type="date" id="cli-fecha-alta" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none">
                             </div>
                             <div class="flex items-center gap-2 pt-6">
@@ -271,15 +271,15 @@
                                 <label for="cli-cuenta-corriente" class="text-xs font-semibold text-slate-600">Tiene cuenta corriente habilitada</label>
                             </div>
                             <div id="wrap-cli-limite" class="hidden">
-                                <label class="block text-xs font-semibold text-slate-600 mb-1">Límite de Crédito Permitido ($) *</label>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Límite de crédito permitido ($) *</label>
                                 <input type="number" id="cli-limite" placeholder="50000" value="50000" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none">
                             </div>
                             <div>
-                                <label class="block text-xs font-semibold text-slate-600 mb-1">Porcentaje de Bonificación (%)</label>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Porcentaje de bonificación (%)</label>
                                 <input type="number" id="cli-bonificacion" min="0" max="100" step="0.5" value="0" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none">
                             </div>
                             <div>
-                                <label class="block text-xs font-semibold text-slate-600 mb-1">Nombre de Usuario *</label>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Nombre de usuario *</label>
                                 <input type="text" id="cli-usuario" placeholder="Ej: mrossi" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none">
                             </div>
                             <div>
@@ -292,7 +292,7 @@
                             <button type="button" onclick="volverAlHistorialClientes()" class="bg-slate-100 text-slate-600 px-4 py-2.5 rounded-lg text-sm font-semibold hover:bg-slate-200">Cancelar</button>
                             <button type="button" onclick="guardarNuevoCliente()" class="bg-red-600 text-white px-6 py-2.5 rounded-lg text-sm font-semibold hover:bg-red-700 flex items-center space-x-2">
                                 <i data-lucide="save" class="w-4 h-4"></i>
-                                <span id="texto-btn-guardar-cliente">Guardar Cliente</span>
+                                <span id="texto-btn-guardar-cliente">Guardar cliente</span>
                             </button>
                         </div>
                     </div>

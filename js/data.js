@@ -101,9 +101,9 @@ document.addEventListener('DOMContentLoaded', () => {
 // "Desde"/"Hasta" filtran el monto y se muestra el desglose por medio de pago. En Compras el desglose es por
 // condición de pago (las Órdenes de Compra no tienen medio de pago); en Empleados se suma el detalle por empleado.
 const CONFIG_TARJETA_MONTO = {
-    cobrado: { titulo: 'Monto Cobrado', icono: 'banknote', unidad: ['cobro', 'cobros'], desglose: 'Por medio de pago' },
-    empleados: { titulo: 'Monto Cobrado por Empleados', icono: 'hand-coins', unidad: ['cobro', 'cobros'], desglose: 'Por medio de pago' },
-    compras: { titulo: 'Monto Total Comprado', icono: 'shopping-basket', unidad: ['orden', 'órdenes'], desglose: 'Por condición de pago' }
+    cobrado: { titulo: 'Monto cobrado', icono: 'banknote', unidad: ['cobro', 'cobros'], desglose: 'Por medio de pago' },
+    empleados: { titulo: 'Monto cobrado por empleados', icono: 'hand-coins', unidad: ['cobro', 'cobros'], desglose: 'Por medio de pago' },
+    compras: { titulo: 'Monto total comprado', icono: 'shopping-basket', unidad: ['orden', 'órdenes'], desglose: 'Por condición de pago' }
 };
 
 function movimientosTarjetaMonto(modo, desde, hasta) {
@@ -155,7 +155,7 @@ function renderizarTarjetaMonto(cont) {
 
     cont.querySelector('[data-total]').textContent = `$ ${total.toLocaleString()}`;
     cont.querySelector('[data-resumen]').textContent = `${movimientos.length} ${config.unidad[movimientos.length === 1 ? 0 : 1]} · ${rango}`;
-    const gruposBase = modo === 'compras' ? ['Contado', 'Cuenta Corriente'] : MEDIOS_PAGO.map(m => m.nombre);
+    const gruposBase = modo === 'compras' ? ['Contado', 'Cuenta corriente'] : MEDIOS_PAGO.map(m => m.nombre);
     cont.querySelector('[data-desglose]').innerHTML =
         desgloseTarjetaMontoHTML(config.desglose, sumarPor('grupo', gruposBase), total) +
         (modo === 'empleados' ? desgloseTarjetaMontoHTML('Por empleado', sumarPor('empleado').sort((a, b) => b[1] - a[1]), total) : '');
@@ -310,7 +310,7 @@ document.addEventListener('click', (e) => {
     }
 });
 
-// ---------- Modelo geográfico (Tablas del sistema: Provincia -> Localidad -> Calle -> Código Postal) ----------
+// ---------- Modelo geográfico (Tablas del sistema: Provincia -> Localidad -> Calle -> Código postal) ----------
 class Provincia { constructor(id_provincia, nombre) { this.id_provincia = id_provincia; this.nombre = nombre; } }
 class Localidad { constructor(id_localidad, nombre, id_provincia) { this.id_localidad = id_localidad; this.nombre = nombre; this.id_provincia = id_provincia; } }
 // El código postal ya no es un atributo de la Calle: vive en la tabla Código_Postal (por calle y rango de alturas).
@@ -1009,8 +1009,8 @@ function faltantesPedidoMateriaPrima(pmp) {
 // Medio_Pago: los inactivos dejan de ofrecerse al registrar un cobro, pero siguen apareciendo en los ya registrados.
 const MEDIOS_PAGO = [
     { id: 1, nombre: 'Efectivo', estado_activo: true },
-    { id: 2, nombre: 'Tarjeta de Débito', estado_activo: true },
-    { id: 3, nombre: 'Transferencia Bancaria', estado_activo: true },
+    { id: 2, nombre: 'Tarjeta de débito', estado_activo: true },
+    { id: 3, nombre: 'Transferencia bancaria', estado_activo: true },
     { id: 4, nombre: 'QR', estado_activo: true }
 ];
 const TIPOS_COMPROBANTE_VENTA = [
@@ -1048,7 +1048,7 @@ function encabezadoFiscalHTML(datos) {
                 <p>${DATOS_EMPRESA.domicilioComercial}</p>
                 <p>Condición frente al IVA: ${DATOS_EMPRESA.condicionIva}</p>
                 <p>CUIT: ${DATOS_EMPRESA.cuit}</p>
-                <p>Fecha de Inicio de Actividades: ${DATOS_EMPRESA.fechaInicioActividades}</p>
+                <p>Fecha de inicio de actividades: ${DATOS_EMPRESA.fechaInicioActividades}</p>
             </div>
             <div class="text-center border border-slate-300 rounded-md px-4 py-1">
                 <p class="text-2xl font-bold text-slate-800 leading-none">${datos.letra}</p>
@@ -1056,8 +1056,8 @@ function encabezadoFiscalHTML(datos) {
             </div>
             <div class="text-xs text-slate-600 text-right space-y-0.5">
                 <p class="text-sm font-bold text-slate-900">${datos.numero}</p>
-                <p>Fecha Emisión: ${datos.fecha}</p>
-                ${datos.hora ? `<p>Hora de Emisión: ${datos.hora}</p>` : ''}
+                <p>Fecha emisión: ${datos.fecha}</p>
+                ${datos.hora ? `<p>Hora de emisión: ${datos.hora}</p>` : ''}
                 ${datos.empleado ? `<p>Responsable: ${datos.empleado}</p>` : ''}
             </div>
         </div>`;
@@ -1104,10 +1104,10 @@ function construirHTMLComprobanteVenta(cv) {
         ${encabezadoFiscalHTML({ letra: tipo.letra, codigoAfip: tipo.codigoAfip, numero: `${formatearIdentificador("CV", String(cv.id_comprobante_venta_cliente).padStart(4, '0'))}`, fecha: fechaFormateada, hora: cv.hora_emision, empleado: cv.id_empleado })}
         ${cv.es_anulado ? `<span class="inline-block px-2.5 py-1 bg-slate-200 text-slate-600 text-xs font-semibold rounded-full">Anulado</span>` : ''}
         <p class="no-print text-xs text-slate-400">Pedido asociado: ${formatearIdentificador("PED", cv.id_orden_pedido_cliente)}</p>
-        ${tarjetaClienteHTML(cv.clienteObj, cv.cliente, [`<b class="text-slate-700">Condición de Venta:</b> ${cv.condicion_venta}`])}
+        ${tarjetaClienteHTML(cv.clienteObj, cv.cliente, [`<b class="text-slate-700">Condición de venta:</b> ${cv.condicion_venta}`])}
         <table class="w-full text-xs text-left">
             <thead class="border-b border-slate-300 uppercase text-slate-500">
-                <tr><th class="py-2">Tipo</th><th class="py-2">Subtipo</th><th class="py-2">Producto</th><th class="py-2 text-center">Cant.</th><th class="py-2 text-right">P. Unitario</th><th class="py-2 text-right">Subtotal</th></tr>
+                <tr><th class="py-2">Tipo</th><th class="py-2">Subtipo</th><th class="py-2">Producto</th><th class="py-2 text-center">Cant.</th><th class="py-2 text-right">P. unitario</th><th class="py-2 text-right">Subtotal</th></tr>
             </thead>
             <tbody>${filas}</tbody>
         </table>
@@ -1147,7 +1147,7 @@ function generarComprobanteVenta(pedido) {
         id_empleado: pedido.empleado,
         fecha_emision: pedido.fecha,
         hora_emision: pedido.hora,
-        condicion_venta: pedido.esCuentaCorriente ? 'Cuenta Corriente' : 'Contado',
+        condicion_venta: pedido.esCuentaCorriente ? 'Cuenta corriente' : 'Contado',
         esEvento: !!pedido.esEvento,
         esDonacion: !!pedido.esDonacion,
         esWeb: !!pedido.esWeb,
@@ -1175,7 +1175,7 @@ function actualizarComprobanteVenta(pedido) {
     existente.clienteObj = pedido.clienteObj;
     existente.cliente = pedido.cliente;
     existente.id_empleado = pedido.empleado;
-    existente.condicion_venta = pedido.esCuentaCorriente ? 'Cuenta Corriente' : 'Contado';
+    existente.condicion_venta = pedido.esCuentaCorriente ? 'Cuenta corriente' : 'Contado';
     existente.esEvento = !!pedido.esEvento;
     existente.esDonacion = !!pedido.esDonacion;
     existente.esWeb = !!pedido.esWeb;
@@ -1222,21 +1222,21 @@ function comprobanteVentaEstaCobrado(idComprobanteVenta) {
     return !!cv && pedidoEstaCobrado(cv.id_orden_pedido_cliente);
 }
 
-// Estado de un Comprobante de Venta para el listado de Ventas > Comprobantes de Venta.
+// Estado de un Comprobante de Venta para el listado de Ventas > Comprobantes de venta.
 function estadoComprobanteVenta(cv) {
     if (cv.es_anulado) return 'Anulada';
     return comprobanteVentaEstaCobrado(cv.id_comprobante_venta_cliente) ? 'Cobrada' : 'Pendiente';
 }
 
 // Comprobante de venta "cobrable": no anulado, con saldo (las donaciones emiten un comprobante de $0) y
-// todavía no cobrado. Usado tanto por el listado de Ventas (ícono "Registrar cobro") como por Cobranzas > Registrar Cobro.
+// todavía no cobrado. Usado tanto por el listado de Ventas (ícono "Registrar cobro") como por Cobranzas > Registrar cobro.
 function comprobanteVentaEsCobrable(cv) {
     const pedido = listaPedidos.find(p => p.id === cv.id_orden_pedido_cliente);
     return !cv.es_anulado && !!pedido && saldoPedido(pedido) > 0;
 }
 
 // Total cobrado en una fecha dada (YYYY-MM-DD), agrupado por medio de pago. Reemplaza al antiguo
-// "Cierre de Caja" (que solo acumulaba un contador en memoria): esto se recalcula siempre en vivo
+// "Cierre de caja" (que solo acumulaba un contador en memoria): esto se recalcula siempre en vivo
 // a partir de los comprobantes de pago realmente registrados, por eso no hace falta "cerrar" nada.
 function totalesCobradosPorMedio(fecha) {
     const cobrosDelDia = listaComprobantesPago.filter(cp => cp.fecha_pago === fecha && !cp.es_anulado);
@@ -1291,7 +1291,7 @@ function pedidosConSaldo(cliente = null) {
 // navegador. Al cerrar el navegador/pestaña los datos de prueba se
 // descartan y la próxima sesión vuelve a arrancar con los datos semilla.
 // ==========================================
-const CLAVE_ALMACENAMIENTO = 'fabricaPastasDB_v5_5';
+const CLAVE_ALMACENAMIENTO = 'fabricaPastasDB_v5_6';
 
 function crearPDFComprobanteEjemplo(nombre, proveedor, fecha, total) {
     const limpiar = texto => String(texto).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7E]/g, '?').replace(/[\\()]/g, '\\$&');
@@ -1333,12 +1333,12 @@ function crearDatosIniciales() {
     clientes[0].porcentaje_bonificacion = 15;
     clientes[1].porcentaje_bonificacion = 10;
     const proveedores = [
-        new Proveedor('Jorge', 'Funes', 'CUIT', '30501234567', dbCalles[3], '100', '(0341) 4321000', 'ventas@molinos.com', 'Responsable Inscripto', 'Harinas y Sémolas', 'Molinos Cañuelas S.A.', '2021-05-03', '5 días hábiles', true),
-        new Proveedor('Marcela', 'Díaz', 'CUIT', '30612398742', dbCalles[1], '1200', '(02392) 489112', 'pedidos@avicolasur.com', 'Responsable Inscripto', 'Huevos Frescos', 'Distribuidora Avícola Sur', '2022-01-20', '2 días hábiles', true),
-        new Proveedor('Natalia', 'Pereyra', 'CUIT', '30778899001', dbCalles[2], '340', '0341-455-7788', 'ventas@lacteossanta.com', 'Responsable Inscripto', 'Lácteos y Quesos', 'Lácteos Santa Rosa S.R.L.', '2020-11-12', '3 días hábiles', true),
-        new Proveedor('Diego', 'Ibarra', 'CUIT', '30445566778', dbCalles[0], '78', '02392-442211', 'contacto@embalajesnorte.com', 'Monotributo', 'Embalajes y Packaging', 'Embalajes del Norte', '2023-04-02', '7 días hábiles', true),
-        new Proveedor('Sofía', 'Molina', 'CUIT', '30667788990', dbCalles[4], '910', '0351-478-2233', 'pedidos@condimentoscba.com', 'Responsable Inscripto', 'Condimentos y Especias', 'Condimentos Córdoba S.A.', '2019-08-25', '4 días hábiles', false),
-        new Proveedor('Ramiro', 'Suárez', 'CUIT', '30889900112', dbCalles[1], '560', '011-4890-3344', 'logistica@transpastas.com', 'Responsable Inscripto', 'Logística y Transporte', 'TransPastas Logística', '2022-06-30', '1 día hábil', true),
+        new Proveedor('Jorge', 'Funes', 'CUIT', '30501234567', dbCalles[3], '100', '(0341) 4321000', 'ventas@molinos.com', 'Responsable Inscripto', 'Harinas y sémolas', 'Molinos Cañuelas S.A.', '2021-05-03', '5 días hábiles', true),
+        new Proveedor('Marcela', 'Díaz', 'CUIT', '30612398742', dbCalles[1], '1200', '(02392) 489112', 'pedidos@avicolasur.com', 'Responsable Inscripto', 'Huevos frescos', 'Distribuidora Avícola Sur', '2022-01-20', '2 días hábiles', true),
+        new Proveedor('Natalia', 'Pereyra', 'CUIT', '30778899001', dbCalles[2], '340', '0341-455-7788', 'ventas@lacteossanta.com', 'Responsable Inscripto', 'Lácteos y quesos', 'Lácteos Santa Rosa S.R.L.', '2020-11-12', '3 días hábiles', true),
+        new Proveedor('Diego', 'Ibarra', 'CUIT', '30445566778', dbCalles[0], '78', '02392-442211', 'contacto@embalajesnorte.com', 'Monotributo', 'Embalajes y packaging', 'Embalajes del Norte', '2023-04-02', '7 días hábiles', true),
+        new Proveedor('Sofía', 'Molina', 'CUIT', '30667788990', dbCalles[4], '910', '0351-478-2233', 'pedidos@condimentoscba.com', 'Responsable Inscripto', 'Condimentos y especias', 'Condimentos Córdoba S.A.', '2019-08-25', '4 días hábiles', false),
+        new Proveedor('Ramiro', 'Suárez', 'CUIT', '30889900112', dbCalles[1], '560', '011-4890-3344', 'logistica@transpastas.com', 'Responsable Inscripto', 'Logística y transporte', 'TransPastas Logística', '2022-06-30', '1 día hábil', true),
         new Proveedor('Hernán', 'Vidal', 'CUIT', '30712233445', dbCalles[2], '1500', '0341-462-9900', 'ventas@equipamientosur.com', 'Responsable Inscripto', 'Maquinaria para alimentos', 'Equipamientos Gastronómicos del Sur', '2023-09-12', '10 días hábiles', true)
     ];
     // Condición de pago y pago anticipado (Proveedor del diagrama de clases).
@@ -1359,43 +1359,43 @@ function crearDatosIniciales() {
     );
     [[0, 'produccion'], [6, 'admin'], [7, 'vendedor']].forEach(([i, usuario]) => Object.assign(empleados[i], { usuario, contrasena: '1234' }));
     const maquinaria = [
-        new Maquinaria(1, 'Sobadora Industrial', 'Laminadora de masa para pastas secas y rellenas', '2019-03-10', 'IM-450', true, [1]),
-        new Maquinaria(2, 'Envasadora al Vacío', 'Envasado de productos frescos para conservación', '2021-07-22', 'VMS-25', true, [2]),
-        new Maquinaria(3, 'Amasadora Doble Brazo', 'Amasado de grandes volúmenes de masa', '2017-11-05', 'DB-120', true, [3]),
-        new Maquinaria(4, 'Cortadora de Ravioles', 'Formado y corte de pastas rellenas', '2022-04-18', 'RV-300', true, [4])
+        new Maquinaria(1, 'Sobadora industrial', 'Laminadora de masa para pastas secas y rellenas', '2019-03-10', 'IM-450', true, [1]),
+        new Maquinaria(2, 'Envasadora al vacío', 'Envasado de productos frescos para conservación', '2021-07-22', 'VMS-25', true, [2]),
+        new Maquinaria(3, 'Amasadora doble brazo', 'Amasado de grandes volúmenes de masa', '2017-11-05', 'DB-120', true, [3]),
+        new Maquinaria(4, 'Cortadora de ravioles', 'Formado y corte de pastas rellenas', '2022-04-18', 'RV-300', true, [4])
     ];
     const productos = [
-        new Producto(1, 1, 1, 'Fideos Frescos al Huevo', 'Pasta fresca laminada, lista para cocinar.', 2600, 42, 15, true),
-        new Producto(2, 1, 1, 'Tagliatelle Fresco', 'Cinta ancha de pasta fresca al huevo.', 2900, 30, 15, true),
-        new Producto(3, 2, 1, 'Tallarines al Huevo', 'Pasta seca de larga duración.', 2800, 85, 20, true),
-        new Producto(4, 2, 1, 'Ñoquis de Papa', 'Pasta seca a base de papa.', 3000, 60, 20, true),
-        new Producto(5, 3, 1, 'Ravioles de Ricotta y Verdura', 'Pasta rellena, porción familiar.', 3500, 25, 10, true),
-        new Producto(6, 3, 1, 'Sorrentinos de Jamón y Queso', 'Pasta rellena, porción familiar.', 4200, 18, 10, true),
-        new Producto(7, 4, 4, 'Salsa Fileto en Pote', 'Salsa clásica de tomate.', 1200, 54, 15, true),
-        new Producto(8, 4, 4, 'Salsa Bolognesa en Pote', 'Salsa clásica con carne.', 1800, 8, 15, true),
-        new Producto(9, 3, 1, 'Sorrentinos de Jamón y Queso (edición anterior)', 'Receta descontinuada, reemplazada por la actual.', 3900, 0, 10, false)
+        new Producto(1, 1, 1, 'Fideos frescos al huevo', 'Pasta fresca laminada, lista para cocinar.', 2600, 42, 15, true),
+        new Producto(2, 1, 1, 'Tagliatelle fresco', 'Cinta ancha de pasta fresca al huevo.', 2900, 30, 15, true),
+        new Producto(3, 2, 1, 'Tallarines al huevo', 'Pasta seca de larga duración.', 2800, 85, 20, true),
+        new Producto(4, 2, 1, 'Ñoquis de papa', 'Pasta seca a base de papa.', 3000, 60, 20, true),
+        new Producto(5, 3, 1, 'Ravioles de ricotta y verdura', 'Pasta rellena, porción familiar.', 3500, 25, 10, true),
+        new Producto(6, 3, 1, 'Sorrentinos de jamón y queso', 'Pasta rellena, porción familiar.', 4200, 18, 10, true),
+        new Producto(7, 4, 4, 'Salsa fileto en pote', 'Salsa clásica de tomate.', 1200, 54, 15, true),
+        new Producto(8, 4, 4, 'Salsa bolognesa en pote', 'Salsa clásica con carne.', 1800, 8, 15, true),
+        new Producto(9, 3, 1, 'Sorrentinos de jamón y queso (edición anterior)', 'Receta descontinuada, reemplazada por la actual.', 3900, 0, 10, false)
     ];
     // MateriaPrima(id, unidad, tipo, marcas, nombre, descripción, activa, factor de conversión, stock actual, mínimo, máximo, tiene vencimiento, proveedores)
     const materiasPrimas = [
         new MateriaPrima(1, 1, 1, [5], 'Harina 0000', 'Harina de trigo tipo 0000 para masas. Se compra en bolsas de 50 kg.', true, 50, 89.4, 30, 200, false, [proveedores[0].numero_documento]),
-        new MateriaPrima(2, 3, 2, [6], 'Huevos Frescos', 'Huevos de granja para pasta al huevo. Se compran por cajón de 30 docenas.', true, 30, 79.8, 20, 150, true, [proveedores[1].numero_documento]),
-        new MateriaPrima(3, 1, 3, [7], 'Ricotta Fresca', 'Ricotta fresca para rellenos. Se compra en baldes de 10 kg.', true, 10, 47, 15, 80, true, [proveedores[2].numero_documento]),
-        new MateriaPrima(4, 1, 3, [7], 'Queso Mozzarella', 'Mozzarella en bloque para rellenos. Se compra en bloques de 5 kg.', true, 5, 27, 15, 60, true, [proveedores[2].numero_documento]),
-        new MateriaPrima(5, 2, 4, [7], 'Cajas para Ravioles', 'Packaging de cartón para pastas rellenas. Se compran en packs de 100.', true, 100, 340, 100, 1000, false, [proveedores[3].numero_documento]),
-        new MateriaPrima(6, 1, 1, [5], 'Sémola de Trigo', 'Sémola para pastas secas de mayor cuerpo. Se compra en bolsas de 25 kg.', false, 25, 0, 20, 150, false, [proveedores[0].numero_documento])
+        new MateriaPrima(2, 3, 2, [6], 'Huevos frescos', 'Huevos de granja para pasta al huevo. Se compran por cajón de 30 docenas.', true, 30, 79.8, 20, 150, true, [proveedores[1].numero_documento]),
+        new MateriaPrima(3, 1, 3, [7], 'Ricotta fresca', 'Ricotta fresca para rellenos. Se compra en baldes de 10 kg.', true, 10, 47, 15, 80, true, [proveedores[2].numero_documento]),
+        new MateriaPrima(4, 1, 3, [7], 'Queso mozzarella', 'Mozzarella en bloque para rellenos. Se compra en bloques de 5 kg.', true, 5, 27, 15, 60, true, [proveedores[2].numero_documento]),
+        new MateriaPrima(5, 2, 4, [7], 'Cajas para ravioles', 'Packaging de cartón para pastas rellenas. Se compran en packs de 100.', true, 100, 340, 100, 1000, false, [proveedores[3].numero_documento]),
+        new MateriaPrima(6, 1, 1, [5], 'Sémola de trigo', 'Sémola para pastas secas de mayor cuerpo. Se compra en bolsas de 25 kg.', false, 25, 0, 20, 150, false, [proveedores[0].numero_documento])
     ];
     const recetas = [
-        new Receta(1, 5, 'Receta Ravioles de Ricotta', 'Ravioles de Ricotta y Verdura', 10, 2, true,
+        new Receta(1, 5, 'Receta ravioles de ricotta', 'Ravioles de ricotta y verdura', 10, 2, true,
             'Mezclar la harina con agua y sal hasta lograr una masa lisa; dejar reposar 30 minutos. Estirar en láminas finas con la sobadora. Distribuir el relleno de ricotta y verdura, cubrir con otra lámina y cortar con la cortadora de ravioles. Envasar en cajas.', 15),
-        new Receta(2, 3, 'Receta Tallarines al Huevo', 'Tallarines al Huevo', 10, 1, true,
+        new Receta(2, 3, 'Receta tallarines al huevo', 'Tallarines al huevo', 10, 1, true,
             'Formar una corona con la harina, incorporar los huevos batidos y amasar hasta integrar. Dejar reposar la masa tapada 20 minutos. Laminar y cortar en tiras de 5 mm. Secar en bandejas antes de envasar.', 30),
-        new Receta(3, 4, 'Receta Ñoquis de Papa', 'Ñoquis de Papa', 10, 1, true,
+        new Receta(3, 4, 'Receta ñoquis de papa', 'Ñoquis de papa', 10, 1, true,
             'Hervir las papas con cáscara, pelarlas y hacer un puré. Incorporar la harina de a poco hasta obtener una masa que no se pegue. Formar cilindros, cortar en trozos de 2 cm y marcar con tenedor.', 20),
-        new Receta(4, 5, 'Receta Ravioles de Ricotta', 'Ravioles de Ricotta y Verdura', 10, 1, false,
+        new Receta(4, 5, 'Receta ravioles de ricotta', 'Ravioles de ricotta y verdura', 10, 1, false,
             'Versión anterior: masa con más harina y relleno solo de ricotta.', 12),
-        new Receta(5, 6, 'Receta Sorrentinos de Jamón y Queso', 'Sorrentinos de Jamón y Queso', 10, 1, true,
+        new Receta(5, 6, 'Receta sorrentinos de jamón y queso', 'Sorrentinos de jamón y queso', 10, 1, true,
             'Preparar la masa con harina, agua y sal. Estirar, rellenar con jamón y mozzarella, cerrar con el molde de sorrentinos y envasar en cajas.', 15),
-        new Receta(6, 1, 'Receta Fideos Frescos al Huevo', 'Fideos Frescos al Huevo', 10, 1, true,
+        new Receta(6, 1, 'Receta fideos frescos al huevo', 'Fideos frescos al huevo', 10, 1, true,
             'Amasar la harina con los huevos, dejar reposar, laminar y cortar. Envasar en el día.', 7)
     ];
     // Detalle_Receta (id_receta, id_materia_prima, id_unidad_medida, cantidad para la tanda completa).
@@ -1410,104 +1410,104 @@ function crearDatosIniciales() {
     ];
     const pedidos = [
         { id: 1052, clienteObj: clientes[1], cliente: 'Restaurante Don Mosa', tipo: 'Mayorista', esDonacion: false, esWeb: true, bonificacion: 10,
-          empleado: 'Sistema Web', observaciones: 'Pedido ingresado automáticamente desde tienda-online.html.', estado: 'Pendiente', fecha: '2026-10-09', hora: '20:15',
+          empleado: 'Sistema web', observaciones: 'Pedido ingresado automáticamente desde tienda-online.html.', estado: 'Pendiente', fecha: '2026-10-09', hora: '20:15',
           fechaEntregaEstimada: '2026-10-18', horaEntregaEstimada: '19:00',
-          detalle: [{ id: 1, nombre: 'Sorrentinos de Jamón y Queso', tipo: 'Pastas Rellenas', cantidad: 25, precioUnitario: 4200, subtotal: 105000 }], total: 84000 },
+          detalle: [{ id: 1, nombre: 'Sorrentinos de jamón y queso', tipo: 'Pastas rellenas', cantidad: 25, precioUnitario: 4200, subtotal: 105000 }], total: 84000 },
 
         { id: 1051, clienteObj: clientes[2], cliente: 'María Gómez', tipo: 'Minorista', esDonacion: false, esWeb: true, bonificacion: 0,
-          empleado: 'Sistema Web', observaciones: 'Pedido ingresado automáticamente desde tienda-online.html.', estado: 'Despachado', fecha: '2026-10-08', hora: '21:40',
-          detalle: [{ id: 1, nombre: 'Tallarines al Huevo', tipo: 'Pastas Secas', cantidad: 3, precioUnitario: 2800, subtotal: 8400 }], total: 8400 },
+          empleado: 'Sistema web', observaciones: 'Pedido ingresado automáticamente desde tienda-online.html.', estado: 'Despachado', fecha: '2026-10-08', hora: '21:40',
+          detalle: [{ id: 1, nombre: 'Tallarines al huevo', tipo: 'Pastas secas', cantidad: 3, precioUnitario: 2800, subtotal: 8400 }], total: 8400 },
 
         { id: 1050, clienteObj: clientes[0], cliente: 'Hotel Plaza S.A.', tipo: 'Mayorista', esDonacion: false, bonificacion: 15,
           empleado: 'Carlos Gómez', observaciones: 'Evento de fin de semana, retira el chef.', estado: 'Pendiente', fecha: '2026-10-07', hora: '09:30',
           fechaEntregaEstimada: '2026-10-20', horaEntregaEstimada: '10:00',
           detalle: [
-              { id: 1, nombre: 'Ravioles de Ricotta y Verdura', tipo: 'Pastas Rellenas', cantidad: 15, precioUnitario: 3500, subtotal: 52500 },
-              { id: 2, nombre: 'Tallarines al Huevo', tipo: 'Pastas Secas', cantidad: 10, precioUnitario: 2800, subtotal: 28000 }
+              { id: 1, nombre: 'Ravioles de ricotta y verdura', tipo: 'Pastas rellenas', cantidad: 15, precioUnitario: 3500, subtotal: 52500 },
+              { id: 2, nombre: 'Tallarines al huevo', tipo: 'Pastas secas', cantidad: 10, precioUnitario: 2800, subtotal: 28000 }
           ], total: 68425 },
 
         { id: 1049, clienteObj: clientes[1], cliente: 'Restaurante Don Mosa', tipo: 'Mayorista', esDonacion: false, bonificacion: 10,
           empleado: 'Eugenia Fernández', observaciones: 'Pedido habitual quincenal.', estado: 'Pendiente', fecha: '2026-10-06', hora: '14:10',
           fechaEntregaEstimada: '2026-10-17', horaEntregaEstimada: '15:30',
-          detalle: [{ id: 1, nombre: 'Tallarines al Huevo', tipo: 'Pastas Secas', cantidad: 8, precioUnitario: 2800, subtotal: 22400 }], total: 20160 },
+          detalle: [{ id: 1, nombre: 'Tallarines al huevo', tipo: 'Pastas secas', cantidad: 8, precioUnitario: 2800, subtotal: 22400 }], total: 20160 },
 
         // Mostrador normal (ni evento ni donación): nace Pendiente y se entrega en el momento.
         { id: 1048, clienteObj: clientes[2], cliente: 'María Gómez', tipo: 'Minorista', esDonacion: false, bonificacion: 0,
           empleado: 'Laura Rodríguez', observaciones: '', estado: 'Pendiente', fecha: '2026-10-06', hora: '10:45',
-          detalle: [{ id: 1, nombre: 'Ñoquis de Papa', tipo: 'Pastas Secas', cantidad: 6, precioUnitario: 3000, subtotal: 18000 }], total: 18000 },
+          detalle: [{ id: 1, nombre: 'Ñoquis de papa', tipo: 'Pastas secas', cantidad: 6, precioUnitario: 3000, subtotal: 18000 }], total: 18000 },
 
         { id: 1047, clienteObj: clientes[3], cliente: 'Lucas Fernández', tipo: 'Minorista', esDonacion: false, bonificacion: 0,
           empleado: 'Laura Rodríguez', observaciones: '', estado: 'Despachado', fecha: '2026-10-04', hora: '16:20',
-          detalle: [{ id: 1, nombre: 'Ravioles de Ricotta y Verdura', tipo: 'Pastas Rellenas', cantidad: 5, precioUnitario: 3500, subtotal: 17500 }], total: 17500 },
+          detalle: [{ id: 1, nombre: 'Ravioles de ricotta y verdura', tipo: 'Pastas rellenas', cantidad: 5, precioUnitario: 3500, subtotal: 17500 }], total: 17500 },
 
         { id: 1046, clienteObj: clientes[0], cliente: 'Hotel Plaza S.A.', tipo: 'Mayorista', esDonacion: false, bonificacion: 15,
           empleado: 'Carlos Gómez', observaciones: 'Reposición semanal de salón.', estado: 'Pendiente', fecha: '2026-10-02', hora: '08:50',
           detalle: [
-              { id: 1, nombre: 'Ñoquis de Papa', tipo: 'Pastas Secas', cantidad: 12, precioUnitario: 3000, subtotal: 36000 },
-              { id: 2, nombre: 'Ravioles de Ricotta y Verdura', tipo: 'Pastas Rellenas', cantidad: 8, precioUnitario: 3500, subtotal: 28000 }
+              { id: 1, nombre: 'Ñoquis de papa', tipo: 'Pastas secas', cantidad: 12, precioUnitario: 3000, subtotal: 36000 },
+              { id: 2, nombre: 'Ravioles de ricotta y verdura', tipo: 'Pastas rellenas', cantidad: 8, precioUnitario: 3500, subtotal: 28000 }
           ], total: 54400 },
 
         { id: 1045, clienteObj: clientes[3], cliente: 'Lucas Fernández', tipo: 'Minorista', esDonacion: false, bonificacion: 0,
           empleado: 'Laura Rodríguez', observaciones: '', estado: 'Despachado', fecha: '2026-10-01', hora: '11:00',
-          detalle: [{ id: 1, nombre: 'Ñoquis de Papa', tipo: 'Pastas Secas', cantidad: 4, precioUnitario: 3000, subtotal: 12000 }], total: 12000 },
+          detalle: [{ id: 1, nombre: 'Ñoquis de papa', tipo: 'Pastas secas', cantidad: 4, precioUnitario: 3000, subtotal: 12000 }], total: 12000 },
 
         { id: 1044, clienteObj: clientes[2], cliente: 'María Gómez', tipo: 'Minorista', esDonacion: false, bonificacion: 0,
           empleado: 'Laura Rodríguez', observaciones: '', estado: 'En preparación', fecha: '2026-09-30', hora: '09:15',
-          detalle: [{ id: 1, nombre: 'Tallarines al Huevo', tipo: 'Pastas Secas', cantidad: 2, precioUnitario: 2800, subtotal: 5600 }], total: 5600 },
+          detalle: [{ id: 1, nombre: 'Tallarines al huevo', tipo: 'Pastas secas', cantidad: 2, precioUnitario: 2800, subtotal: 5600 }], total: 5600 },
 
         { id: 1043, clienteObj: clientes[3], cliente: 'Lucas Fernández', tipo: 'Minorista', esDonacion: false, bonificacion: 0,
           empleado: 'Laura Rodríguez', observaciones: '', estado: 'En preparación', fecha: '2026-09-29', hora: '17:40',
-          detalle: [{ id: 1, nombre: 'Ñoquis de Papa', tipo: 'Pastas Secas', cantidad: 3, precioUnitario: 3000, subtotal: 9000 }], total: 9000 },
+          detalle: [{ id: 1, nombre: 'Ñoquis de papa', tipo: 'Pastas secas', cantidad: 3, precioUnitario: 3000, subtotal: 9000 }], total: 9000 },
 
         { id: 1042, clienteObj: clientes[1], cliente: 'Restaurante Don Mosa', tipo: 'Mayorista', esDonacion: false, bonificacion: 10,
           empleado: 'Eugenia Fernández', observaciones: 'Entrega habitual de los lunes.', estado: 'Despachado', fecha: '2026-09-29', hora: '10:30',
-          detalle: [{ id: 1, nombre: 'Sorrentinos de Jamón y Queso', tipo: 'Pastas Rellenas', cantidad: 10, precioUnitario: 4200, subtotal: 42000 }], total: 37800 },
+          detalle: [{ id: 1, nombre: 'Sorrentinos de jamón y queso', tipo: 'Pastas rellenas', cantidad: 10, precioUnitario: 4200, subtotal: 42000 }], total: 37800 },
 
         { id: 1041, clienteObj: clientes[0], cliente: 'Hotel Plaza S.A.', tipo: 'Mayorista', esDonacion: false, bonificacion: 15, idPresupuestoOrigen: 5,
           empleado: 'Carlos Gómez', observaciones: 'Entregar en la cocina del hotel, preguntar por el chef Darío.', estado: 'Despachado', fecha: '2026-09-27', hora: '11:00',
           detalle: [
-              { id: 1, nombre: 'Sorrentinos de Jamón y Queso', tipo: 'Pastas Rellenas', cantidad: 15, precioUnitario: 4200, subtotal: 63000 },
-              { id: 2, nombre: 'Salsa Bolognesa en Pote', tipo: 'Salsas', cantidad: 15, precioUnitario: 1800, subtotal: 27000 }
+              { id: 1, nombre: 'Sorrentinos de jamón y queso', tipo: 'Pastas rellenas', cantidad: 15, precioUnitario: 4200, subtotal: 63000 },
+              { id: 2, nombre: 'Salsa bolognesa en pote', tipo: 'Salsas', cantidad: 15, precioUnitario: 1800, subtotal: 27000 }
           ], total: 76500 },
 
         { id: 1040, clienteObj: clientes[1], cliente: 'Restaurante Don Mosa', tipo: 'Mayorista', esEvento: true, esDonacion: false, bonificacion: 20, idPresupuestoOrigen: 2,
           empleado: 'Carlos Gómez', observaciones: 'Pedido para evento de fin de mes.', estado: 'Entregado', fecha: '2026-09-24', hora: '08:30',
           fechaEntrega: '2026-09-25', horaEntrega: '14:00',
-          detalle: [{ id: 1, nombre: 'Ravioles de Ricotta y Verdura', tipo: 'Pastas Rellenas', cantidad: 20, precioUnitario: 3500, subtotal: 70000 }], total: 56000 },
+          detalle: [{ id: 1, nombre: 'Ravioles de ricotta y verdura', tipo: 'Pastas rellenas', cantidad: 20, precioUnitario: 3500, subtotal: 70000 }], total: 56000 },
 
         { id: 1039, clienteObj: clientes[2], cliente: 'María Gómez', tipo: 'Minorista', esDonacion: true, bonificacion: 0,
           empleado: 'Laura Rodríguez', observaciones: 'Donación para comedor comunitario.', estado: 'Entregado', fecha: '2026-09-30', hora: '12:00',
           fechaEntrega: '2026-09-30', horaEntrega: '13:15',
-          detalle: [{ id: 1, nombre: 'Ñoquis de Papa', tipo: 'Pastas Secas', cantidad: 5, precioUnitario: 3000, subtotal: 15000 }], total: 0 },
+          detalle: [{ id: 1, nombre: 'Ñoquis de papa', tipo: 'Pastas secas', cantidad: 5, precioUnitario: 3000, subtotal: 15000 }], total: 0 },
 
         { id: 1038, clienteObj: clientes[0], cliente: 'Hotel Plaza S.A.', tipo: 'Mayorista', esDonacion: false, bonificacion: 0,
           empleado: 'Carlos Gómez', observaciones: '', estado: 'Cancelada', fecha: '2026-09-23', hora: '09:00',
-          detalle: [{ id: 1, nombre: 'Salsa Fileto en Pote', tipo: 'Salsas', cantidad: 10, precioUnitario: 1200, subtotal: 12000 }], total: 12000 },
+          detalle: [{ id: 1, nombre: 'Salsa fileto en pote', tipo: 'Salsas', cantidad: 10, precioUnitario: 1200, subtotal: 12000 }], total: 12000 },
 
         { id: 1037, clienteObj: clientes[1], cliente: 'Restaurante Don Mosa', tipo: 'Mayorista', esDonacion: false, bonificacion: 10,
           empleado: 'Carlos Gómez', observaciones: '', estado: 'Despachado', fecha: '2026-09-21', hora: '10:00',
-          detalle: [{ id: 1, nombre: 'Ravioles de Ricotta y Verdura', tipo: 'Pastas Rellenas', cantidad: 12, precioUnitario: 3500, subtotal: 42000 }], total: 37800 },
+          detalle: [{ id: 1, nombre: 'Ravioles de ricotta y verdura', tipo: 'Pastas rellenas', cantidad: 12, precioUnitario: 3500, subtotal: 42000 }], total: 37800 },
 
         { id: 1036, clienteObj: clientes[2], cliente: 'María Gómez', tipo: 'Minorista', esDonacion: false, bonificacion: 0,
           empleado: 'Laura Rodríguez', observaciones: '', estado: 'Despachado', fecha: '2026-09-20', hora: '13:20',
-          detalle: [{ id: 1, nombre: 'Salsa Fileto en Pote', tipo: 'Salsas', cantidad: 4, precioUnitario: 1200, subtotal: 4800 }], total: 4800 },
+          detalle: [{ id: 1, nombre: 'Salsa fileto en pote', tipo: 'Salsas', cantidad: 4, precioUnitario: 1200, subtotal: 4800 }], total: 4800 },
 
         { id: 1035, clienteObj: clientes[0], cliente: 'Hotel Plaza S.A.', tipo: 'Mayorista', esDonacion: false, bonificacion: 5,
           empleado: 'Carlos Gómez', observaciones: 'Retira el proveedor habitual del hotel.', estado: 'Despachado', fecha: '2026-09-19', hora: '09:40',
-          detalle: [{ id: 1, nombre: 'Ñoquis de Papa', tipo: 'Pastas Secas', cantidad: 20, precioUnitario: 3000, subtotal: 60000 }], total: 57000 },
+          detalle: [{ id: 1, nombre: 'Ñoquis de papa', tipo: 'Pastas secas', cantidad: 20, precioUnitario: 3000, subtotal: 60000 }], total: 57000 },
 
         { id: 1034, clienteObj: clientes[3], cliente: 'Lucas Fernández', tipo: 'Minorista', esDonacion: false, bonificacion: 0,
           empleado: 'Laura Rodríguez', observaciones: '', estado: 'Entregado', fecha: '2026-09-18', hora: '16:00',
           fechaEntrega: '2026-09-18', horaEntrega: '18:30',
-          detalle: [{ id: 1, nombre: 'Tallarines al Huevo', tipo: 'Pastas Secas', cantidad: 1, precioUnitario: 2800, subtotal: 2800 }], total: 2800 },
+          detalle: [{ id: 1, nombre: 'Tallarines al huevo', tipo: 'Pastas secas', cantidad: 1, precioUnitario: 2800, subtotal: 2800 }], total: 2800 },
 
         // Pedido entregado con una devolución parcial registrada en su historial.
         { id: 1033, clienteObj: clientes[2], cliente: 'María Gómez', tipo: 'Minorista', esDonacion: false, bonificacion: 0,
           empleado: 'Laura Rodríguez', observaciones: '', estado: 'Entregado', devuelto: true, fecha: '2026-09-17', hora: '10:30',
           fechaEntrega: '2026-09-17', horaEntrega: '11:15',
-          detalle: [{ id: 1, nombre: 'Ñoquis de Papa', tipo: 'Pastas Secas', cantidad: 4, precioUnitario: 3000, subtotal: 12000 }], total: 12000,
+          detalle: [{ id: 1, nombre: 'Ñoquis de papa', tipo: 'Pastas secas', cantidad: 4, precioUnitario: 3000, subtotal: 12000 }], total: 12000,
           devoluciones: [{ id: 1, registradoPor: 'Laura Rodríguez', motivo: 'El cliente encontró 1 unidad en mal estado.',
-              items: [{ nombre: 'Ñoquis de Papa', tipo: 'Pastas Secas', cantidad: 1 }], fecha: '2026-09-18', hora: '09:40' }] }
+              items: [{ nombre: 'Ñoquis de papa', tipo: 'Pastas secas', cantidad: 1 }], fecha: '2026-09-18', hora: '09:40' }] }
     ];
 
     // Atributos de OrdenPedidoCliente: tipo de pedido, cuenta corriente, fecha y hora del pedido y de entrega,
@@ -1526,13 +1526,13 @@ function crearDatosIniciales() {
         1, pedidoConDevolucionEjemplo.id, 0, '2026-09-18', '09:40', '2026-09-18', '09:40',
         'El cliente encontró 1 unidad en mal estado.', pedidoConDevolucionEjemplo.clienteObj.numero_documento,
         pedidoConDevolucionEjemplo.clienteObj, 'Laura Rodríguez', [new DetalleComprobanteDevolucionCliente(
-            1, 'Ñoquis de Papa', 1, false, 'Ñoquis de Papa', 'Pastas Secas', 'Seca'
+            1, 'Ñoquis de papa', 1, false, 'Ñoquis de papa', 'Pastas secas', 'Seca'
         )]
     )];
     const ordenesReposicionCliente = [new OrdenReposicionCliente(
         1, empleados[1].legajo, 'Pendiente', '2026-09-19', '10:00', '2026-09-21', '12:00',
         'Reposición de la unidad informada en el comprobante de devolución.',
-        [new DetalleOrdenReposicionCliente(1, 4, 1, 'Ñoquis de Papa')], 1, clientes[2].numero_documento, false, 1033
+        [new DetalleOrdenReposicionCliente(1, 4, 1, 'Ñoquis de papa')], 1, clientes[2].numero_documento, false, 1033
     )];
     comprobantesDevolucionCliente[0].idOrdenReposicionCliente = 1;
 
@@ -1540,39 +1540,39 @@ function crearDatosIniciales() {
     const presupuestos = [
         { id: 7, clienteObj: clientes[2], cliente: 'María Gómez', tipo: 'Minorista', esEvento: false,
           observaciones: '', estado: 'Pendiente', idPedidoGenerado: null, creadoPor: 'Eugenia Fernández', fecha: '2026-11-26', hora: '11:20', fecha_vencimiento: '2026-12-20',
-          detalle: [{ id: 1, nombre: 'Tallarines al Huevo', tipo: 'Pasta', subtipo: 'Seca', cantidad: 2, precioUnitario: 2800, subtotal: 5600 }], total: 5600 },
+          detalle: [{ id: 1, nombre: 'Tallarines al huevo', tipo: 'Pasta', subtipo: 'Seca', cantidad: 2, precioUnitario: 2800, subtotal: 5600 }], total: 5600 },
 
         { id: 6, clienteObj: clientes[1], cliente: 'Restaurante Don Mosa', tipo: 'Mayorista', esEvento: true,
           observaciones: 'Presupuesto para evento de cumpleaños empresarial.', estado: 'Pendiente', idPedidoGenerado: null, creadoPor: 'Josefina Silva', fecha: '2026-11-25', hora: '16:40', fecha_vencimiento: '2026-12-20',
           detalle: [
-              { id: 1, nombre: 'Ravioles de Ricotta y Verdura', tipo: 'Pasta', subtipo: 'Rellena', cantidad: 25, precioUnitario: 3500, subtotal: 87500 },
-              { id: 2, nombre: 'Salsa Fileto en Pote', tipo: 'Salsa', subtipo: 'Clásica', cantidad: 10, precioUnitario: 1200, subtotal: 12000 }
+              { id: 1, nombre: 'Ravioles de ricotta y verdura', tipo: 'Pasta', subtipo: 'Rellena', cantidad: 25, precioUnitario: 3500, subtotal: 87500 },
+              { id: 2, nombre: 'Salsa fileto en pote', tipo: 'Salsa', subtipo: 'Clásica', cantidad: 10, precioUnitario: 1200, subtotal: 12000 }
           ], total: 99500 },
 
         { id: 5, clienteObj: clientes[0], cliente: 'Hotel Plaza S.A.', tipo: 'Mayorista', esEvento: false,
           observaciones: 'Pedido habitual quincenal del hotel.', estado: 'Convertido', idPedidoGenerado: 1041, creadoPor: 'Carlos Gómez', fecha: '2026-09-26', hora: '09:15', fecha_vencimiento: '2026-10-10',
           detalle: [
-              { id: 1, nombre: 'Sorrentinos de Jamón y Queso', tipo: 'Pasta', subtipo: 'Rellena', cantidad: 15, precioUnitario: 4200, subtotal: 63000 },
-              { id: 2, nombre: 'Salsa Bolognesa en Pote', tipo: 'Salsa', subtipo: 'Clásica', cantidad: 15, precioUnitario: 1800, subtotal: 27000 }
+              { id: 1, nombre: 'Sorrentinos de jamón y queso', tipo: 'Pasta', subtipo: 'Rellena', cantidad: 15, precioUnitario: 4200, subtotal: 63000 },
+              { id: 2, nombre: 'Salsa bolognesa en pote', tipo: 'Salsa', subtipo: 'Clásica', cantidad: 15, precioUnitario: 1800, subtotal: 27000 }
           ], total: 90000 },
 
         { id: 4, clienteObj: clientes[3], cliente: 'Lucas Fernández', tipo: 'Minorista', esEvento: true,
           observaciones: 'Reunión familiar de cumpleaños.', estado: 'Pendiente', idPedidoGenerado: null, creadoPor: 'Eugenia Fernández', fecha: '2026-09-25', hora: '14:00', fecha_vencimiento: '2026-10-30',
-          detalle: [{ id: 1, nombre: 'Ñoquis de Papa', tipo: 'Pasta', subtipo: 'Seca', cantidad: 6, precioUnitario: 3000, subtotal: 18000 }], total: 18000 },
+          detalle: [{ id: 1, nombre: 'Ñoquis de papa', tipo: 'Pasta', subtipo: 'Seca', cantidad: 6, precioUnitario: 3000, subtotal: 18000 }], total: 18000 },
 
         { id: 3, clienteObj: clientes[2], cliente: 'María Gómez', tipo: 'Minorista', esEvento: false,
           observaciones: '', estado: 'Pendiente', idPedidoGenerado: null, creadoPor: 'Josefina Silva', fecha: '2026-09-23', hora: '10:05', fecha_vencimiento: '2026-10-20',
-          detalle: [{ id: 1, nombre: 'Salsa Fileto en Pote', tipo: 'Salsa', subtipo: 'Clásica', cantidad: 3, precioUnitario: 1200, subtotal: 3600 }], total: 3600 },
+          detalle: [{ id: 1, nombre: 'Salsa fileto en pote', tipo: 'Salsa', subtipo: 'Clásica', cantidad: 3, precioUnitario: 1200, subtotal: 3600 }], total: 3600 },
 
         { id: 2, clienteObj: clientes[1], cliente: 'Restaurante Don Mosa', tipo: 'Mayorista', esEvento: true,
           observaciones: 'Pedido para evento de fin de mes.', estado: 'Convertido', idPedidoGenerado: 1040, creadoPor: 'Carlos Gómez', fecha: '2026-09-22', hora: '08:00', fecha_vencimiento: '2026-10-07',
-          detalle: [{ id: 1, nombre: 'Ravioles de Ricotta y Verdura', tipo: 'Pasta', subtipo: 'Rellena', cantidad: 20, precioUnitario: 3500, subtotal: 70000 }], total: 70000 },
+          detalle: [{ id: 1, nombre: 'Ravioles de ricotta y verdura', tipo: 'Pasta', subtipo: 'Rellena', cantidad: 20, precioUnitario: 3500, subtotal: 70000 }], total: 70000 },
 
         { id: 1, clienteObj: clientes[0], cliente: 'Hotel Plaza S.A.', tipo: 'Mayorista', esEvento: true,
           observaciones: 'Evento de fin de año para el personal del hotel.', estado: 'Pendiente', idPedidoGenerado: null, creadoPor: 'Josefina Silva', fecha: '2026-09-20', hora: '17:30', fecha_vencimiento: '2026-10-05',
           detalle: [
-              { id: 1, nombre: 'Sorrentinos de Jamón y Queso', tipo: 'Pasta', subtipo: 'Rellena', cantidad: 30, precioUnitario: 4200, subtotal: 126000 },
-              { id: 2, nombre: 'Salsa Fileto en Pote', tipo: 'Salsa', subtipo: 'Clásica', cantidad: 20, precioUnitario: 1200, subtotal: 24000 }
+              { id: 1, nombre: 'Sorrentinos de jamón y queso', tipo: 'Pasta', subtipo: 'Rellena', cantidad: 30, precioUnitario: 4200, subtotal: 126000 },
+              { id: 2, nombre: 'Salsa fileto en pote', tipo: 'Salsa', subtipo: 'Clásica', cantidad: 20, precioUnitario: 1200, subtotal: 24000 }
           ], total: 150000 }
     ];
 
@@ -1604,7 +1604,7 @@ function crearDatosIniciales() {
             id_empleado: pedido.empleado,
             fecha_emision: pedido.fecha,
             hora_emision: pedido.hora,
-            condicion_venta: pedido.esCuentaCorriente ? 'Cuenta Corriente' : 'Contado',
+            condicion_venta: pedido.esCuentaCorriente ? 'Cuenta corriente' : 'Contado',
             esEvento: !!pedido.esEvento,
             esDonacion: !!pedido.esDonacion,
             esWeb: !!pedido.esWeb,
@@ -1638,11 +1638,11 @@ function crearDatosIniciales() {
     const comprobantesPago = [];
     const pagosHistoricos = [
         { idPedido: 1034, idMedioPago: 1, fecha: '2026-09-18', hora: '18:35', condicionPago: 'Contado', empleado: 'Laura Rodríguez' },
-        { idPedido: 1040, idMedioPago: 3, fecha: '2026-09-25', hora: '14:10', condicionPago: 'Cuenta Corriente', empleado: 'Carlos Gómez' },
+        { idPedido: 1040, idMedioPago: 3, fecha: '2026-09-25', hora: '14:10', condicionPago: 'Cuenta corriente', empleado: 'Carlos Gómez' },
         { idPedido: 1035, idMedioPago: 2, fecha: '2026-09-19', hora: '10:05', condicionPago: 'Contado', empleado: 'Laura Rodríguez' },
         { idPedido: 1036, idMedioPago: 1, fecha: '2026-09-20', hora: '13:50', condicionPago: 'Contado', empleado: 'Valentina Suárez' },
         { idPedido: 1037, idMedioPago: 4, fecha: '2026-09-21', hora: '11:15', condicionPago: 'Contado', empleado: 'Laura Rodríguez' },
-        { idPedido: 1041, idMedioPago: 3, fecha: '2026-09-27', hora: '12:00', condicionPago: 'Cuenta Corriente', empleado: 'Carlos Gómez' },
+        { idPedido: 1041, idMedioPago: 3, fecha: '2026-09-27', hora: '12:00', condicionPago: 'Cuenta corriente', empleado: 'Carlos Gómez' },
         { idPedido: 1042, idMedioPago: 1, fecha: '2026-09-29', hora: '11:00', condicionPago: 'Contado', empleado: 'Josefina Silva' }
     ];
     pagosHistoricos.forEach(pago => {

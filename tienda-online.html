@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Fábrica de Pastas - Tienda Online</title>
+<title>Fábrica de Pastas - Tienda online</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://unpkg.com/lucide@latest"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -39,14 +39,14 @@
             <div class="p-2.5 bg-red-600 text-white rounded-xl shadow-sm group-hover:bg-red-700 transition"><i data-lucide="utensils-crossed" class="w-5 h-5"></i></div>
             <div class="leading-tight">
                 <p class="font-bold text-slate-900 text-sm sm:text-base">Fábrica de Pastas</p>
-                <p class="text-[11px] text-slate-500 font-medium -mt-0.5">Tienda Online</p>
+                <p class="text-[11px] text-slate-500 font-medium -mt-0.5">Tienda online</p>
             </div>
         </div>
 
         <nav class="hidden md:flex items-center space-x-1 text-sm font-medium">
             <button onclick="irA('inicio')" class="px-3.5 py-2 rounded-xl hover:bg-slate-100 text-slate-600 transition">Inicio</button>
             <button onclick="irA('productos')" class="px-3.5 py-2 rounded-xl hover:bg-slate-100 text-slate-600 transition">Productos</button>
-            <button id="nav-mis-pedidos" onclick="irAProtegido('mis-pedidos')" class="hidden px-3.5 py-2 rounded-xl hover:bg-slate-100 text-slate-600 transition">Mis Pedidos</button>
+            <button id="nav-mis-pedidos" onclick="irAProtegido('mis-pedidos')" class="hidden px-3.5 py-2 rounded-xl hover:bg-slate-100 text-slate-600 transition">Mis pedidos</button>
         </nav>
 
         <div class="flex items-center space-x-2">
@@ -63,7 +63,7 @@
     <div id="mobile-nav" class="hidden md:hidden border-t border-slate-100 px-4 py-3 space-y-1 text-sm font-medium bg-white">
         <button onclick="irA('inicio'); cerrarMenuMobile()" class="block w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100">Inicio</button>
         <button onclick="irA('productos'); cerrarMenuMobile()" class="block w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100">Productos</button>
-        <button id="nav-mis-pedidos-mobile" onclick="irAProtegido('mis-pedidos'); cerrarMenuMobile()" class="hidden w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100">Mis Pedidos</button>
+        <button id="nav-mis-pedidos-mobile" onclick="irAProtegido('mis-pedidos'); cerrarMenuMobile()" class="hidden w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100">Mis pedidos</button>
         <div id="caja-sesion-mobile" class="pt-2 border-t border-slate-100"></div>
     </div>
 </header>
@@ -106,7 +106,7 @@
             <div class="bg-white border border-slate-200/80 rounded-2xl p-5 text-center space-y-2.5 shadow-sm hover:shadow-md transition duration-200">
                 <div class="w-12 h-12 rounded-xl bg-red-50 text-red-600 flex items-center justify-center mx-auto"><i data-lucide="package-check" class="w-6 h-6"></i></div>
                 <p class="font-bold text-sm text-slate-800">4. Recibí tu pedido</p>
-                <p class="text-xs text-slate-500 leading-relaxed">Seguilo desde "Mis Pedidos" hasta la entrega.</p>
+                <p class="text-xs text-slate-500 leading-relaxed">Seguilo desde "Mis pedidos" hasta la entrega.</p>
             </div>
         </div>
     </section>
@@ -127,7 +127,7 @@
                 <div class="bg-slate-50 border border-slate-100 rounded-xl p-3.5"><i data-lucide="banknote" class="w-5 h-5 mx-auto text-slate-600 mb-1"></i><p class="text-xs font-medium text-slate-700">Efectivo</p></div>
                 <div class="bg-slate-50 border border-slate-100 rounded-xl p-3.5"><i data-lucide="credit-card" class="w-5 h-5 mx-auto text-slate-600 mb-1"></i><p class="text-xs font-medium text-slate-700">Débito</p></div>
                 <div class="bg-slate-50 border border-slate-100 rounded-xl p-3.5"><i data-lucide="landmark" class="w-5 h-5 mx-auto text-slate-600 mb-1"></i><p class="text-xs font-medium text-slate-700">Transferencia</p></div>
-                <div class="bg-slate-50 border border-slate-100 rounded-xl p-3.5"><i data-lucide="wallet" class="w-5 h-5 mx-auto text-slate-600 mb-1"></i><p class="text-xs font-medium text-slate-700">Billetera Virtual</p></div>
+                <div class="bg-slate-50 border border-slate-100 rounded-xl p-3.5"><i data-lucide="wallet" class="w-5 h-5 mx-auto text-slate-600 mb-1"></i><p class="text-xs font-medium text-slate-700">Billetera virtual</p></div>
             </div>
         </div>
     </section>
@@ -144,15 +144,15 @@
 <!-- ================= VISTA PRODUCTOS ================= -->
 <main id="vista-productos" class="hidden max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
     <div>
-        <h2 class="text-2xl font-bold text-slate-900">Nuestros Productos</h2>
+        <h2 class="text-2xl font-bold text-slate-900">Nuestros productos</h2>
         <p class="text-sm text-slate-500 mt-0.5">Pastas frescas y tres variedades de salsas.</p>
     </div>
 
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div class="flex items-center gap-2 overflow-x-auto pb-1" id="filtros-categoria">
             <button data-cat="Todas" onclick="filtrarCategoria('Todas')" class="chip-cat px-4 py-2 rounded-xl text-sm font-semibold bg-red-600 text-white shadow-sm whitespace-nowrap">Todas</button>
-            <button data-cat="Pastas Rellenas" onclick="filtrarCategoria('Pastas Rellenas')" class="chip-cat px-4 py-2 rounded-xl text-sm font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 whitespace-nowrap">Pastas Rellenas</button>
-            <button data-cat="Pastas Secas" onclick="filtrarCategoria('Pastas Secas')" class="chip-cat px-4 py-2 rounded-xl text-sm font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 whitespace-nowrap">Pastas Secas</button>
+            <button data-cat="Pastas rellenas" onclick="filtrarCategoria('Pastas rellenas')" class="chip-cat px-4 py-2 rounded-xl text-sm font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 whitespace-nowrap">Pastas rellenas</button>
+            <button data-cat="Pastas secas" onclick="filtrarCategoria('Pastas secas')" class="chip-cat px-4 py-2 rounded-xl text-sm font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 whitespace-nowrap">Pastas secas</button>
             <button data-cat="Salsas" onclick="filtrarCategoria('Salsas')" class="chip-cat px-4 py-2 rounded-xl text-sm font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 whitespace-nowrap">Salsas</button>
         </div>
         <div class="relative w-full sm:w-72">
@@ -235,7 +235,7 @@
                     <input id="reg-apellido" type="text" class="w-full border border-slate-300 rounded-xl p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500 transition">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">Tipo de Documento *</label>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Tipo de documento *</label>
                     <select id="reg-tipo-documento" class="w-full border border-slate-300 rounded-xl p-2.5 text-sm outline-none bg-white">
                         <option value="DNI">DNI</option>
                         <option value="CUIT">CUIT</option>
@@ -243,7 +243,7 @@
                     </select>
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">Número de Documento *</label>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Número de documento *</label>
                     <input id="reg-numero-documento" type="text" placeholder="30123456" class="w-full border border-slate-300 rounded-xl p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500 transition">
                 </div>
                 <div>
@@ -287,7 +287,7 @@
 
 <!-- ================= VISTA EDITAR PERFIL ================= -->
 <main id="vista-editar-perfil" class="hidden max-w-2xl mx-auto px-4 sm:px-6 py-8">
-    <h2 class="text-2xl font-bold text-slate-900 mb-6">Editar Perfil</h2>
+    <h2 class="text-2xl font-bold text-slate-900 mb-6">Editar perfil</h2>
     <div class="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-sm space-y-4">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
@@ -382,7 +382,7 @@
         </div>
 
         <div id="bloque-direccion-envio" class="hidden space-y-3 bg-slate-50 border border-slate-200/80 p-4 rounded-xl">
-            <p class="text-xs font-bold uppercase tracking-wider text-slate-700">Dirección de Envío</p>
+            <p class="text-xs font-bold uppercase tracking-wider text-slate-700">Dirección de envío</p>
             <div id="bloque-direccion-guardada" class="hidden space-y-2">
                 <label class="flex items-center space-x-2 text-xs text-slate-800 font-medium cursor-pointer">
                     <input type="radio" name="opcion-direccion" value="guardada" checked onchange="toggleOpcionDireccion()" class="accent-red-600">
@@ -420,7 +420,7 @@
         </div>
 
         <div class="flex justify-end pt-2">
-            <button onclick="confirmarPasoEntrega()" class="bg-red-600 hover:bg-red-700 text-white px-6 py-3 rounded-xl text-sm font-bold shadow-sm transition active:scale-95">Continuar a Pago →</button>
+            <button onclick="confirmarPasoEntrega()" class="bg-red-600 hover:bg-red-700 text-white px-6 py-3 rounded-xl text-sm font-bold shadow-sm transition active:scale-95">Continuar a pago →</button>
         </div>
     </section>
 
@@ -445,7 +445,7 @@
 
         <div class="flex justify-between items-center pt-2">
             <button onclick="irPasoCheckout(1)" class="text-sm font-semibold text-slate-500 hover:text-slate-800 transition">← Volver</button>
-            <button id="btn-confirmar-pedido" onclick="confirmarPedido()" class="bg-red-600 hover:bg-red-700 text-white px-6 py-3 rounded-xl text-sm font-bold shadow-sm transition active:scale-95">Confirmar Pedido</button>
+            <button id="btn-confirmar-pedido" onclick="confirmarPedido()" class="bg-red-600 hover:bg-red-700 text-white px-6 py-3 rounded-xl text-sm font-bold shadow-sm transition active:scale-95">Confirmar pedido</button>
         </div>
     </section>
 </main>
@@ -470,9 +470,9 @@
         <div id="modal-datos-envio" class="bg-slate-50 border border-slate-200/80 rounded-xl p-3 text-xs space-y-1"></div>
 
         <div class="flex justify-end gap-3 pt-3 border-t border-slate-200">
-            <button onclick="cerrarModalConfirmacion()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-800 transition">Volver y Modificar</button>
+            <button onclick="cerrarModalConfirmacion()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-800 transition">Volver y modificar</button>
             <button onclick="finalizarOrdenPedido()" class="bg-red-600 hover:bg-red-700 text-white px-5 py-2.5 rounded-xl text-xs font-bold shadow-sm transition flex items-center space-x-1.5 active:scale-95">
-                <i data-lucide="check" class="w-4 h-4"></i><span>Confirmar y Finalizar</span>
+                <i data-lucide="check" class="w-4 h-4"></i><span>Confirmar y finalizar</span>
             </button>
         </div>
     </div>
@@ -485,7 +485,7 @@
             <i data-lucide="check-circle" class="w-8 h-8"></i>
         </div>
         <h2 id="titulo-confirmacion" class="text-2xl font-bold text-slate-900">¡Pedido confirmado!</h2>
-        <p class="text-sm text-slate-500 mt-1">Guardá el número de orden para hacer el seguimiento en "Mis Pedidos".</p>
+        <p class="text-sm text-slate-500 mt-1">Guardá el número de orden para hacer el seguimiento en "Mis pedidos".</p>
     </div>
 
     <div id="area-comprobante" class="bg-white border border-slate-200/80 rounded-2xl p-8 shadow-sm space-y-5">
@@ -502,7 +502,7 @@
         <div id="confirm-cliente-info" class="text-xs text-slate-600"></div>
         <table class="w-full text-xs text-left">
             <thead class="border-b border-slate-300 uppercase text-slate-500 font-semibold">
-                <tr><th class="py-2">Producto</th><th class="py-2 text-center">Cant.</th><th class="py-2 text-right">P. Unit.</th><th class="py-2 text-right">Subtotal</th></tr>
+                <tr><th class="py-2">Producto</th><th class="py-2 text-center">Cant.</th><th class="py-2 text-right">P. unit.</th><th class="py-2 text-right">Subtotal</th></tr>
             </thead>
             <tbody id="confirm-detalle"></tbody>
         </table>
@@ -520,7 +520,7 @@
 <main id="vista-mis-pedidos" class="hidden max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-6">
     <div id="listado-mis-pedidos" class="space-y-6">
         <div>
-            <h2 class="text-2xl font-bold text-slate-900">Mis Pedidos</h2>
+            <h2 class="text-2xl font-bold text-slate-900">Mis pedidos</h2>
             <p class="text-sm text-slate-500 mt-1">Seguimiento de tus órdenes de pedido. Se permite cancelar pedidos con al menos 48hs de anticipación a la fecha de entrega.</p>
         </div>
         <div id="tabla-mis-pedidos" class="space-y-3"></div>
@@ -534,7 +534,7 @@
 
 <!-- ================= VISTA MI CUENTA ================= -->
 <main id="vista-mi-cuenta" class="hidden max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-6">
-    <h2 class="text-2xl font-bold text-slate-900">Mi Cuenta</h2>
+    <h2 class="text-2xl font-bold text-slate-900">Mi cuenta</h2>
     <div id="contenido-mi-cuenta" class="space-y-6"></div>
 </main>
 
@@ -621,15 +621,15 @@ function formatearIdentificador(prefix, num) {
 // DATOS SEMILLA
 // ==========================================
 const catalogo = [
-    new Producto(1,'Ravioles de Ricotta y Verdura','Pastas Rellenas','kg',3500,'Ravioles caseros rellenos de ricotta fresca y espinaca.','imagenes/ravioles.jfif'),
-    new Producto(2,'Sorrentinos de Jamón y Queso','Pastas Rellenas','kg',4200,'Sorrentinos rellenos de jamón cocido y queso cremoso.','imagenes/sorrentino.jfif'),
-    new Producto(3,'Capeletis de Pollo y Verdura','Pastas Rellenas','kg',3900,'Capeletis rellenos de pollo braseado y verdura salteada.','imagenes/capeletti.jfif'),
-    new Producto(4,'Tallarines al Huevo','Pastas Secas','kg',2800,'Tallarines secos elaborados con huevo de campo.','imagenes/tallarines.jfif'),
-    new Producto(5,'Ñoquis de Papa','Pastas Secas','kg',3000,'Ñoquis caseros de papa, suaves y livianos.','imagenes/noquis.jfif'),
-    new Producto(6,'Fideos Caseros Cortados','Pastas Secas','kg',2600,'Fideos cortados a mano, ideales para salsas espesas.','imagenes/fideos.jfif'),
-    new Producto(7,'Salsa Fileto en Pote','Salsas','un (500g)',1200,'Salsa de tomate clásica a fuego lento.','imagenes/salsa.jfif'),
-    new Producto(8,'Salsa Bolognesa en Pote','Salsas','un (500g)',1800,'Salsa con carne picada y vegetales.','imagenes/salsa.jfif'),
-    new Producto(9,'Salsa Blanca (Crema) en Pote','Salsas','un (500g)',1500,'Salsa blanca cremosa, ideal para pastas rellenas.','imagenes/salsab.jfif'),
+    new Producto(1,'Ravioles de ricotta y verdura','Pastas rellenas','kg',3500,'Ravioles caseros rellenos de ricotta fresca y espinaca.','imagenes/ravioles.jfif'),
+    new Producto(2,'Sorrentinos de jamón y queso','Pastas rellenas','kg',4200,'Sorrentinos rellenos de jamón cocido y queso cremoso.','imagenes/sorrentino.jfif'),
+    new Producto(3,'Capeletis de pollo y verdura','Pastas rellenas','kg',3900,'Capeletis rellenos de pollo braseado y verdura salteada.','imagenes/capeletti.jfif'),
+    new Producto(4,'Tallarines al huevo','Pastas secas','kg',2800,'Tallarines secos elaborados con huevo de campo.','imagenes/tallarines.jfif'),
+    new Producto(5,'Ñoquis de papa','Pastas secas','kg',3000,'Ñoquis caseros de papa, suaves y livianos.','imagenes/noquis.jfif'),
+    new Producto(6,'Fideos caseros cortados','Pastas secas','kg',2600,'Fideos cortados a mano, ideales para salsas espesas.','imagenes/fideos.jfif'),
+    new Producto(7,'Salsa fileto en pote','Salsas','un (500g)',1200,'Salsa de tomate clásica a fuego lento.','imagenes/salsa.jfif'),
+    new Producto(8,'Salsa bolognesa en pote','Salsas','un (500g)',1800,'Salsa con carne picada y vegetales.','imagenes/salsa.jfif'),
+    new Producto(9,'Salsa blanca (Crema) en Pote','Salsas','un (500g)',1500,'Salsa blanca cremosa, ideal para pastas rellenas.','imagenes/salsab.jfif'),
 ];
 
 const clientesRegistrados = [
@@ -655,9 +655,9 @@ let misComprobantesVenta = [];
 // Historial de ejemplo del cliente mayorista: un pedido a cuenta corriente ya entregado, con un pago parcial.
 misPedidos.push({ id_orden_pedido_cliente: 1042, id_cliente: 2, tipo_pedido: 'Venta mayorista', es_cuenta_corriente: true,
     fecha_emision: '2026-11-10', hora_emision: '10:00', fecha_pedido: '2026-11-10', hora_pedido: '10:00', fecha_entrega: '2026-11-13',
-    modalidad_entrega: 'Envío a domicilio', direccion_entrega: 'Calle 9 de Julio 820', medio_pago: 'Cuenta Corriente', estado: 'Entregado',
+    modalidad_entrega: 'Envío a domicilio', direccion_entrega: 'Calle 9 de Julio 820', medio_pago: 'Cuenta corriente', estado: 'Entregado',
     detalle: [{ producto: catalogo[0], cantidad: 10, precio_unitario: 2975, subtotal: 29750 }], total: 29750 });
-misComprobantesPago.push({ id_comprobante_pago_cliente: 1, id_orden_pedido_cliente: 1042, id_cliente: 2, medio_pago: 'Transferencia Bancaria', importe: 10000, fecha_pago: '2026-11-20T12:00:00' });
+misComprobantesPago.push({ id_comprobante_pago_cliente: 1, id_orden_pedido_cliente: 1042, id_cliente: 2, medio_pago: 'Transferencia bancaria', importe: 10000, fecha_pago: '2026-11-20T12:00:00' });
 
 // Saldo y deuda: se calculan (no se guardan) con los pedidos a cuenta corriente y los pagos imputados a cada pedido.
 function pagadoPedido(p){ return misComprobantesPago.filter(c=>c.id_orden_pedido_cliente===p.id_orden_pedido_cliente).reduce((a,c)=>a+c.importe,0); }
@@ -703,7 +703,7 @@ function actualizarEstiloSelect(selectEl){
 function inicializarCombosUbicacion(prefijo){
     const select = document.getElementById(`${prefijo}-provincia`);
     if(!select) return;
-    select.innerHTML = '<option value="" disabled selected class="text-slate-400">Seleccione Provincia</option>';
+    select.innerHTML = '<option value="" disabled selected class="text-slate-400">Seleccione provincia</option>';
     dbProvincias.forEach(p=>{
         const opt = document.createElement('option');
         opt.value = p.id_provincia; opt.innerText = p.nombre;
@@ -717,8 +717,8 @@ function cargarLocalidadesCascada(prefijo){
     const idProv = parseInt(document.getElementById(`${prefijo}-provincia`).value);
     const selectLoc = document.getElementById(`${prefijo}-localidad`);
     const selectCalle = document.getElementById(`${prefijo}-calle`);
-    selectLoc.innerHTML = '<option value="" disabled selected class="text-slate-400">Seleccione Localidad</option>';
-    selectCalle.innerHTML = '<option value="" disabled selected class="text-slate-400">Seleccione Calle</option>';
+    selectLoc.innerHTML = '<option value="" disabled selected class="text-slate-400">Seleccione localidad</option>';
+    selectCalle.innerHTML = '<option value="" disabled selected class="text-slate-400">Seleccione calle</option>';
     selectCalle.disabled = true;
     actualizarEstiloSelect(selectCalle);
 
@@ -741,7 +741,7 @@ function cargarLocalidadesCascada(prefijo){
 function cargarCallesCascada(prefijo){
     const idLoc = parseInt(document.getElementById(`${prefijo}-localidad`).value);
     const selectCalle = document.getElementById(`${prefijo}-calle`);
-    selectCalle.innerHTML = '<option value="" disabled selected class="text-slate-400">Seleccione Calle</option>';
+    selectCalle.innerHTML = '<option value="" disabled selected class="text-slate-400">Seleccione calle</option>';
 
     if(!idLoc){ 
         selectCalle.disabled = true; 
@@ -1035,16 +1035,16 @@ function renderSesion(){
                 <div class="px-4 py-2 border-b border-slate-100">
                     <p class="font-bold text-slate-800 truncate">${clienteActual.nombreCompleto}</p>
                 </div>
-                <button onclick="irA('mi-cuenta')" class="w-full text-left px-4 py-2 hover:bg-slate-50 flex items-center space-x-2 text-slate-700"><i data-lucide="user" class="w-4 h-4"></i><span>Mi Cuenta</span></button>
-                <button onclick="irA('mis-pedidos')" class="w-full text-left px-4 py-2 hover:bg-slate-50 flex items-center space-x-2 text-slate-700"><i data-lucide="package" class="w-4 h-4"></i><span>Mis Pedidos</span></button>
-                <button onclick="irA('editar-perfil')" class="w-full text-left px-4 py-2 hover:bg-slate-50 flex items-center space-x-2 text-slate-700"><i data-lucide="settings" class="w-4 h-4"></i><span>Editar Perfil</span></button>
+                <button onclick="irA('mi-cuenta')" class="w-full text-left px-4 py-2 hover:bg-slate-50 flex items-center space-x-2 text-slate-700"><i data-lucide="user" class="w-4 h-4"></i><span>Mi cuenta</span></button>
+                <button onclick="irA('mis-pedidos')" class="w-full text-left px-4 py-2 hover:bg-slate-50 flex items-center space-x-2 text-slate-700"><i data-lucide="package" class="w-4 h-4"></i><span>Mis pedidos</span></button>
+                <button onclick="irA('editar-perfil')" class="w-full text-left px-4 py-2 hover:bg-slate-50 flex items-center space-x-2 text-slate-700"><i data-lucide="settings" class="w-4 h-4"></i><span>Editar perfil</span></button>
                 <div class="border-t border-slate-100 mt-1 pt-1">
                     <button onclick="cerrarSesionCliente()" class="w-full text-left px-4 py-2 hover:bg-red-50 text-red-600 flex items-center space-x-2"><i data-lucide="log-out" class="w-4 h-4"></i><span>Cerrar sesión</span></button>
                 </div>
             </div>`;
         contM.innerHTML = `<p class="font-bold text-slate-800 text-sm px-3 py-1">${clienteActual.nombreCompleto}</p>
-            <button onclick="irA('mi-cuenta')" class="block w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100">Mi Cuenta</button>
-            <button onclick="irA('editar-perfil')" class="block w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100">Editar Perfil</button>
+            <button onclick="irA('mi-cuenta')" class="block w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100">Mi cuenta</button>
+            <button onclick="irA('editar-perfil')" class="block w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100">Editar perfil</button>
             <button onclick="cerrarSesionCliente()" class="block w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100 text-red-600 font-semibold">Cerrar sesión</button>`;
     } else {
         cont.innerHTML = `<button onclick="irA('acceso')" class="text-sm font-bold text-red-600 hover:text-red-700 transition">Iniciar sesión</button>`;
@@ -1143,7 +1143,7 @@ function guardarPerfil(){
     const altura = document.getElementById('perfil-altura').value.trim();
 
     if(!idCalle || !altura){
-        toast('Debés completar Provincia, Localidad, Calle y Altura.','error'); return;
+        toast('Debés completar provincia, localidad, calle y altura.','error'); return;
     }
 
     const c = clienteActual;
@@ -1228,7 +1228,7 @@ function confirmarPasoEntrega(){
             const idCalle = parseInt(document.getElementById('checkout-calle').value);
             const altura = document.getElementById('checkout-altura').value.trim();
             if(!idCalle || !altura){
-                toast('Seleccioná Provincia, Localidad, Calle y Altura para el envío.','error');
+                toast('Seleccioná provincia, localidad, calle y altura para el envío.','error');
                 return;
             }
             const calleObj = dbCalles.find(c=>c.id_calle===idCalle);
@@ -1258,8 +1258,8 @@ function renderPasoPago(){
         <div class="flex justify-between font-bold text-base pt-1.5 border-t border-slate-200 mt-1 text-slate-900"><span>Total del pedido</span><span>$ ${totales.total.toLocaleString(undefined,{maximumFractionDigits:0})}</span></div>
     `;
 
-    const medios = ['Efectivo','Tarjeta de Débito','Transferencia Bancaria','Billetera Virtual'];
-    if(clienteActual && clienteActual.tiene_cuenta_corriente) medios.push('Cuenta Corriente');
+    const medios = ['Efectivo','Tarjeta de débito','Transferencia bancaria','Billetera virtual'];
+    if(clienteActual && clienteActual.tiene_cuenta_corriente) medios.push('Cuenta corriente');
     const grid = document.getElementById('grid-medios-pago');
     grid.innerHTML = '';
     medioPagoSeleccionado = null;
@@ -1281,10 +1281,10 @@ function seleccionarMedioPago(medio, btnEl){
 
 function confirmarPedido(){
     if(!clienteActual){ return; }
-    if(tieneDeudaVencida(clienteActual)){ toast('No se pueden generar nuevos pedidos con deuda vencida. Regularizá en Mi Cuenta.','error'); return; }
+    if(tieneDeudaVencida(clienteActual)){ toast('No se pueden generar nuevos pedidos con deuda vencida. Regularizá en Mi cuenta.','error'); return; }
     if(!medioPagoSeleccionado){ toast('Seleccioná un medio de pago.','error'); return; }
     const total = calcularTotalesCarrito().total;
-    if(medioPagoSeleccionado==='Cuenta Corriente' && deudaCliente(clienteActual) + total > clienteActual.limite_credito){
+    if(medioPagoSeleccionado==='Cuenta corriente' && deudaCliente(clienteActual) + total > clienteActual.limite_credito){
         toast(`El pedido supera el límite de crédito (deuda actual $ ${deudaCliente(clienteActual).toLocaleString()} de $ ${clienteActual.limite_credito.toLocaleString()}).`,'error'); return;
     }
     const sinStock = carrito.find(i=>i.cantidad > i.producto.stock_actual);
@@ -1317,7 +1317,7 @@ function abrirModalConfirmacion(){
     env.innerHTML = `
         <div class="flex justify-between"><span class="text-slate-500">Modalidad:</span><span class="font-semibold text-slate-800">${datosEntrega.modalidad}</span></div>
         <div class="flex justify-between"><span class="text-slate-500">Fecha:</span><span class="font-semibold text-slate-800">${datosEntrega.fecha}</span></div>
-        <div class="flex justify-between"><span class="text-slate-500">Medio de Pago:</span><span class="font-semibold text-slate-800">${medioPagoSeleccionado}</span></div>
+        <div class="flex justify-between"><span class="text-slate-500">Medio de pago:</span><span class="font-semibold text-slate-800">${medioPagoSeleccionado}</span></div>
         <div class="flex justify-between font-bold text-sm text-slate-900 pt-1 border-t border-slate-200 mt-1"><span>Total:</span><span>$ ${totales.total.toLocaleString(undefined,{maximumFractionDigits:0})}</span></div>
     `;
 
@@ -1339,7 +1339,7 @@ function finalizarOrdenPedido(){
         id_orden_pedido_cliente: idOrden,
         id_cliente: clienteActual.id_cliente,
         tipo_pedido: clienteActual.tipo_cliente==='Mayorista' ? 'Venta mayorista' : 'Venta de mostrador',
-        es_cuenta_corriente: medioPagoSeleccionado==='Cuenta Corriente',
+        es_cuenta_corriente: medioPagoSeleccionado==='Cuenta corriente',
         fecha_emision: ahora.toISOString().slice(0,10), hora_emision: ahora.toTimeString().slice(0,5),
         fecha_pedido: ahora.toISOString().slice(0,10), hora_pedido: ahora.toTimeString().slice(0,5),
         fecha_entrega: datosEntrega.fecha,
@@ -1438,7 +1438,7 @@ function verDetallePedido(id){
             <div><p class="font-bold text-slate-700">Pago</p>${pedido.medio_pago}${pedido.es_cuenta_corriente ? ` · saldo $ ${saldoPedido(pedido).toLocaleString()}` : ''}</div>
         </div>
         <table class="w-full text-sm text-left mt-4">
-            <thead class="border-b border-slate-200 text-xs uppercase text-slate-500 font-bold"><tr><th class="py-2">Producto</th><th class="py-2 text-center">Cant.</th><th class="py-2 text-right">P. Unit.</th><th class="py-2 text-right">Subtotal</th></tr></thead>
+            <thead class="border-b border-slate-200 text-xs uppercase text-slate-500 font-bold"><tr><th class="py-2">Producto</th><th class="py-2 text-center">Cant.</th><th class="py-2 text-right">P. unit.</th><th class="py-2 text-right">Subtotal</th></tr></thead>
             <tbody>${filasEdit}</tbody>
         </table>
         <div class="text-right font-bold text-lg text-slate-900 pt-3 border-t border-slate-200">Total: $ ${pedido.total.toLocaleString(undefined,{maximumFractionDigits:0})}</div>
@@ -1487,7 +1487,7 @@ function renderMiCuenta(){
         const pct = Math.min(100, Math.round((deuda / c.limite_credito)*100));
         bloqueCC = `
         <div class="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-sm space-y-3">
-            <h3 class="font-bold text-slate-800 flex items-center space-x-2"><i data-lucide="wallet" class="w-5 h-5 text-red-600"></i><span>Cuenta Corriente</span></h3>
+            <h3 class="font-bold text-slate-800 flex items-center space-x-2"><i data-lucide="wallet" class="w-5 h-5 text-red-600"></i><span>Cuenta corriente</span></h3>
             ${tieneDeudaVencida(c) ? `<div class="bg-red-50 border border-red-200 rounded-xl p-3 text-xs text-red-700 font-medium flex items-center space-x-2"><i data-lucide="alert-triangle" class="w-4 h-4"></i><span>Tenés facturas vencidas. Las entregas se encuentran suspendidas.</span></div>` : ''}
             <div class="flex justify-between text-sm"><span class="text-slate-500">Saldo adeudado</span><span class="font-bold text-slate-900">$ ${deuda.toLocaleString()}</span></div>
             <div class="flex justify-between text-sm"><span class="text-slate-500">Crédito disponible</span><span class="font-medium text-slate-800">$ ${Math.max(0, c.limite_credito - deuda).toLocaleString()}</span></div>
@@ -1508,7 +1508,7 @@ function renderMiCuenta(){
                 <button onclick="irA('editar-perfil')" class="text-xs font-bold text-red-600 hover:text-red-700 transition">Editar perfil</button>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-                <div class="bg-slate-50/80 p-3.5 rounded-xl border border-slate-100"><p class="text-xs text-slate-400 font-medium">Nombre y Apellido</p><p class="font-bold text-slate-800 mt-0.5">${c.nombreCompleto}</p></div>
+                <div class="bg-slate-50/80 p-3.5 rounded-xl border border-slate-100"><p class="text-xs text-slate-400 font-medium">Nombre y apellido</p><p class="font-bold text-slate-800 mt-0.5">${c.nombreCompleto}</p></div>
                 <div class="bg-slate-50/80 p-3.5 rounded-xl border border-slate-100"><p class="text-xs text-slate-400 font-medium">Documento</p><p class="font-bold text-slate-800 mt-0.5">${c.documentoCompleto}</p></div>
                 <div class="bg-slate-50/80 p-3.5 rounded-xl border border-slate-100"><p class="text-xs text-slate-400 font-medium">Email</p><p class="font-bold text-slate-800 mt-0.5">${c.email}</p></div>
                 <div class="bg-slate-50/80 p-3.5 rounded-xl border border-slate-100"><p class="text-xs text-slate-400 font-medium">Teléfono</p><p class="font-bold text-slate-800 mt-0.5">${c.telefono||'-'}</p></div>
@@ -1519,7 +1519,7 @@ function renderMiCuenta(){
         ${bloqueCC}
         <div class="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-sm">
             <h3 class="font-bold text-slate-900 mb-3">Historial de pagos</h3>
-            ${historial.length===0 ? `<p class="text-sm text-slate-400">Todavía no registraste pagos.</p>` : `<table class="w-full text-sm text-left"><thead class="text-xs uppercase text-slate-500 font-bold border-b border-slate-200"><tr><th class="py-2">N° Recibo</th><th class="py-2">Fecha</th><th class="py-2">Pedido</th><th class="py-2">Medio</th><th class="py-2 text-right">Importe</th></tr></thead><tbody>${filasHistorial}</tbody></table>`}
+            ${historial.length===0 ? `<p class="text-sm text-slate-400">Todavía no registraste pagos.</p>` : `<table class="w-full text-sm text-left"><thead class="text-xs uppercase text-slate-500 font-bold border-b border-slate-200"><tr><th class="py-2">N° recibo</th><th class="py-2">Fecha</th><th class="py-2">Pedido</th><th class="py-2">Medio</th><th class="py-2 text-right">Importe</th></tr></thead><tbody>${filasHistorial}</tbody></table>`}
         </div>
         <div id="modal-registrar-pago" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
             <div class="bg-white rounded-2xl p-6 w-full max-w-sm space-y-4 shadow-2xl">
@@ -1537,7 +1537,7 @@ function renderMiCuenta(){
                 <div>
                     <label class="block text-xs font-semibold text-slate-600 mb-1">Medio de pago</label>
                     <select id="pago-medio" class="w-full border border-slate-300 rounded-xl p-2.5 text-sm outline-none bg-white">
-                        <option>Efectivo</option><option>Tarjeta de Débito</option><option>Transferencia Bancaria</option><option>Billetera Virtual</option>
+                        <option>Efectivo</option><option>Tarjeta de débito</option><option>Transferencia bancaria</option><option>Billetera virtual</option>
                     </select>
                 </div>
                 <div class="flex justify-end gap-2 pt-2">

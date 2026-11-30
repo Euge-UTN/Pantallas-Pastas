@@ -842,7 +842,7 @@ function prepararFormularioMateriaPrima() {
     document.getElementById('mpn-stock-maximo').value = m?.stock_maximo ?? 0;
     document.getElementById('mpn-tiene-vencimiento').checked = !!m?.tiene_vencimiento;
     document.getElementById('mpn-estado').checked = m ? m.estado_activa : true;
-    document.getElementById('titulo-registrar-materia-prima').textContent = m ? `Modificar ${m.nombre_materia_prima}` : 'Registrar Materia Prima';
+    document.getElementById('titulo-registrar-materia-prima').textContent = m ? `Modificar ${m.nombre_materia_prima}` : 'Registrar materia prima';
 }
 
 function editarMateriaPrima(id) { materiaPrimaEnEdicionId = id; irAHashCompras('registrar-materia-prima'); }

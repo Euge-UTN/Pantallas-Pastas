@@ -51,7 +51,7 @@ const TABLAS_SISTEMA = [
         renombrar: (viejo, nuevo) => renombrarEnRegistros([listaClientes, listaProveedores, listaEmpleados], 'condicion_iva', viejo, nuevo)
     },
     {
-        clave: 'tiposDocumento', slug: 'tipos-documento', grupo: 'Personas', titulo: 'Tipos de Documento', singular: 'Tipo de Documento', entidad: 'Tipo_Documento', icono: 'id-card',
+        clave: 'tiposDocumento', slug: 'tipos-documento', grupo: 'Personas', titulo: 'Tipos de documento', singular: 'Tipo de documento', entidad: 'Tipo_Documento', icono: 'id-card',
         filas: () => dbTiposDocumento, id: 'id_tipo_documento', nombre: f => f.tipo,
         campos: [{ k: 'tipo', label: 'Tipo', tipo: 'texto' }],
         protegidos: ['DNI'],
@@ -59,7 +59,7 @@ const TABLAS_SISTEMA = [
         renombrar: (viejo, nuevo) => renombrarEnRegistros([listaClientes, listaProveedores, listaEmpleados], 'tipo_documento', viejo, nuevo)
     },
     {
-        clave: 'tiposCliente', slug: 'tipos-cliente', grupo: 'Personas', titulo: 'Tipos de Cliente', singular: 'Tipo de Cliente', entidad: 'Tipo_Cliente', icono: 'users-round',
+        clave: 'tiposCliente', slug: 'tipos-cliente', grupo: 'Personas', titulo: 'Tipos de cliente', singular: 'Tipo de cliente', entidad: 'Tipo_Cliente', icono: 'users-round',
         filas: () => dbTiposCliente, id: 'id_tipo_cliente', nombre: f => f.tipo_cliente,
         campos: [{ k: 'tipo_cliente', label: 'Tipo de cliente', tipo: 'texto' }],
         protegidos: ['Minorista', 'Mayorista'],
@@ -69,7 +69,7 @@ const TABLAS_SISTEMA = [
 
     // ---------- Ventas y cobranzas ----------
     {
-        clave: 'tiposPedido', slug: 'tipos-pedido', grupo: 'Ventas y Cobranzas', titulo: 'Tipos de Pedido', singular: 'Tipo de Pedido', entidad: 'Tipo_Pedido', icono: 'clipboard-list',
+        clave: 'tiposPedido', slug: 'tipos-pedido', grupo: 'Ventas y Cobranzas', titulo: 'Tipos de pedido', singular: 'Tipo de pedido', entidad: 'Tipo_Pedido', icono: 'clipboard-list',
         filas: () => dbTiposPedido, id: 'id_tipo_pedido', nombre: f => f.tipo,
         campos: [{ k: 'tipo', label: 'Tipo', tipo: 'texto' }],
         protegidos: ['Venta de mostrador', 'Venta mayorista', 'Pedido especial'],
@@ -77,7 +77,7 @@ const TABLAS_SISTEMA = [
         renombrar: (viejo, nuevo) => renombrarEnRegistros([listaPedidos], 'tipo_pedido', viejo, nuevo)
     },
     {
-        clave: 'tiposPresupuesto', slug: 'tipos-presupuesto', grupo: 'Ventas y Cobranzas', titulo: 'Tipos de Presupuesto', singular: 'Tipo de Presupuesto', entidad: 'Tipo_Presupuesto', icono: 'file-text',
+        clave: 'tiposPresupuesto', slug: 'tipos-presupuesto', grupo: 'Ventas y Cobranzas', titulo: 'Tipos de presupuesto', singular: 'Tipo de presupuesto', entidad: 'Tipo_Presupuesto', icono: 'file-text',
         filas: () => dbTiposPresupuesto, id: 'id_tipo_presupuesto', nombre: f => f.tipo,
         campos: [{ k: 'tipo', label: 'Tipo', tipo: 'texto' }],
         protegidos: ['Evento', 'Cena', 'Fiesta'],
@@ -85,7 +85,7 @@ const TABLAS_SISTEMA = [
         renombrar: (viejo, nuevo) => renombrarEnRegistros([listaPresupuestos], 'tipo_presupuesto', viejo, nuevo)
     },
     {
-        clave: 'tiposComprobanteVenta', slug: 'tipos-comprobante-venta', grupo: 'Ventas y Cobranzas', titulo: 'Tipos de Comprobante de Venta', singular: 'Tipo de Comprobante de Venta', entidad: 'Tipo_Comprobante_Venta', icono: 'file-stack',
+        clave: 'tiposComprobanteVenta', slug: 'tipos-comprobante-venta', grupo: 'Ventas y Cobranzas', titulo: 'Tipos de comprobante de venta', singular: 'Tipo de comprobante de venta', entidad: 'Tipo_Comprobante_Venta', icono: 'file-stack',
         filas: () => TIPOS_COMPROBANTE_VENTA, id: 'id', nombre: f => f.nombre,
         campos: [{ k: 'nombre', label: 'Nombre', tipo: 'texto' }, { k: 'letra', label: 'Letra', tipo: 'texto', max: 1 }, { k: 'codigoAfip', label: 'Código AFIP', tipo: 'texto', max: 3 }],
         // Factura A y B se eligen automáticamente según la condición de IVA del cliente (por id).
@@ -95,14 +95,14 @@ const TABLAS_SISTEMA = [
 
     // ---------- Producción y compras ----------
     {
-        clave: 'tiposProducto', slug: 'tipos-producto', grupo: 'Producción y Compras', titulo: 'Tipos de Producto', singular: 'Tipo de Producto', entidad: 'Tipo_Producto', icono: 'package',
+        clave: 'tiposProducto', slug: 'tipos-producto', grupo: 'Producción y Compras', titulo: 'Tipos de producto', singular: 'Tipo de producto', entidad: 'Tipo_Producto', icono: 'package',
         filas: () => dbTiposProducto, id: 'id_tipo_producto', nombre: f => f.nombre_tipo_producto, Clase: TipoProducto,
         campos: [{ k: 'nombre_tipo_producto', label: 'Nombre', tipo: 'texto' }],
         usos: f => contar(dbSubtiposProducto, s => s.id_tipo_producto === f.id_tipo_producto),
         textoUsos: 'subtipos'
     },
     {
-        clave: 'subtiposProducto', slug: 'subtipos-producto', grupo: 'Producción y Compras', titulo: 'Subtipos de Producto', singular: 'Subtipo de Producto', entidad: 'Subtipo_Producto', icono: 'boxes',
+        clave: 'subtiposProducto', slug: 'subtipos-producto', grupo: 'Producción y Compras', titulo: 'Subtipos de producto', singular: 'Subtipo de producto', entidad: 'Subtipo_Producto', icono: 'boxes',
         filas: () => dbSubtiposProducto, id: 'id_subtipo_producto', nombre: f => f.nombre_subtipo_producto, Clase: SubtipoProducto,
         campos: [
             { k: 'id_tipo_producto', label: 'Tipo de producto', tipo: 'fk', opciones: () => dbTiposProducto.map(t => [t.id_tipo_producto, t.nombre_tipo_producto]), altaRapida: 'tiposProducto' },
@@ -112,14 +112,14 @@ const TABLAS_SISTEMA = [
         textoUsos: 'productos'
     },
     {
-        clave: 'unidadesMedida', slug: 'unidades-medida', grupo: 'Producción y Compras', titulo: 'Unidades de Medida', singular: 'Unidad de Medida', entidad: 'Unidad_Medida', icono: 'ruler',
+        clave: 'unidadesMedida', slug: 'unidades-medida', grupo: 'Producción y Compras', titulo: 'Unidades de medida', singular: 'Unidad de medida', entidad: 'Unidad_Medida', icono: 'ruler',
         filas: () => dbUnidadesMedida, id: 'id_unidad_medida', nombre: f => f.nombre,
         campos: [{ k: 'nombre', label: 'Nombre', tipo: 'texto', ayuda: 'Con la abreviatura entre paréntesis, ej. Gramo (Gr)' }],
         usos: f => contar(listaProductos, p => p.id_unidad_medida === f.id_unidad_medida) + contar(listaMateriasPrimas, m => m.id_unidad_medida === f.id_unidad_medida)
             + listaRecetas.reduce((acc, r) => acc + (r.detalle || []).filter(d => d.id_unidad_medida === f.id_unidad_medida).length, 0)
     },
     {
-        clave: 'tiposMateriaPrima', slug: 'tipos-materia-prima', grupo: 'Producción y Compras', titulo: 'Tipos de Materia Prima', singular: 'Tipo de Materia Prima', entidad: 'Tipo_Materia_Prima', icono: 'wheat',
+        clave: 'tiposMateriaPrima', slug: 'tipos-materia-prima', grupo: 'Producción y Compras', titulo: 'Tipos de materia prima', singular: 'Tipo de materia prima', entidad: 'Tipo_Materia_Prima', icono: 'wheat',
         filas: () => dbTiposMateriaPrima, id: 'id_tipo_materia_prima', nombre: f => f.nombre,
         campos: [{ k: 'nombre', label: 'Nombre', tipo: 'texto' }, { k: 'modalidad_compra', label: 'Modalidad de compra', tipo: 'lista', opciones: () => MODALIDADES_COMPRA.map(m => [m, m]) }],
         usos: f => contar(listaMateriasPrimas, m => m.id_tipo_materia_prima === f.id_tipo_materia_prima),
@@ -134,7 +134,7 @@ const TABLAS_SISTEMA = [
 
     // ---------- Mantenimiento ----------
     {
-        clave: 'tiposMantenimiento', slug: 'tipos-mantenimiento', grupo: 'Mantenimiento', titulo: 'Tipos de Mantenimiento', singular: 'Tipo de Mantenimiento', entidad: 'Tipo_Mantenimiento', icono: 'wrench',
+        clave: 'tiposMantenimiento', slug: 'tipos-mantenimiento', grupo: 'Mantenimiento', titulo: 'Tipos de mantenimiento', singular: 'Tipo de mantenimiento', entidad: 'Tipo_Mantenimiento', icono: 'wrench',
         filas: () => dbTiposMantenimiento, id: 'id_tipo_mantenimiento', nombre: f => f.nombre_tipo,
         campos: [{ k: 'nombre_tipo', label: 'Nombre', tipo: 'texto' }],
         protegidos: ['Preventivo', 'Correctivo'],
@@ -172,7 +172,7 @@ const TABLAS_SISTEMA = [
             + contar(listaPedidos, p => p.calleEntregaObj && p.calleEntregaObj.id_calle === f.id_calle)
     },
     {
-        clave: 'codigosPostales', slug: 'codigos-postales', grupo: 'Ubicaciones', titulo: 'Códigos Postales', singular: 'Código Postal', entidad: 'Código_Postal', icono: 'mail',
+        clave: 'codigosPostales', slug: 'codigos-postales', grupo: 'Ubicaciones', titulo: 'Códigos postales', singular: 'Código postal', entidad: 'Código_Postal', icono: 'mail',
         filas: () => dbCodigosPostales, id: 'id_codigo_postal', nombre: f => f.codigo, Clase: CodigoPostal,
         campos: [
             { k: 'id_calle', label: 'Calle', tipo: 'fk', opciones: () => dbCalles.map(c => [c.id_calle, `${c.nombre} (${(dbLocalidades.find(l => l.id_localidad === c.id_localidad) || {}).nombre || '-'})`]), altaRapida: 'calles' },

@@ -37,37 +37,37 @@ const MODULOS = [
     { id: 'ventas', nombre: 'Ventas', icono: 'receipt-text', grupo: 'Módulo', submenu: [
         { id: 'presupuestos', nombre: 'Presupuestos', icono: 'file-text' },
         { id: 'dashboard', nombre: 'Pedidos', icono: 'layout-dashboard' },
-        { id: 'comprobantes-venta', nombre: 'Comprobantes de Venta', icono: 'file-stack' },
-        { id: 'remitos', nombre: 'Remitos de Entrega', icono: 'truck' },
-        { id: 'comprobantes-devolucion', nombre: 'Comprobantes de Devolución', icono: 'undo-2' },
-        { id: 'ordenes-reposicion', nombre: 'Órdenes de Reposición', icono: 'package-check' },
+        { id: 'comprobantes-venta', nombre: 'Comprobantes de venta', icono: 'file-stack' },
+        { id: 'remitos', nombre: 'Remitos de entrega', icono: 'truck' },
+        { id: 'comprobantes-devolucion', nombre: 'Comprobantes de devolución', icono: 'undo-2' },
+        { id: 'ordenes-reposicion', nombre: 'Órdenes de reposición', icono: 'package-check' },
         { id: 'historial', nombre: 'Clientes', icono: 'users-round', pagina: 'clientes' }
     ] },
     { id: 'cobranzas', nombre: 'Cobranzas', icono: 'hand-coins', grupo: 'Módulo', submenu: [
-        { id: 'pagos', nombre: 'Comprobantes de Pago', icono: 'wallet' },
-        { id: 'cuenta-corriente', nombre: 'Cuenta Corriente', icono: 'book-open-check' },
-        { id: 'reporte-caja', nombre: 'Cierre de Caja', icono: 'calculator' },
-        { id: 'medios-pago', nombre: 'Medios de Pago', icono: 'credit-card' }
+        { id: 'pagos', nombre: 'Comprobantes de pago', icono: 'wallet' },
+        { id: 'cuenta-corriente', nombre: 'Cuenta corriente', icono: 'book-open-check' },
+        { id: 'reporte-caja', nombre: 'Cierre de caja', icono: 'calculator' },
+        { id: 'medios-pago', nombre: 'Medios de pago', icono: 'credit-card' }
     ] },
     { id: 'compras', nombre: 'Compras', icono: 'shopping-basket', grupo: 'Módulo', submenu: [
-        { id: 'presupuestos', nombre: 'Presupuestos de Proveedor', icono: 'file-text' },
-        { id: 'ordenes-compra', nombre: 'Órdenes de Compra', icono: 'layout-dashboard' },
-        { id: 'remitos', nombre: 'Recepción de Materia Prima', icono: 'truck' },
-        { id: 'comprobantes-compra', nombre: 'Comprobantes de Compra', icono: 'receipt' },
-        { id: 'comprobantes-pago', nombre: 'Pagos a Proveedores', icono: 'wallet' },
-        { id: 'materias-primas', nombre: 'Materias Primas', icono: 'wheat' },
+        { id: 'presupuestos', nombre: 'Presupuestos de proveedor', icono: 'file-text' },
+        { id: 'ordenes-compra', nombre: 'Órdenes de compra', icono: 'layout-dashboard' },
+        { id: 'remitos', nombre: 'Recepción de materia prima', icono: 'truck' },
+        { id: 'comprobantes-compra', nombre: 'Comprobantes de compra', icono: 'receipt' },
+        { id: 'comprobantes-pago', nombre: 'Pagos a proveedores', icono: 'wallet' },
+        { id: 'materias-primas', nombre: 'Materias primas', icono: 'wheat' },
         { id: 'historial', nombre: 'Proveedores', icono: 'warehouse', pagina: 'proveedores' }
     ] },
     { id: 'produccion', nombre: 'Producción', icono: 'chef-hat', grupo: 'Módulo', submenu: [
-        { id: 'historial', nombre: 'Órdenes de Producción', icono: 'layout-dashboard' },
+        { id: 'historial', nombre: 'Órdenes de producción', icono: 'layout-dashboard' },
         { id: 'productos', nombre: 'Productos', icono: 'package' },
         { id: 'recetas', nombre: 'Recetas', icono: 'book-open' },
-        { id: 'notas-pedido', nombre: 'Notas de Pedido', icono: 'clipboard-list' }
+        { id: 'notas-pedido', nombre: 'Notas de pedido', icono: 'clipboard-list' }
     ] },
     { id: 'mantenimiento', nombre: 'Mantenimiento', icono: 'wrench', grupo: 'Módulo', submenu: [
-        { id: 'historial', nombre: 'Órdenes de Mantenimiento', icono: 'layout-dashboard' },
+        { id: 'historial', nombre: 'Órdenes de mantenimiento', icono: 'layout-dashboard' },
         { id: 'maquinaria', nombre: 'Maquinaria', icono: 'cog' },
-        { id: 'presupuestos-maquinaria', nombre: 'Reemplazo de Maquinaria', icono: 'file-text' }
+        { id: 'presupuestos-maquinaria', nombre: 'Reemplazo de maquinaria', icono: 'file-text' }
     ] },
     { id: 'tablas', nombre: 'Tablas paramétricas', icono: 'building-2', grupo: 'Módulo' }
 ];
@@ -184,7 +184,7 @@ function plantillaSidebar(moduloActivo) {
                     </div>
                     <div class="sidebar-texto min-w-0">
                         <h1 class="font-bold text-white leading-tight text-sm truncate">Fábrica de Pastas</h1>
-                        <span class="text-xs text-red-200">Gestión Integrada</span>
+                        <span class="text-xs text-red-200">Gestión integrada</span>
                     </div>
                 </div>
                 <button type="button" id="btn-colapsar-sidebar" onclick="alternarSidebarColapsado()" title="Contraer menú" class="shrink-0 p-1.5 rounded-lg text-red-200 hover:bg-white/10 hover:text-white transition">
@@ -193,9 +193,9 @@ function plantillaSidebar(moduloActivo) {
             </div>
             <nav class="mt-3 px-3 space-y-0.5">${plantillaNav(moduloActivo)}</nav>
             <div class="px-3 mt-3 pb-2">
-                <a href="tienda-online.html" target="_blank" title="Ver Tienda Online" class="flex items-center space-x-3 px-3 py-2 text-sm rounded-lg bg-white/10 hover:bg-white/15 text-white border border-dashed border-white/25">
+                <a href="tienda-online.html" target="_blank" title="Ver tienda online" class="flex items-center space-x-3 px-3 py-2 text-sm rounded-lg bg-white/10 hover:bg-white/15 text-white border border-dashed border-white/25">
                     <i data-lucide="external-link" class="w-4 h-4 shrink-0"></i>
-                    <span class="sidebar-texto truncate">Ver Tienda Online</span>
+                    <span class="sidebar-texto truncate">Ver tienda online</span>
                 </a>
             </div>
         </div>
@@ -227,7 +227,7 @@ function togglePasswordInterno(btnEl) {
 function buscarUsuarioInterno(usuario, password) {
     const puestosConIngreso = ['Administrador', 'Vendedor', 'Encargado de producción'];
     let empleados = null;
-    try { empleados = (JSON.parse(sessionStorage.getItem('fabricaPastasDB_v5_5') || 'null') || {}).empleados; } catch (e) { empleados = null; }
+    try { empleados = (JSON.parse(sessionStorage.getItem('fabricaPastasDB_v5_6') || 'null') || {}).empleados; } catch (e) { empleados = null; }
     if (!Array.isArray(empleados)) return USUARIOS_INTERNOS.find(u => u.usuario === usuario && u.password === password) || null;
     const emp = empleados.find(e => (e.usuario || '') === usuario && e.contrasena === password && e.estado_activo !== false && puestosConIngreso.includes(e.cargo));
     return emp ? { usuario, rol: emp.cargo, nombre: `${emp.nombre} ${emp.apellido}`.trim(), inicial: (emp.nombre || '?')[0].toUpperCase() } : null;

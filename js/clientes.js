@@ -21,11 +21,11 @@ function irASubvistaDesdeHashClientes() {
     const hash = (window.location.hash || '').replace('#', '') || 'historial';
     if (hash === 'registrar') {
         // Si no hay una edición en curso (clienteEnEdicionIdx ya seteado por editarCliente), arranca en blanco -
-        // cubre tanto el botón "Registrar Cliente" como el link del submenú lateral.
+        // cubre tanto el botón "Registrar cliente" como el link del submenú lateral.
         if (clienteEnEdicionIdx === null) {
             resetFormularioCliente();
-            document.getElementById('titulo-form-cliente').innerText = 'Registrar Cliente';
-            document.getElementById('texto-btn-guardar-cliente').innerText = 'Guardar Cliente';
+            document.getElementById('titulo-form-cliente').innerText = 'Registrar cliente';
+            document.getElementById('texto-btn-guardar-cliente').innerText = 'Guardar cliente';
         }
         mostrarSubvistaClientes('registrar');
     } else {
@@ -35,12 +35,12 @@ function irASubvistaDesdeHashClientes() {
     }
 }
 
-// Botón "Registrar Cliente" del historial: siempre arranca un alta nueva (limpia cualquier edición en curso).
+// Botón "Registrar cliente" del historial: siempre arranca un alta nueva (limpia cualquier edición en curso).
 function irARegistrarCliente() {
     clienteEnEdicionIdx = null;
     resetFormularioCliente();
-    document.getElementById('titulo-form-cliente').innerText = 'Registrar Cliente';
-    document.getElementById('texto-btn-guardar-cliente').innerText = 'Guardar Cliente';
+    document.getElementById('titulo-form-cliente').innerText = 'Registrar cliente';
+    document.getElementById('texto-btn-guardar-cliente').innerText = 'Guardar cliente';
     if (window.location.hash !== '#registrar') window.location.hash = 'registrar'; else irASubvistaDesdeHashClientes();
 }
 
@@ -72,20 +72,20 @@ function construirFichaCliente(cli) {
             ${bloque('id-card', 'Datos personales', [
                 fila('Nombre', cli.nombre),
                 fila('Apellido', cli.apellido),
-                fila('Razón Social', cli.razon_social),
+                fila('Razón social', cli.razon_social),
                 fila('Documento', cli.documentoCompleto)
             ])}
             ${bloque('phone', 'Contacto', [
                 fila('Dirección', cli.calleObj ? cli.direccionCompleta : ''),
                 fila('Teléfonos', cli.telefonosCompletos.join(', ')),
-                fila('Correo Electrónico', cli.email),
-                fila('Usuario Tienda Online', cli.usuario)
+                fila('Correo electrónico', cli.email),
+                fila('Usuario tienda online', cli.usuario)
             ])}
             ${bloque('briefcase', 'Datos comerciales', [
                 fila('Condición frente al IVA', cli.condicion_iva),
-                fila('Cuenta Corriente', cli.tiene_cuenta_corriente ? 'Sí' : 'No'),
-                fila('Límite de Crédito', cli.tiene_cuenta_corriente ? `$ ${cli.limite_credito.toLocaleString()}` : 'No aplica'),
-                fila('Porcentaje de Bonificación', `${Number(cli.porcentaje_bonificacion || 0)} %`)
+                fila('Cuenta corriente', cli.tiene_cuenta_corriente ? 'Sí' : 'No'),
+                fila('Límite de crédito', cli.tiene_cuenta_corriente ? `$ ${cli.limite_credito.toLocaleString()}` : 'No aplica'),
+                fila('Porcentaje de bonificación', `${Number(cli.porcentaje_bonificacion || 0)} %`)
             ])}
         </div>`;
 }
@@ -93,7 +93,7 @@ function construirFichaCliente(cli) {
 function verClienteDetalle(idx) {
     const cli = listaClientes[idx];
     if (!cli) return;
-    document.getElementById('modal-detalle-cliente-titulo').innerText = 'Detalle de Cliente';
+    document.getElementById('modal-detalle-cliente-titulo').innerText = 'Detalle de cliente';
     document.getElementById('area-detalle-cliente').innerHTML = construirFichaCliente(cli);
     document.getElementById('btn-editar-desde-detalle-cliente').onclick = () => { cerrarModalDetalleCliente(); editarCliente(idx); };
     document.getElementById('modal-detalle-cliente').classList.remove('hidden');
@@ -131,8 +131,8 @@ function editarCliente(idx) {
     actualizarVisibilidadLimiteCliente();
     actualizarVisibilidadRazonSocialCliente();
 
-    document.getElementById('titulo-form-cliente').innerText = 'Editar Cliente';
-    document.getElementById('texto-btn-guardar-cliente').innerText = 'Guardar Cambios';
+    document.getElementById('titulo-form-cliente').innerText = 'Editar cliente';
+    document.getElementById('texto-btn-guardar-cliente').innerText = 'Guardar cambios';
     if (window.location.hash !== '#registrar') window.location.hash = 'registrar'; else mostrarSubvistaClientes('registrar');
 }
 
@@ -295,26 +295,26 @@ function guardarNuevoCliente() {
     const { piso, departamento } = leerPisoDepartamento('cli');
     const porcentajeBonificacion = parseFloat(document.getElementById('cli-bonificacion').value) || 0;
 
-    if (!numeroDocumento) { alert('Por favor complete el Número de Documento del cliente.'); return; }
+    if (!numeroDocumento) { alert('Por favor complete el número de documento del cliente.'); return; }
     if (tipo !== 'Mayorista' && (!nombre || !apellido)) {
-        alert('Por favor complete Nombre y Apellido del cliente.');
+        alert('Por favor complete nombre y apellido del cliente.');
         return;
     }
     if (!provincia || !localidad || !calleObj || !altura) {
-        alert('Por favor complete Provincia, Localidad, Calle y Altura.');
+        alert('Por favor complete provincia, localidad, calle y altura.');
         return;
     }
-    if (!telefono) { alert('Por favor complete el Teléfono.'); return; }
-    if (!email) { alert('Por favor complete el Correo Electrónico.'); return; }
-    if (!fechaAlta) { alert('Por favor seleccione la Fecha de Alta.'); return; }
+    if (!telefono) { alert('Por favor complete el teléfono.'); return; }
+    if (!email) { alert('Por favor complete el correo electrónico.'); return; }
+    if (!fechaAlta) { alert('Por favor seleccione la fecha de alta.'); return; }
     if (cuentaCorriente && limite <= 0) {
-        alert('Indicá el Límite de Crédito Permitido para la cuenta corriente.');
+        alert('Indicá el límite de crédito permitido para la cuenta corriente.');
         return;
     }
-    if (tipo === 'Mayorista' && !razonSocial) { alert('La Razón Social es obligatoria para clientes Mayoristas.'); return; }
+    if (tipo === 'Mayorista' && !razonSocial) { alert('La razón social es obligatoria para clientes mayoristas.'); return; }
     if (porcentajeBonificacion < 0 || porcentajeBonificacion > 100) { alert('El porcentaje de bonificación debe estar entre 0 y 100.'); return; }
-    if (!usuario) { alert('Por favor complete el Nombre de Usuario.'); return; }
-    if (!contrasena) { alert('Por favor complete la Contraseña.'); return; }
+    if (!usuario) { alert('Por favor complete el nombre de usuario.'); return; }
+    if (!contrasena) { alert('Por favor complete la contraseña.'); return; }
 
     if (clienteEnEdicionIdx !== null) {
         const cli = listaClientes[clienteEnEdicionIdx];

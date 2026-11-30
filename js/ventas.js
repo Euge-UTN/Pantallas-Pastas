@@ -9,7 +9,7 @@ let ordenHistorialDireccion = null; // null | 'asc' | 'desc'
 let filtroPedidoTipoSeleccionado = '';
 let filtroPedidoTipoDocSeleccionado = '';
 let filtroPedidoEstadoSeleccionado = '';
-let filtroPedidoTipoPedidoSeleccionado = ''; // '' | 'Normal' | 'Web' | 'Evento' | 'Donación' - filtro de la columna "Tipo Pedido"
+let filtroPedidoTipoPedidoSeleccionado = ''; // '' | 'Normal' | 'Web' | 'Evento' | 'Donación' - filtro de la columna "Tipo pedido"
 
 const SUBVISTAS_VENTAS = ['dashboard', 'nuevo-pedido', 'presupuesto', 'detalle-pedido', 'comprobante-venta', 'presupuestos', 'registrar-presupuesto', 'comprobantes-venta', 'comprobante-venta-detalle', 'comprobantes-devolucion', 'registrar-devolucion', 'comprobante-devolucion-detalle', 'ordenes-reposicion', 'registrar-orden-reposicion', 'orden-reposicion-detalle', 'remitos-cliente', 'registrar-remito-cliente', 'remito-cliente-detalle'];
 function mostrarSubvistaVentas(subvista) {
@@ -91,7 +91,7 @@ let ordenCVDireccion = null;
 let filtroCVTipoSeleccionado = '';
 let filtroCVTipoDocSeleccionado = '';
 let filtroCVEstadoSeleccionado = '';
-let filtroCVTipoPedidoSeleccionado = ''; // '' | 'Normal' | 'Web' | 'Evento' | 'Donación' - filtro de la columna "Tipo de Pedido"
+let filtroCVTipoPedidoSeleccionado = ''; // '' | 'Normal' | 'Web' | 'Evento' | 'Donación' - filtro de la columna "Tipo de pedido"
 let filtroCVTipoComprobanteSeleccionado = ''; // '' | '1' | '2' - filtro de la columna "Tipo comprobante" (id_tipo_comprobante_venta)
 
 function renderizarTablaComprobantesVenta() {
@@ -308,7 +308,7 @@ function volverAComprobantesVenta() {
     if (window.location.hash !== '#comprobantes-venta') window.location.hash = 'comprobantes-venta';
 }
 
-// Handoff a Cobranzas > Registrar Cobro: pasa el id elegido por sessionStorage porque es una navegación
+// Handoff a Cobranzas > Registrar cobro: pasa el id elegido por sessionStorage porque es una navegación
 // entre páginas distintas (ventas.html -> cobranzas.html), no un cambio de subvista dentro de la misma página.
 function irARegistrarCobroDesdeVentas(idComprobanteVenta) {
     const cv = listaComprobantesVenta.find(c => c.id_comprobante_venta_cliente === idComprobanteVenta);
@@ -446,16 +446,16 @@ function guardarClienteDesdePedido() {
     const contrasena = document.getElementById('mcli-contrasena').value;
 
     if (!tipoCliente) return alert('Seleccioná el tipo de cliente.');
-    if (!numeroDocumento) return alert('Completá el Número de Documento.');
-    if (tipoCliente !== 'Mayorista' && (!nombre || !apellido)) return alert('Completá Nombre y Apellido.');
-    if (!provincia || !localidad || !calleObj || !altura) return alert('Completá Provincia, Localidad, Calle y Altura.');
-    if (!telefono) return alert('Completá el Teléfono.');
-    if (!email) return alert('Completá el Email.');
-    if (!iva) return alert('Seleccioná la Condición Frente al IVA.');
-    if (cuentaCorriente && limite <= 0) return alert('Indicá el Límite de Crédito Permitido para la cuenta corriente.');
-    if (tipoCliente === 'Mayorista' && !razonSocial) return alert('La Razón Social es obligatoria para clientes Mayoristas.');
-    if (!usuario) return alert('Completá el Nombre de Usuario.');
-    if (!contrasena) return alert('Completá la Contraseña.');
+    if (!numeroDocumento) return alert('Completá el número de documento.');
+    if (tipoCliente !== 'Mayorista' && (!nombre || !apellido)) return alert('Completá nombre y apellido.');
+    if (!provincia || !localidad || !calleObj || !altura) return alert('Completá provincia, localidad, calle y altura.');
+    if (!telefono) return alert('Completá el teléfono.');
+    if (!email) return alert('Completá el email.');
+    if (!iva) return alert('Seleccioná la condición frente al IVA.');
+    if (cuentaCorriente && limite <= 0) return alert('Indicá el límite de crédito permitido para la cuenta corriente.');
+    if (tipoCliente === 'Mayorista' && !razonSocial) return alert('La razón social es obligatoria para clientes mayoristas.');
+    if (!usuario) return alert('Completá el nombre de usuario.');
+    if (!contrasena) return alert('Completá la contraseña.');
 
     const fechaAlta = new Date().toISOString().slice(0, 10);
     const nuevo = new Cliente(nombre, apellido, tipoDocumento, numeroDocumento, calleObj, altura, telefono, email, iva, tipoCliente, limite, razonSocial, fechaAlta, cuentaCorriente, telefonosAdicionales, usuario, contrasena);
@@ -475,22 +475,22 @@ function guardarClienteDesdePedido() {
 const CATALOGO_PRODUCTOS_VENTA = {
     'Pasta': {
         'Fresca': [
-            { nombre: 'Fideos Frescos al Huevo', precio: 2600 },
-            { nombre: 'Tagliatelle Fresco', precio: 2900 }
+            { nombre: 'Fideos frescos al huevo', precio: 2600 },
+            { nombre: 'Tagliatelle fresco', precio: 2900 }
         ],
         'Seca': [
-            { nombre: 'Tallarines al Huevo', precio: 2800 },
-            { nombre: 'Ñoquis de Papa', precio: 3000 }
+            { nombre: 'Tallarines al huevo', precio: 2800 },
+            { nombre: 'Ñoquis de papa', precio: 3000 }
         ],
         'Rellena': [
-            { nombre: 'Ravioles de Ricotta y Verdura', precio: 3500 },
-            { nombre: 'Sorrentinos de Jamón y Queso', precio: 4200 }
+            { nombre: 'Ravioles de ricotta y verdura', precio: 3500 },
+            { nombre: 'Sorrentinos de jamón y queso', precio: 4200 }
         ]
     },
     'Salsa': {
         'Clásica': [
-            { nombre: 'Salsa Fileto en Pote', precio: 1200 },
-            { nombre: 'Salsa Bolognesa en Pote', precio: 1800 }
+            { nombre: 'Salsa fileto en pote', precio: 1200 },
+            { nombre: 'Salsa bolognesa en pote', precio: 1800 }
         ]
     }
 };
@@ -710,8 +710,8 @@ function resetFormularioPedido() {
     pedidoEnEdicionId = null;
     presupuestoEnConversionId = null;
     clienteSeleccionadoPedido = null;
-    document.getElementById('titulo-form-pedido').innerText = 'Registrar Nuevo Pedido';
-    document.getElementById('btn-confirmar-pedido').innerHTML = '<i data-lucide="check-circle" class="w-4 h-4"></i><span>Confirmar Pedido</span>';
+    document.getElementById('titulo-form-pedido').innerText = 'Registrar nuevo pedido';
+    document.getElementById('btn-confirmar-pedido').innerHTML = '<i data-lucide="check-circle" class="w-4 h-4"></i><span>Confirmar pedido</span>';
     document.getElementById('cliente-autocompletar').value = '';
     document.getElementById('select-cliente-pedido').value = '';
     document.getElementById('ficha-cliente-pedido').classList.add('hidden');
@@ -798,7 +798,7 @@ function confirmarPedido() {
         calleEntregaObj = obtenerCalleSeleccionada('pedEntrega');
         alturaEntrega = document.getElementById('pedEntrega-altura').value.trim();
         ({ piso: pisoEntrega, departamento: departamentoEntrega } = leerPisoDepartamento('pedEntrega'));
-        if (!calleEntregaObj || !alturaEntrega) { alert('Completá Provincia, Localidad, Calle y Altura del domicilio de entrega, o elegí "Usar domicilio del cliente".'); return; }
+        if (!calleEntregaObj || !alturaEntrega) { alert('Completá provincia, localidad, calle y altura del domicilio de entrega, o elegí "Usar domicilio del cliente".'); return; }
     } else {
         calleEntregaObj = cliente.calleObj;
         alturaEntrega = cliente.altura;
@@ -1126,8 +1126,8 @@ function editarPedido(id) {
     pedidoEnEdicionId = id;
     itemsPedidoActual = pedido.detalle.map(i => ({ ...i }));
 
-    document.getElementById('titulo-form-pedido').innerText = `Modificar Pedido ${formatearIdentificador("PED", id)}`;
-    document.getElementById('btn-confirmar-pedido').innerHTML = '<i data-lucide="save" class="w-4 h-4"></i><span>Guardar Cambios</span>';
+    document.getElementById('titulo-form-pedido').innerText = `Modificar pedido ${formatearIdentificador("PED", id)}`;
+    document.getElementById('btn-confirmar-pedido').innerHTML = '<i data-lucide="save" class="w-4 h-4"></i><span>Guardar cambios</span>';
 
     elegirClientePedido(listaClientes.indexOf(pedido.clienteObj));
 
@@ -1211,18 +1211,18 @@ function verDetallePedido(id) {
         <div class="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4 border-b border-slate-200 pb-4">
             <div>
                 <h1 class="text-2xl font-bold text-red-600">FÁBRICA DE PASTAS</h1>
-                <p class="text-xs text-slate-500">Orden de Pedido de Cliente</p>
+                <p class="text-xs text-slate-500">Orden de pedido de cliente</p>
                 <div class="flex items-center gap-2 mt-2">
                     <p class="text-sm font-bold text-slate-800">${formatearIdentificador('PED', p.id)}</p>
                     <span class="no-print px-2.5 py-1 ${COLOR_ESTADO_PEDIDO[p.estado]} text-xs font-semibold rounded-full whitespace-nowrap">${p.estado}</span>
                 </div>
             </div>
             <div class="text-left sm:text-right text-xs text-slate-500 space-y-0.5">
-                <p><b class="text-slate-700">Fecha de Pedido:</b> ${fechaPedidoFormateada}</p>
-                <p><b class="text-slate-700">Hora de Pedido:</b> ${p.horaPedido || p.hora || '-'}</p>
+                <p><b class="text-slate-700">Fecha de pedido:</b> ${fechaPedidoFormateada}</p>
+                <p><b class="text-slate-700">Hora de pedido:</b> ${p.horaPedido || p.hora || '-'}</p>
                 <p><b class="text-slate-700">Emisión:</b> ${fechaFmt(p.fecha)} ${p.hora || ''}</p>
-                <p class="pt-1"><b class="text-slate-700">Fecha de Entrega:</b> ${fechaEntregaFormateada}</p>
-                <p><b class="text-slate-700">Hora de Entrega:</b> ${horaEntregaFormateada}</p>
+                <p class="pt-1"><b class="text-slate-700">Fecha de entrega:</b> ${fechaEntregaFormateada}</p>
+                <p><b class="text-slate-700">Hora de entrega:</b> ${horaEntregaFormateada}</p>
                 <p><b class="text-slate-700">Responsable:</b> ${p.empleado}</p>
                 <p><b class="text-slate-700">Tipo de pedido:</b> ${tipoPedidoTexto(p)}${p.esDonacion ? ' · Donación' : ''}</p>
                 <p><b class="text-slate-700">Cuenta corriente:</b> ${p.esCuentaCorriente ? 'Sí' : 'No'}</p>
@@ -1234,8 +1234,8 @@ function verDetallePedido(id) {
             <div class="bg-slate-50 border border-slate-200 rounded-lg p-4 space-y-1 text-xs">
                 <h3 class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 flex items-center gap-1.5"><i data-lucide="user" class="w-3.5 h-3.5"></i>Cliente ${c ? badgeTipoCliente(c.tipo_cliente) : ''}</h3>
                 ${c ? `
-                <p><b class="text-slate-700">${c.tipo_cliente === 'Mayorista' ? 'Razón Social' : 'Nombre y Apellido'}:</b> ${c.tipo_cliente === 'Mayorista' ? (c.razon_social || c.nombreCompleto) : `${c.nombre} ${c.apellido}`}</p>
-                <p><b class="text-slate-700">Domicilio de Entrega:</b> ${p.calleEntregaObj ? direccionDesdeCalle(p.calleEntregaObj, p.alturaEntrega, p.pisoEntrega, p.departamentoEntrega) : c.direccionCompleta}</p>
+                <p><b class="text-slate-700">${c.tipo_cliente === 'Mayorista' ? 'Razón social' : 'Nombre y apellido'}:</b> ${c.tipo_cliente === 'Mayorista' ? (c.razon_social || c.nombreCompleto) : `${c.nombre} ${c.apellido}`}</p>
+                <p><b class="text-slate-700">Domicilio de entrega:</b> ${p.calleEntregaObj ? direccionDesdeCalle(p.calleEntregaObj, p.alturaEntrega, p.pisoEntrega, p.departamentoEntrega) : c.direccionCompleta}</p>
                 <p><b class="text-slate-700">Teléfono:</b> ${c.telefono || '-'}</p>
                 ` : `<p>${p.cliente}</p>`}
             </div>
@@ -1244,10 +1244,10 @@ function verDetallePedido(id) {
         ${bloqueSena}
 
         <div>
-            <h3 class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">Detalle de Productos</h3>
+            <h3 class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">Detalle de productos</h3>
             <table class="w-full text-xs text-left">
                 <thead class="border-b border-slate-300 uppercase text-slate-500">
-                    <tr><th class="py-2">Tipo</th><th class="py-2">Subtipo</th><th class="py-2">Producto</th><th class="py-2 text-center">Cant.</th><th class="py-2 text-right">P. Unitario</th><th class="py-2 text-right">Subtotal</th></tr>
+                    <tr><th class="py-2">Tipo</th><th class="py-2">Subtipo</th><th class="py-2">Producto</th><th class="py-2 text-center">Cant.</th><th class="py-2 text-right">P. unitario</th><th class="py-2 text-right">Subtotal</th></tr>
                 </thead>
                 <tbody>${filas}</tbody>
             </table>
@@ -1266,7 +1266,7 @@ function verDetallePedido(id) {
 
         ${(p.devoluciones || []).length ? `
         <div>
-            <h3 class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">Devoluciones Registradas</h3>
+            <h3 class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">Devoluciones registradas</h3>
             <div class="space-y-1.5 text-xs text-slate-600">
                 ${p.devoluciones.map(d => `
                 <div class="bg-slate-50 border border-slate-200 rounded-lg p-2.5">
@@ -1280,7 +1280,7 @@ function verDetallePedido(id) {
         ${comprobanteVisible ? `
         <div class="no-print flex justify-end">
             <button type="button" onclick="verComprobanteVenta(${p.id})" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700 flex items-center gap-1.5">
-                <i data-lucide="file-check-2" class="w-3.5 h-3.5"></i><span>Ver Comprobante de Venta</span>
+                <i data-lucide="file-check-2" class="w-3.5 h-3.5"></i><span>Ver comprobante de venta</span>
             </button>
         </div>` : ''}
     `;
@@ -1310,7 +1310,7 @@ let presupuestoEnEdicionId = null;
 let ordenPresupuestoCampo = null;
 let ordenPresupuestoDireccion = null;
 let filtroPresupuestoTipoSeleccionado = '';
-let filtroPresupuestoTipoEventoSeleccionado = ''; // '' | 'Evento' | 'Cena' | 'Fiesta' - filtra por la columna "Tipo de Presupuesto"
+let filtroPresupuestoTipoEventoSeleccionado = ''; // '' | 'Evento' | 'Cena' | 'Fiesta' - filtra por la columna "Tipo de presupuesto"
 let filtroPresupuestoTipoDocSeleccionado = '';
 let filtroPresupuestoEstadoSeleccionado = '';
 
@@ -1442,7 +1442,7 @@ function guardarNuevoProductoPresupuesto() {
     guardarDatos();
     cerrarModalNuevoProductoPresupuesto();
 
-    if (!estadoActivo) return alert(`Producto "${nombre}" registrado como Inactivo: no se puede presupuestar hasta activarlo.`);
+    if (!estadoActivo) return alert(`Producto "${nombre}" registrado como inactivo: no se puede presupuestar hasta activarlo.`);
     elegirProductoAutocompletadoPresupuesto(agregarProductoAlCatalogoVenta(producto));
     alert(`¡Producto "${nombre}" registrado! Ya quedó elegido: indicá la cantidad y agregalo al presupuesto.`);
 }
@@ -1537,8 +1537,8 @@ function resetFormularioPresupuesto() {
     itemsPresupuestoActual = [];
     clienteSeleccionadoPresupuesto = null;
     presupuestoEnEdicionId = null;
-    document.getElementById('titulo-form-presupuesto').innerText = 'Registrar Presupuesto';
-    document.getElementById('btn-guardar-presupuesto').innerHTML = '<i data-lucide="check-circle" class="w-4 h-4"></i><span>Guardar Presupuesto</span>';
+    document.getElementById('titulo-form-presupuesto').innerText = 'Registrar presupuesto';
+    document.getElementById('btn-guardar-presupuesto').innerHTML = '<i data-lucide="check-circle" class="w-4 h-4"></i><span>Guardar presupuesto</span>';
     document.getElementById('presup-cliente-autocompletar').value = '';
     document.getElementById('select-presup-cliente').value = '';
     document.getElementById('ficha-cliente-presupuesto').classList.add('hidden');
@@ -1575,8 +1575,8 @@ function editarPresupuesto(id) {
     presupuestoEnEdicionId = id;
     itemsPresupuestoActual = presupuesto.detalle.map(i => ({ ...i }));
 
-    document.getElementById('titulo-form-presupuesto').innerText = `Editar Presupuesto ${formatearIdentificador("PRES", id)}`;
-    document.getElementById('btn-guardar-presupuesto').innerHTML = '<i data-lucide="save" class="w-4 h-4"></i><span>Guardar Cambios</span>';
+    document.getElementById('titulo-form-presupuesto').innerText = `Editar presupuesto ${formatearIdentificador("PRES", id)}`;
+    document.getElementById('btn-guardar-presupuesto').innerHTML = '<i data-lucide="save" class="w-4 h-4"></i><span>Guardar cambios</span>';
 
     elegirClientePresupuesto(listaClientes.indexOf(presupuesto.clienteObj));
     document.getElementById('presup-fecha-emision').value = presupuesto.fecha || '';
@@ -1603,9 +1603,9 @@ function guardarPresupuesto() {
     const fechaEmision = document.getElementById('presup-fecha-emision').value;
     const horaEmision = document.getElementById('presup-hora-emision').value;
     const fechaVencimiento = document.getElementById('presup-fecha-vencimiento').value;
-    if (!fechaEmision || !horaEmision) return alert('Completá la Fecha y la Hora de Emisión.');
-    if (!fechaVencimiento) return alert('Completá la Fecha de Vencimiento.');
-    if (fechaVencimiento < fechaEmision) return alert('La Fecha de Vencimiento no puede ser anterior a la Fecha de Emisión.');
+    if (!fechaEmision || !horaEmision) return alert('Completá la fecha y la hora de emisión.');
+    if (!fechaVencimiento) return alert('Completá la fecha de vencimiento.');
+    if (fechaVencimiento < fechaEmision) return alert('La fecha de vencimiento no puede ser anterior a la fecha de emisión.');
 
     const tipo = clienteSeleccionadoPresupuesto.tipo_cliente;
     const tipoPresupuesto = document.getElementById('presup-tipo-presupuesto').value;
@@ -1869,7 +1869,7 @@ function verPresupuesto(id) {
     const wrapGenerar = document.getElementById('presupuesto-generar-pedido-wrap');
     wrapGenerar.innerHTML = pr.estado === 'Pendiente'
         ? `<button type="button" onclick="editarPresupuesto(${pr.id})" class="bg-slate-100 border border-slate-300 text-slate-700 px-4 py-2.5 rounded-lg text-sm font-semibold hover:bg-slate-200 flex items-center space-x-2"><i data-lucide="pencil" class="w-4 h-4"></i><span>Editar</span></button>
-           <button type="button" onclick="generarPedidoDesdePresupuesto(${pr.id})" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center space-x-2"><i data-lucide="arrow-right-circle" class="w-4 h-4"></i><span>Generar Pedido</span></button>`
+           <button type="button" onclick="generarPedidoDesdePresupuesto(${pr.id})" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center space-x-2"><i data-lucide="arrow-right-circle" class="w-4 h-4"></i><span>Generar pedido</span></button>`
         : pr.idPedidoGenerado ? `<p class="text-xs text-slate-500">Aceptado: se vinculó al pedido ${formatearIdentificador("PED", pr.idPedidoGenerado)}.</p>` : '';
     lucide.createIcons();
     mostrarSubvistaVentas('presupuesto');
@@ -2104,7 +2104,7 @@ function renderizarDetalleComprobanteDevolucion(id) {
         </tr>`).join('');
     area.innerHTML = `
         <div class="border-b border-slate-200 pb-5 flex justify-between gap-6">
-            <div><p class="text-xl font-bold text-red-600">FÁBRICA DE PASTAS</p><p class="text-xs text-slate-500">Comprobante de Devolución de Cliente</p></div>
+            <div><p class="text-xl font-bold text-red-600">FÁBRICA DE PASTAS</p><p class="text-xs text-slate-500">Comprobante de devolución de cliente</p></div>
             <div class="text-right text-sm"><p class="font-bold text-slate-900">${formatearIdentificador('DEV', comprobante.idComprobanteDevolucionCliente)}</p><p class="text-slate-500">Pedido ${formatearIdentificador('PED', comprobante.idOrdenPedidoCliente)}</p></div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
@@ -2354,7 +2354,7 @@ function renderizarDetalleOrdenReposicion(id) {
     const cliente = listaClientes.find(c => c.numero_documento === orden.idCliente);
     const comp = obtenerComprobanteDevolucionOrden(orden.idComprobanteDevolucionCliente);
     area.innerHTML = `<div class="space-y-5">
-        <div class="border-b border-slate-200 pb-5 flex justify-between gap-6"><div><p class="text-xl font-bold text-red-600">FÁBRICA DE PASTAS</p><p class="text-xs text-slate-500">Orden de Reposición de Cliente</p></div><div class="text-right text-sm"><p class="font-bold text-slate-900">${formatearIdentificador('ORP', orden.idOrdenReposicionCliente)}</p><span class="inline-flex mt-1 px-2.5 py-1 ${COLOR_ESTADO_ORDEN_REPOSICION_CLIENTE[estado]} text-xs font-semibold rounded-full">${estado}</span></div></div>
+        <div class="border-b border-slate-200 pb-5 flex justify-between gap-6"><div><p class="text-xl font-bold text-red-600">FÁBRICA DE PASTAS</p><p class="text-xs text-slate-500">Orden de reposición de cliente</p></div><div class="text-right text-sm"><p class="font-bold text-slate-900">${formatearIdentificador('ORP', orden.idOrdenReposicionCliente)}</p><span class="inline-flex mt-1 px-2.5 py-1 ${COLOR_ESTADO_ORDEN_REPOSICION_CLIENTE[estado]} text-xs font-semibold rounded-full">${estado}</span></div></div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm"><div><p class="text-xs text-slate-500">Cliente</p><p class="font-semibold text-slate-800">${cliente?.nombreMostrado || '-'}</p></div><div><p class="text-xs text-slate-500">Responsable</p><p class="font-semibold text-slate-800">${empleado?.nombreCompleto || empleado?.nombre || orden.idEmpleado || '-'}</p></div><div><p class="text-xs text-slate-500">Fecha y hora de emisión</p><p>${new Date(`${orden.fechaEmision}T00:00:00`).toLocaleDateString('es-AR')} ${orden.horaEmision}</p></div><div><p class="text-xs text-slate-500">Fecha y hora de reposición</p><p>${new Date(`${orden.fechaReposicion}T00:00:00`).toLocaleDateString('es-AR')} ${orden.horaReposicion}</p></div><div><p class="text-xs text-slate-500">Pedido asociado</p><p>${orden.idOrdenPedidoCliente ? formatearIdentificador('PED', orden.idOrdenPedidoCliente) : 'No aplica'}</p></div><div><p class="text-xs text-slate-500">Comprobante de devolución asociado</p><p>${comp ? formatearIdentificador('DEV', comp.idComprobanteDevolucionCliente) : 'No aplica'}</p></div></div>
         <div><h3 class="font-semibold text-slate-800 mb-2">Productos a reponer</h3><table class="w-full text-sm text-left"><thead class="bg-slate-50 text-xs text-slate-500 uppercase"><tr><th class="py-2">Producto</th><th class="py-2 text-right">Cantidad</th></tr></thead><tbody>${orden.detalle.map(d => `<tr class="border-b border-slate-100"><td class="py-3 font-medium">${d.nombreProducto || listaProductos.find(p => p.id_producto === Number(d.idProducto))?.nombre || d.idProducto}</td><td class="py-3 text-right">${d.cantidad}</td></tr>`).join('')}</tbody></table></div>
         <div class="rounded-lg bg-slate-50 border border-slate-200 p-3"><p class="text-xs text-slate-500">Observaciones</p><p class="text-slate-800">${orden.observaciones || 'Sin observaciones.'}</p></div>
@@ -2508,7 +2508,7 @@ function renderizarDetalleRemitoCliente(id) {
     const fecha = f => f ? new Date(f + 'T00:00:00').toLocaleDateString('es-AR') : '-';
     area.innerHTML = `
         <div class="flex justify-between items-start border-b border-slate-200 pb-4">
-            <div><h1 class="text-2xl font-bold text-red-600">FÁBRICA DE PASTAS</h1><p class="text-xs text-slate-500">Remito de Entrega a Cliente</p>
+            <div><h1 class="text-2xl font-bold text-red-600">FÁBRICA DE PASTAS</h1><p class="text-xs text-slate-500">Remito de entrega a cliente</p>
             <p class="text-sm font-bold text-slate-800 mt-2">${formatearIdentificador('REM', String(r.idRemitoCliente).padStart(4, '0'))}</p></div>
             <div class="text-right text-xs text-slate-500 space-y-0.5"><p><b class="text-slate-700">Emisión:</b> ${fecha(r.fechaEmision)} ${r.horaEmision || ''}</p>
             <p><b class="text-slate-700">Entrega:</b> ${fecha(r.fechaEntrega)} ${r.horaEntrega || ''}</p>

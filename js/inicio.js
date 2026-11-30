@@ -16,22 +16,22 @@ const COLORES_TARJETA_INICIO = {
 // Catálogo completo de accesos rápidos posibles. "porDefecto" se muestra siempre (según el rol);
 // el resto solo aparece si el usuario lo agrega desde el modal "Agregar acceso directo".
 const CATALOGO_ACCESOS_INICIO = [
-    { id: 'ventas-registrar', modulo: 'ventas', nombre: 'Registrar Pedido', descripcion: 'Cargar una nueva orden de pedido.', icono: 'square-plus', color: 'red', href: 'ventas.html#registrar', porDefecto: true },
-    { id: 'cobranzas-registrar', modulo: 'cobranzas', nombre: 'Registrar Cobro', descripcion: 'Cobrar una orden de pedido confirmada.', icono: 'hand-coins', color: 'amber', href: 'cobranzas.html', porDefecto: true },
-    { id: 'clientes-nuevo', modulo: 'clientes', nombre: 'Nuevo Cliente', descripcion: 'Dar de alta un cliente.', icono: 'user-plus', color: 'sky', href: 'clientes.html', porDefecto: true },
-    { id: 'produccion-orden', modulo: 'produccion', nombre: 'Orden de Producción', descripcion: 'Planificar una nueva producción.', icono: 'chef-hat', color: 'blue', href: 'produccion.html', porDefecto: true },
-    { id: 'mantenimiento-orden', modulo: 'mantenimiento', nombre: 'Orden de Mantenimiento', descripcion: 'Registrar un mantenimiento.', icono: 'wrench', color: 'violet', href: 'mantenimiento.html', porDefecto: true },
-    { id: 'compras-orden', modulo: 'compras', nombre: 'Orden de Compra', descripcion: 'Emitir una orden desde un presupuesto seleccionado.', icono: 'shopping-basket', color: 'emerald', href: 'compras.html#registrar-orden-compra', porDefecto: true },
-    { id: 'proveedores-nuevo', modulo: 'proveedores', nombre: 'Nuevo Proveedor', descripcion: 'Dar de alta un proveedor.', icono: 'warehouse', color: 'indigo', href: 'proveedores.html', porDefecto: true },
+    { id: 'ventas-registrar', modulo: 'ventas', nombre: 'Registrar pedido', descripcion: 'Cargar una nueva orden de pedido.', icono: 'square-plus', color: 'red', href: 'ventas.html#registrar', porDefecto: true },
+    { id: 'cobranzas-registrar', modulo: 'cobranzas', nombre: 'Registrar cobro', descripcion: 'Cobrar una orden de pedido confirmada.', icono: 'hand-coins', color: 'amber', href: 'cobranzas.html', porDefecto: true },
+    { id: 'clientes-nuevo', modulo: 'clientes', nombre: 'Nuevo cliente', descripcion: 'Dar de alta un cliente.', icono: 'user-plus', color: 'sky', href: 'clientes.html', porDefecto: true },
+    { id: 'produccion-orden', modulo: 'produccion', nombre: 'Orden de producción', descripcion: 'Planificar una nueva producción.', icono: 'chef-hat', color: 'blue', href: 'produccion.html', porDefecto: true },
+    { id: 'mantenimiento-orden', modulo: 'mantenimiento', nombre: 'Orden de mantenimiento', descripcion: 'Registrar un mantenimiento.', icono: 'wrench', color: 'violet', href: 'mantenimiento.html', porDefecto: true },
+    { id: 'compras-orden', modulo: 'compras', nombre: 'Orden de compra', descripcion: 'Emitir una orden desde un presupuesto seleccionado.', icono: 'shopping-basket', color: 'emerald', href: 'compras.html#registrar-orden-compra', porDefecto: true },
+    { id: 'proveedores-nuevo', modulo: 'proveedores', nombre: 'Nuevo proveedor', descripcion: 'Dar de alta un proveedor.', icono: 'warehouse', color: 'indigo', href: 'proveedores.html', porDefecto: true },
 
-    { id: 'ventas-dashboard', modulo: 'ventas', nombre: 'Dashboard de Ventas', descripcion: 'Ver estadísticas e historial de pedidos.', icono: 'layout-dashboard', color: 'red', href: 'ventas.html#dashboard', porDefecto: false },
-    { id: 'clientes-ver', modulo: 'clientes', nombre: 'Ver Clientes', descripcion: 'Listado completo de clientes.', icono: 'users-round', color: 'sky', href: 'clientes.html', porDefecto: false },
-    { id: 'proveedores-ver', modulo: 'proveedores', nombre: 'Ver Proveedores', descripcion: 'Listado completo de proveedores.', icono: 'warehouse', color: 'indigo', href: 'proveedores.html', porDefecto: false },
-    { id: 'empleados-ver', modulo: 'empleados', nombre: 'Ver Empleados', descripcion: 'Nómina completa del personal.', icono: 'id-card', color: 'rose', href: 'empleados.html', porDefecto: false },
-    { id: 'produccion-stock', modulo: 'compras', nombre: 'Stock de Materia Prima', descripcion: 'Ver existencias disponibles.', icono: 'boxes', color: 'blue', href: 'compras.html#materias-primas', porDefecto: false },
-    { id: 'mantenimiento-maquinaria', modulo: 'mantenimiento', nombre: 'Ver Maquinaria', descripcion: 'Máquinas de la fábrica y sus mantenimientos.', icono: 'cog', color: 'violet', href: 'mantenimiento.html#maquinaria', porDefecto: false },
-    { id: 'compras-ver', modulo: 'compras', nombre: 'Ver Órdenes de Compra', descripcion: 'Historial de compras a proveedores.', icono: 'shopping-basket', color: 'emerald', href: 'compras.html#ordenes-compra', porDefecto: false },
-    { id: 'tienda-online', modulo: null, nombre: 'Ir a la Tienda Online', descripcion: 'Abrir la tienda para clientes.', icono: 'external-link', color: 'slate', href: 'tienda-online.html', target: '_blank', porDefecto: false }
+    { id: 'ventas-dashboard', modulo: 'ventas', nombre: 'Dashboard de ventas', descripcion: 'Ver estadísticas e historial de pedidos.', icono: 'layout-dashboard', color: 'red', href: 'ventas.html#dashboard', porDefecto: false },
+    { id: 'clientes-ver', modulo: 'clientes', nombre: 'Ver clientes', descripcion: 'Listado completo de clientes.', icono: 'users-round', color: 'sky', href: 'clientes.html', porDefecto: false },
+    { id: 'proveedores-ver', modulo: 'proveedores', nombre: 'Ver proveedores', descripcion: 'Listado completo de proveedores.', icono: 'warehouse', color: 'indigo', href: 'proveedores.html', porDefecto: false },
+    { id: 'empleados-ver', modulo: 'empleados', nombre: 'Ver empleados', descripcion: 'Nómina completa del personal.', icono: 'id-card', color: 'rose', href: 'empleados.html', porDefecto: false },
+    { id: 'produccion-stock', modulo: 'compras', nombre: 'Stock de materia prima', descripcion: 'Ver existencias disponibles.', icono: 'boxes', color: 'blue', href: 'compras.html#materias-primas', porDefecto: false },
+    { id: 'mantenimiento-maquinaria', modulo: 'mantenimiento', nombre: 'Ver maquinaria', descripcion: 'Máquinas de la fábrica y sus mantenimientos.', icono: 'cog', color: 'violet', href: 'mantenimiento.html#maquinaria', porDefecto: false },
+    { id: 'compras-ver', modulo: 'compras', nombre: 'Ver órdenes de compra', descripcion: 'Historial de compras a proveedores.', icono: 'shopping-basket', color: 'emerald', href: 'compras.html#ordenes-compra', porDefecto: false },
+    { id: 'tienda-online', modulo: null, nombre: 'Ir a la tienda online', descripcion: 'Abrir la tienda para clientes.', icono: 'external-link', color: 'slate', href: 'tienda-online.html', target: '_blank', porDefecto: false }
 ];
 
 const CLAVE_ACCESOS_PERSONALIZADOS = 'fabricaPastasAccesosInicio_v1';
@@ -66,33 +66,33 @@ function renderizarStatsInicio() {
 
     if ((ROLES_POR_MODULO.ventas || []).includes(rol)) {
         const pedidosFacturables = listaPedidos.filter(p => p.estado !== 'Cancelada');
-        stats.push(tarjetaStatInicio({ icono: 'clock', color: 'amber', valor: listaPedidos.filter(p => p.estado === 'Pendiente').length, label: 'Pedidos Pendientes' }));
-        stats.push(tarjetaStatInicio({ icono: 'banknote', color: 'red', valor: `$ ${pedidosFacturables.reduce((a, p) => a + p.total, 0).toLocaleString()}`, label: 'Facturado Total' }));
+        stats.push(tarjetaStatInicio({ icono: 'clock', color: 'amber', valor: listaPedidos.filter(p => p.estado === 'Pendiente').length, label: 'Pedidos pendientes' }));
+        stats.push(tarjetaStatInicio({ icono: 'banknote', color: 'red', valor: `$ ${pedidosFacturables.reduce((a, p) => a + p.total, 0).toLocaleString()}`, label: 'Facturado total' }));
     }
     if ((ROLES_POR_MODULO.cobranzas || []).includes(rol)) {
         const hoy = new Date().toISOString().slice(0, 10);
         const cajaHoy = totalesCobradosPorMedio(hoy).reduce((acc, m) => acc + m.total, 0);
-        stats.push(tarjetaStatInicio({ icono: 'wallet', color: 'emerald', valor: `$ ${cajaHoy.toLocaleString()}`, label: 'Caja del Día' }));
+        stats.push(tarjetaStatInicio({ icono: 'wallet', color: 'emerald', valor: `$ ${cajaHoy.toLocaleString()}`, label: 'Caja del día' }));
     }
     if ((ROLES_POR_MODULO.clientes || []).includes(rol)) {
-        stats.push(tarjetaStatInicio({ icono: 'users-round', color: 'sky', valor: listaClientes.length, label: 'Clientes Registrados' }));
+        stats.push(tarjetaStatInicio({ icono: 'users-round', color: 'sky', valor: listaClientes.length, label: 'Clientes registrados' }));
     }
     if ((ROLES_POR_MODULO.produccion || []).includes(rol)) {
         const activas = listaOrdenesProduccion.filter(o => ['Planificada', 'Con faltantes', 'Reservada', 'En proceso', 'Suspendida'].includes(o.estado)).length;
-        stats.push(tarjetaStatInicio({ icono: 'chef-hat', color: 'blue', valor: activas, label: 'Órdenes de Producción Activas' }));
+        stats.push(tarjetaStatInicio({ icono: 'chef-hat', color: 'blue', valor: activas, label: 'Órdenes de producción activas' }));
     }
     if ((ROLES_POR_MODULO.mantenimiento || []).includes(rol)) {
-        stats.push(tarjetaStatInicio({ icono: 'wrench', color: 'violet', valor: listaOrdenesMantenimiento.length, label: 'Órdenes de Mantenimiento' }));
+        stats.push(tarjetaStatInicio({ icono: 'wrench', color: 'violet', valor: listaOrdenesMantenimiento.length, label: 'Órdenes de mantenimiento' }));
     }
     if ((ROLES_POR_MODULO.empleados || []).includes(rol)) {
-        stats.push(tarjetaStatInicio({ icono: 'id-card', color: 'rose', valor: listaEmpleados.length, label: 'Empleados Activos' }));
+        stats.push(tarjetaStatInicio({ icono: 'id-card', color: 'rose', valor: listaEmpleados.length, label: 'Empleados activos' }));
     }
     if ((ROLES_POR_MODULO.proveedores || []).includes(rol)) {
-        stats.push(tarjetaStatInicio({ icono: 'warehouse', color: 'indigo', valor: listaProveedores.length, label: 'Proveedores Registrados' }));
+        stats.push(tarjetaStatInicio({ icono: 'warehouse', color: 'indigo', valor: listaProveedores.length, label: 'Proveedores registrados' }));
     }
 
     document.getElementById('grid-stats-inicio').innerHTML = stats.join('') || `<p class="text-sm text-slate-400 col-span-full">No hay estadísticas disponibles para tu rol.</p>`;
-    // La tarjeta "Monto Cobrado" (con rango de fechas y medios de pago) solo para quienes ven Cobranzas.
+    // La tarjeta "Monto cobrado" (con rango de fechas y medios de pago) solo para quienes ven Cobranzas.
     document.getElementById('tarjeta-monto-inicio')?.classList.toggle('hidden', !(ROLES_POR_MODULO.cobranzas || []).includes(rol));
 }
 

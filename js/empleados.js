@@ -21,8 +21,8 @@ function irASubvistaDesdeHashEmpleados() {
     if (hash === 'registrar') {
         if (empleadoEnEdicionIdx === null) {
             resetFormularioEmpleado();
-            document.getElementById('titulo-form-empleado').innerText = 'Registrar Empleado';
-            document.getElementById('texto-btn-guardar-empleado').innerText = 'Registrar Empleado';
+            document.getElementById('titulo-form-empleado').innerText = 'Registrar empleado';
+            document.getElementById('texto-btn-guardar-empleado').innerText = 'Registrar empleado';
         }
         mostrarSubvistaEmpleados('registrar');
     } else {
@@ -33,12 +33,12 @@ function irASubvistaDesdeHashEmpleados() {
     }
 }
 
-// Botón "Registrar Empleado" de la nómina: siempre arranca un alta nueva (limpia cualquier edición en curso).
+// Botón "Registrar empleado" de la nómina: siempre arranca un alta nueva (limpia cualquier edición en curso).
 function irARegistrarEmpleado() {
     empleadoEnEdicionIdx = null;
     resetFormularioEmpleado();
-    document.getElementById('titulo-form-empleado').innerText = 'Registrar Empleado';
-    document.getElementById('texto-btn-guardar-empleado').innerText = 'Registrar Empleado';
+    document.getElementById('titulo-form-empleado').innerText = 'Registrar empleado';
+    document.getElementById('texto-btn-guardar-empleado').innerText = 'Registrar empleado';
     if (window.location.hash !== '#registrar') window.location.hash = 'registrar'; else irASubvistaDesdeHashEmpleados();
 }
 
@@ -62,15 +62,15 @@ function construirFichaEmpleado(emp) {
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             ${fila('Documento', emp.documentoCompleto)}
-            ${fila('Fecha de Nacimiento', emp.fecha_nacimiento)}
+            ${fila('Fecha de nacimiento', emp.fecha_nacimiento)}
             ${fila('Dirección', emp.calleObj ? `${emp.calleObj.nombre} ${emp.altura}` : '-')}
             ${fila('Teléfonos', emp.telefonosCompletos.join(', ') || '-')}
-            ${fila('Correo Electrónico', emp.email)}
-            ${fila('Puesto de Trabajo', emp.cargo)}
+            ${fila('Correo electrónico', emp.email)}
+            ${fila('Puesto de trabajo', emp.cargo)}
             ${fila('Turno', emp.turno)}
-            ${fila('Fecha de Alta', emp.fecha_alta)}
-            ${fila('Fecha de Ingreso', emp.fecha_ingreso)}
-            ${fila('Sueldo Básico', `$ ${emp.sueldo.toLocaleString()}`)}
+            ${fila('Fecha de alta', emp.fecha_alta)}
+            ${fila('Fecha de ingreso', emp.fecha_ingreso)}
+            ${fila('Sueldo básico', `$ ${emp.sueldo.toLocaleString()}`)}
         </div>`;
 }
 
@@ -107,8 +107,8 @@ function editarEmpleado(idx) {
     document.getElementById('emp-fecha').value = emp.fecha_ingreso || '';
     document.getElementById('emp-sueldo').value = emp.sueldo || 0;
 
-    document.getElementById('titulo-form-empleado').innerText = 'Editar Empleado';
-    document.getElementById('texto-btn-guardar-empleado').innerText = 'Guardar Cambios';
+    document.getElementById('titulo-form-empleado').innerText = 'Editar empleado';
+    document.getElementById('texto-btn-guardar-empleado').innerText = 'Guardar cambios';
     if (window.location.hash !== '#registrar') window.location.hash = 'registrar'; else mostrarSubvistaEmpleados('registrar');
 }
 
@@ -299,19 +299,19 @@ function guardarNuevoEmpleado() {
 
     // Todos los campos del empleado son estrictamente obligatorios.
     if (!nombre || !apellido || !numeroDocumento || !fechaNacimiento) {
-        alert('Por favor complete Nombre, Apellido, Documento y Fecha de Nacimiento del empleado.');
+        alert('Por favor complete nombre, apellido, documento y fecha de nacimiento del empleado.');
         return;
     }
     if (!provincia || !localidad || !calleObj || !altura) {
-        alert('Por favor complete Provincia, Localidad, Calle y Altura.');
+        alert('Por favor complete provincia, localidad, calle y altura.');
         return;
     }
-    if (!telefono) { alert('Por favor complete el Teléfono.'); return; }
-    if (!email) { alert('Por favor complete el Correo Electrónico.'); return; }
-    if (!turno) { alert('Por favor seleccione el Turno.'); return; }
-    if (!fechaAlta) { alert('Por favor seleccione la Fecha de Alta.'); return; }
-    if (!fecha) { alert('Por favor seleccione la Fecha de Ingreso.'); return; }
-    if (!sueldo) { alert('Por favor complete el Sueldo Básico.'); return; }
+    if (!telefono) { alert('Por favor complete el teléfono.'); return; }
+    if (!email) { alert('Por favor complete el correo electrónico.'); return; }
+    if (!turno) { alert('Por favor seleccione el turno.'); return; }
+    if (!fechaAlta) { alert('Por favor seleccione la fecha de alta.'); return; }
+    if (!fecha) { alert('Por favor seleccione la fecha de ingreso.'); return; }
+    if (!sueldo) { alert('Por favor complete el sueldo básico.'); return; }
     // Ingresan al sistema (Validar usuario) el administrador, el vendedor y el encargado de producción.
     if (ROLES_CON_INGRESO.includes(cargo) && (!usuario || !contrasena)) { alert('Completá el usuario y la contraseña: este puesto ingresa al sistema.'); return; }
     if (usuario && listaEmpleados.some((e, i) => i !== empleadoEnEdicionIdx && e.usuario === usuario)) { alert('Ese nombre de usuario ya está en uso.'); return; }
