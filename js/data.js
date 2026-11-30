@@ -521,18 +521,20 @@ class Empleado extends Persona {
 // Receta (diagrama de clases) + su detalle de ingredientes. Cada ingrediente guarda la materia prima y la cantidad
 // para la tanda completa; además lleva `cantidad_por_kg` (= cantidad / rendimiento_kg), que es lo que usan las
 // Órdenes de Producción para calcular la MP necesaria.
+// Receta: rendimiento_base = cantidad de producto que rinde la receta (en la unidad del producto);
+// dias_vencimiento se suma a la fecha de fin de la producción para calcular el vencimiento del lote.
+// Un producto tiene una sola receta activa, que es la que usa la orden de producción.
 class Receta {
-    constructor(id_receta, id_producto, nombre_receta, nombre_producto, cantidad_a_producir, version, estado_activa, procedimiento, rendimiento_kg, fecha_vencimiento) {
+    constructor(id_receta, id_producto, nombre_receta, nombre_producto, rendimiento_base, version, estado_activa, procedimiento, dias_vencimiento) {
         this.id_receta = id_receta; this.id_producto = id_producto;
         this.nombre_receta = nombre_receta; this.nombre_producto = nombre_producto;
-        this.cantidad_a_producir = cantidad_a_producir; this.version = version || 1;
+        this.rendimiento_base = rendimiento_base; this.version = version || 1;
         this.estado_activa = estado_activa === undefined ? true : !!estado_activa;
-        this.procedimiento = procedimiento || ''; this.rendimiento_kg = rendimiento_kg;
-        this.fecha_vencimiento = fecha_vencimiento || null;
+        this.procedimiento = procedimiento || ''; this.dias_vencimiento = dias_vencimiento || 0;
     }
-    // Insumos de la receta (tabla Detalle_Receta), con los datos que muestran las pantallas ya resueltos.
     get detalle() { return detallesDeReceta(this); }
 }
+function recetaActivaDeProducto(idProducto) { return listaRecetas.find(r => r.id_producto === idProducto && r.estado_activa) || null; }
 
 // Detalle_Receta: clave compuesta (id_receta, id_materia_prima), es decir, una materia prima aparece una sola
 // vez por receta. `cantidad` es para la tanda completa, expresada en id_unidad_medida.
@@ -552,7 +554,7 @@ function detallesDeReceta(receta) {
             id_receta: d.id_receta, id_materia_prima: d.id_materia_prima, id_unidad_medida: d.id_unidad_medida, cantidad: d.cantidad,
             nombre: mp ? mp.nombre_materia_prima : '-',
             unidad: abreviaturaUnidadMedida(d.id_unidad_medida),
-            cantidad_por_kg: receta.rendimiento_kg ? +(d.cantidad / receta.rendimiento_kg).toFixed(4) : 0
+            cantidad_por_unidad: receta.rendimiento_base ? +(d.cantidad / receta.rendimiento_base).toFixed(4) : 0
         };
     });
 }
@@ -1288,7 +1290,7 @@ function pedidosConSaldo(cliente = null) {
 // navegador. Al cerrar el navegador/pestaña los datos de prueba se
 // descartan y la próxima sesión vuelve a arrancar con los datos semilla.
 // ==========================================
-const CLAVE_ALMACENAMIENTO = 'fabricaPastasDB_v5_2';
+const CLAVE_ALMACENAMIENTO = 'fabricaPastasDB_v5_3';
 
 function crearPDFComprobanteEjemplo(nombre, proveedor, fecha, total) {
     const limpiar = texto => String(texto).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7E]/g, '?').replace(/[\\()]/g, '\\$&');
@@ -1382,24 +1384,27 @@ function crearDatosIniciales() {
     ];
     const recetas = [
         new Receta(1, 5, 'Receta Ravioles de Ricotta', 'Ravioles de Ricotta y Verdura', 10, 2, true,
-            'Mezclar la harina con agua y sal hasta lograr una masa lisa; dejar reposar 30 minutos. Estirar en láminas finas con la sobadora. Distribuir el relleno de ricotta y verdura, cubrir con otra lámina y cortar con la cortadora de ravioles. Enharinar y dejar orear antes de envasar.',
-            10, '2027-03-31'),
+            'Mezclar la harina con agua y sal hasta lograr una masa lisa; dejar reposar 30 minutos. Estirar en láminas finas con la sobadora. Distribuir el relleno de ricotta y verdura, cubrir con otra lámina y cortar con la cortadora de ravioles. Envasar en cajas.', 15),
         new Receta(2, 3, 'Receta Tallarines al Huevo', 'Tallarines al Huevo', 10, 1, true,
-            'Formar una corona con la harina, incorporar los huevos batidos y amasar hasta integrar. Dejar reposar la masa tapada 20 minutos. Laminar y cortar en tiras de 5 mm. Secar en bandejas antes de envasar.',
-            10, '2026-11-15'),
+            'Formar una corona con la harina, incorporar los huevos batidos y amasar hasta integrar. Dejar reposar la masa tapada 20 minutos. Laminar y cortar en tiras de 5 mm. Secar en bandejas antes de envasar.', 30),
         new Receta(3, 4, 'Receta Ñoquis de Papa', 'Ñoquis de Papa', 10, 1, true,
-            'Hervir las papas con cáscara, pelarlas y hacer un puré. Incorporar la harina de a poco hasta obtener una masa que no se pegue. Formar cilindros, cortar en trozos de 2 cm y marcar con tenedor.',
-            10, '2027-06-30'),
+            'Hervir las papas con cáscara, pelarlas y hacer un puré. Incorporar la harina de a poco hasta obtener una masa que no se pegue. Formar cilindros, cortar en trozos de 2 cm y marcar con tenedor.', 20),
         new Receta(4, 5, 'Receta Ravioles de Ricotta', 'Ravioles de Ricotta y Verdura', 10, 1, false,
-            'Versión anterior: masa con más harina y relleno solo de ricotta.',
-            9.5, '2026-06-30')
+            'Versión anterior: masa con más harina y relleno solo de ricotta.', 12),
+        new Receta(5, 6, 'Receta Sorrentinos de Jamón y Queso', 'Sorrentinos de Jamón y Queso', 10, 1, true,
+            'Preparar la masa con harina, agua y sal. Estirar, rellenar con jamón y mozzarella, cerrar con el molde de sorrentinos y envasar en cajas.', 15),
+        new Receta(6, 1, 'Receta Fideos Frescos al Huevo', 'Fideos Frescos al Huevo', 10, 1, true,
+            'Amasar la harina con los huevos, dejar reposar, laminar y cortar. Envasar en el día.', 7)
     ];
     // Detalle_Receta (id_receta, id_materia_prima, id_unidad_medida, cantidad para la tanda completa).
     const detallesReceta = [
         new DetalleReceta(1, 1, 1, 4), new DetalleReceta(1, 3, 1, 3),
         new DetalleReceta(2, 1, 1, 6), new DetalleReceta(2, 2, 3, 1),
         new DetalleReceta(3, 1, 1, 3),
-        new DetalleReceta(4, 1, 1, 4.5), new DetalleReceta(4, 3, 1, 3.5)
+        new DetalleReceta(4, 1, 1, 4.5), new DetalleReceta(4, 3, 1, 3.5),
+        new DetalleReceta(1, 5, 2, 20),
+        new DetalleReceta(5, 1, 1, 4), new DetalleReceta(5, 4, 1, 3), new DetalleReceta(5, 5, 2, 20),
+        new DetalleReceta(6, 1, 1, 7), new DetalleReceta(6, 2, 3, 1.5)
     ];
     const pedidos = [
         { id: 1052, clienteObj: clientes[1], cliente: 'Restaurante Don Mosa', tipo: 'Mayorista', esDonacion: false, esWeb: true, bonificacion: 10,
@@ -1668,10 +1673,14 @@ function crearDatosIniciales() {
         fecha_emision: fecha, hora_emision: hora, fecha_pedido: fecha, hora_pedido: hora, observaciones,
         detalle: detalle.map(([id_materia_prima, cantidad_requerida, cantidad_disponible, cantidad_reservada]) => ({ id_materia_prima, cantidad_requerida, cantidad_disponible, cantidad_reservada })) });
     const pedidosMateriaPrima = [
-        nota(4, 2, 'Con faltantes', '2026-10-02', '08:40', [[5, 500, 340, 340]], 'Faltan cajas para la producción de ravioles.'),
-        nota(3, 3, 'Con faltantes', '2026-11-17', '09:15', [[1, 120, 89.4, 89.4], [4, 20, 12, 20]]),
-        nota(2, 4, 'Reservado', '2026-10-04', '10:00', [[2, 60, 20, 60]]),
-        nota(1, 6, 'Consumido', '2026-09-28', '09:00', [[3, 40, 5, 40], [4, 10, 0, 10]])
+        nota(8, 8, 'Cancelado', '2026-11-05', '09:00', [[1, 7, 7, 7], [2, 1, 1, 1]]),
+        nota(4, 2, 'Con faltantes', '2026-11-20', '10:00', [[1, 100, 27.4, 27.4], [3, 75, 47, 47], [5, 500, 240, 240]], 'Faltan harina, ricotta y cajas.'),
+        nota(3, 3, 'Reservado', '2026-11-17', '09:15', [[1, 50, 77.4, 50], [4, 15, 12, 15], [5, 100, 340, 100]]),
+        nota(2, 4, 'Reservado', '2026-11-15', '08:30', [[1, 12, 89.4, 12], [2, 2, 79.8, 2]]),
+        nota(7, 1, 'Consumido', '2026-11-10', '08:00', [[1, 9, 98.6, 9]]),
+        nota(6, 7, 'Consumido', '2026-10-12', '09:30', [[1, 6, 60, 6], [2, 1, 90, 1]]),
+        nota(1, 6, 'Consumido', '2026-10-01', '11:00', [[1, 4, 70, 4], [3, 1.8, 0, 1.8], [4, 1.2, 0, 1.2], [5, 20, 400, 20]], 'Sin ricotta ni mozzarella en stock.'),
+        nota(5, 5, 'Consumido', '2026-10-03', '08:00', [[1, 3, 75, 3], [2, 0.5, 0, 0.5]], 'Sin huevos en stock.')
     ];
 
     // Presupuestos de proveedores (PresupuestoProveedor): sin detalle; se adjunta el archivo del proveedor y se
@@ -1683,12 +1692,12 @@ function crearDatosIniciales() {
         archivo: crearPDFComprobanteEjemplo(`PRESUPUESTO-${String(id).padStart(4, '0')}.pdf`, proveedores[prov].nombreMostrado, fecha, monto)
     });
     const presupuestosProveedor = [
-        presupuesto(7, 0, 3, 'Seleccionado', '2026-11-18', '11:00', '2026-11-30', 'Entrega en fábrica en 7 días hábiles', 56000),
+        presupuesto(7, 0, 4, 'Seleccionado', '2026-11-21', '11:00', '2026-11-30', 'Entrega en fábrica en 7 días hábiles', 56000),
         presupuesto(6, 3, 4, 'Pendiente', '2026-10-05', '15:30', '2026-10-20', 'Retiro en el depósito del proveedor', 90000),
         presupuesto(5, 3, 4, 'Pendiente', '2026-11-27', '10:20', '2026-12-15', 'Entrega en fábrica en 5 días hábiles', 85000),
         presupuesto(4, 2, 3, 'Seleccionado', '2026-11-24', '16:00', '2026-12-08', 'Entrega en fábrica en 72 h', 67500),
-        presupuesto(3, 0, 3, 'Seleccionado', '2026-11-24', '09:40', '2026-12-10', 'Entrega en fábrica en 7 días hábiles', 52000),
-        presupuesto(2, 1, 2, 'Seleccionado', '2026-10-04', '12:00', '2026-10-20', 'Entrega en fábrica en 48 h', 54000),
+        presupuesto(3, 0, 4, 'Seleccionado', '2026-11-24', '09:40', '2026-12-10', 'Entrega en fábrica en 7 días hábiles', 52000),
+        presupuesto(2, 1, 5, 'Seleccionado', '2026-10-04', '12:00', '2026-10-20', 'Entrega en fábrica en 48 h', 54000),
         presupuesto(1, 2, 1, 'Seleccionado', '2026-09-29', '10:00', '2026-10-15', 'Entrega en fábrica en 72 h', 100000)
     ];
 
@@ -1700,7 +1709,7 @@ function crearDatosIniciales() {
         detalle: detalle.map(([id_materia_prima, cantidad, precio_unitario]) => ({ id_materia_prima, cantidad, precio_unitario }))
     });
     const ordenesCompra = [
-        orden(105, 7, 0, 'Cancelada', '2026-11-19', '09:00', '2026-11-28', '09:00', 0, [[1, 2, 28000]], 'Se canceló: el proveedor actualizó el precio antes de la entrega.'),
+        orden(105, 7, 0, 'Cancelada', '2026-11-22', '09:00', '2026-11-28', '09:00', 0, [[1, 2, 28000]], 'Se canceló: el proveedor actualizó el precio antes de la entrega.'),
         orden(104, 4, 2, 'Recibida', '2026-11-25', '08:30', '2026-11-28', '10:00', 0, [[4, 3, 22500]]),
         orden(103, 3, 0, 'Emitida', '2026-11-25', '09:00', '2026-12-02', '09:00', 5, [[1, 2, 26000]], 'Descargar en la puerta del depósito.'),
         orden(102, 2, 1, 'Finalizada', '2026-10-05', '09:30', '2026-10-07', '08:00', 0, [[2, 3, 18000]]),
@@ -1745,52 +1754,23 @@ function crearDatosIniciales() {
 
     // Órdenes de Producción: datos de prueba. Las Planificadas todavía no reservan stock; Reservada aparta MP,
     // En proceso ya la consumió y Finalizada ya pasó por el Cierre.
+    // Órdenes de producción (OrdenProduccion + DetalleOrdenProduccionProducto + DetalleOrdenProduccionMateriaPrima):
+    // varios productos por orden; el consumo real de materia prima se registra por producto al iniciar.
+    const prod = (id_producto, cantidad_planificada, cantidad_producida_real = null, fecha_vencimiento = null, consumo = []) => ({ id_producto, cantidad_planificada, cantidad_producida_real, fecha_vencimiento,
+        consumo: consumo.map(([id_materia_prima, cantidad_real, costo_unitario]) => ({ id_materia_prima, cantidad_real, costo_unitario })) });
+    const op = (id, empleado, estado, emision, horaEmision, inicio, horaInicio, fin, horaFin, lote, detalle, observaciones = '') => ({
+        id_orden_produccion: id, id_empleado: empleado, estado, fecha_emision: emision, hora_emision: horaEmision,
+        fecha_inicio: inicio, hora_inicio: horaInicio, fecha_fin: fin, hora_fin: horaFin, numero_lote: lote, observaciones, detalle });
     const ordenesProduccion = [
-        { id_orden_produccion: 7, id_empleado: 'Carlos Gómez', id_receta: 2,
-          fecha_emision: '2026-10-12', hora_emision: '09:30', fecha_inicio: '2026-10-13', hora_inicio: '08:00', fecha_fin: '2026-10-13', hora_fin: '16:00',
-          fecha_vencimiento: '2026-11-12', estado: 'Finalizada', observaciones: 'Producción semanal de pastas secas.', stockDescontado: true,
-          detalleProductos: [
-              { id_receta: 2, nombre_producto: 'Tallarines al Huevo', nombre_receta: 'Receta Tallarines al Huevo', cantidad_planificada: 10, cantidad_real: 9.8, numero_lote_proyectado: 'LOT-8', numero_lote_definitivo: null, fecha_vencimiento: '2026-11-12' }
-          ],
-          detalleMateriaPrima: [{ id_materia_prima: 1, nombre: 'Harina 0000', cantidad_planificada: 6, cantidad_real: 6.2 }, { id_materia_prima: 2, nombre: 'Huevos Frescos', cantidad_planificada: 1, cantidad_real: 1 }] },
-
-        { id_orden_produccion: 6, id_empleado: 'Laura Rodríguez', id_receta: 1,
-          fecha_emision: '2026-10-10', hora_emision: '11:00', fecha_inicio: '2026-10-11', hora_inicio: '07:30', fecha_fin: '2026-10-11', hora_fin: '13:00',
-          fecha_vencimiento: '2026-10-26', estado: 'Finalizada', observaciones: '', stockDescontado: true,
-          detalleProductos: [
-              { id_receta: 1, nombre_producto: 'Ravioles de Ricotta y Verdura', nombre_receta: 'Receta Ravioles de Ricotta', cantidad_planificada: 6, cantidad_real: 6, numero_lote_proyectado: 'LOT-6', numero_lote_definitivo: null, fecha_vencimiento: '2026-10-26' }
-          ],
-          detalleMateriaPrima: [{ id_materia_prima: 1, nombre: 'Harina 0000', cantidad_planificada: 2.4, cantidad_real: 2.5 }, { id_materia_prima: 3, nombre: 'Ricotta Fresca', cantidad_planificada: 1.8, cantidad_real: 1.9 }] },
-
-        { id_orden_produccion: 5, id_empleado: 'Carlos Gómez', id_receta: 2,
-          fecha_emision: '2026-10-08', hora_emision: '08:15', fecha_inicio: '2026-10-08', hora_inicio: '09:00', fecha_fin: '2026-10-08', hora_fin: '12:00',
-          fecha_vencimiento: '2026-11-07', estado: 'Finalizada', observaciones: 'Reposición de stock de pastas secas.', stockDescontado: true,
-          detalleProductos: [{ id_receta: 2, nombre_producto: 'Tallarines al Huevo', nombre_receta: 'Receta Tallarines al Huevo', cantidad_planificada: 5, cantidad_real: 5, numero_lote_proyectado: 'LOT-5', numero_lote_definitivo: null, fecha_vencimiento: '2026-11-07' }],
-          detalleMateriaPrima: [{ id_materia_prima: 1, nombre: 'Harina 0000', cantidad_planificada: 3, cantidad_real: 3.1 }, { id_materia_prima: 2, nombre: 'Huevos Frescos', cantidad_planificada: 0.5, cantidad_real: 0.5 }] },
-
-        { id_orden_produccion: 4, id_empleado: 'Laura Rodríguez', id_receta: 2,
-          fecha_emision: '2026-10-07', hora_emision: '09:00', fecha_inicio: '2026-11-03', hora_inicio: '08:00', fecha_fin: '2026-11-03', hora_fin: '12:00',
-          estado: 'Reservada', observaciones: '', stockDescontado: false, stockReservado: true,
-          detalleProductos: [{ id_receta: 2, nombre_producto: 'Tallarines al Huevo', nombre_receta: 'Receta Tallarines al Huevo', cantidad_planificada: 2, cantidad_real: null, numero_lote_proyectado: 'LOT-4', numero_lote_definitivo: null, fecha_vencimiento: null }],
-          detalleMateriaPrima: [{ id_materia_prima: 1, nombre: 'Harina 0000', cantidad_planificada: 1.2 }, { id_materia_prima: 2, nombre: 'Huevos Frescos', cantidad_planificada: 0.2 }] },
-
-        { id_orden_produccion: 3, id_empleado: 'Carlos Gómez', id_receta: 3,
-          fecha_emision: '2026-10-06', hora_emision: '10:30', fecha_inicio: '2026-11-04', hora_inicio: '07:00', fecha_fin: '2026-11-04', hora_fin: '10:00',
-          estado: 'Planificada', observaciones: '', stockDescontado: false, stockReservado: false,
-          detalleProductos: [{ id_receta: 3, nombre_producto: 'Ñoquis de Papa', nombre_receta: 'Receta Ñoquis de Papa', cantidad_planificada: 3, cantidad_real: null, numero_lote_proyectado: 'LOT-3', numero_lote_definitivo: null, fecha_vencimiento: null }],
-          detalleMateriaPrima: [{ id_materia_prima: 1, nombre: 'Harina 0000', cantidad_planificada: 0.9 }] },
-
-        { id_orden_produccion: 2, id_empleado: 'Carlos Gómez', id_receta: 1,
-          fecha_emision: '2026-10-05', hora_emision: '08:00', fecha_inicio: '2026-10-06', hora_inicio: '07:00', fecha_fin: '2026-10-06', hora_fin: '11:00',
-          estado: 'En proceso', observaciones: 'Producción para reponer stock de góndola.', stockDescontado: true,
-          detalleProductos: [{ id_receta: 1, nombre_producto: 'Ravioles de Ricotta y Verdura', nombre_receta: 'Receta Ravioles de Ricotta', cantidad_planificada: 10, cantidad_real: null, numero_lote_proyectado: 'LOT-2', numero_lote_definitivo: null, fecha_vencimiento: null }],
-          detalleMateriaPrima: [{ id_materia_prima: 1, nombre: 'Harina 0000', cantidad_planificada: 4 }, { id_materia_prima: 3, nombre: 'Ricotta Fresca', cantidad_planificada: 3 }] },
-
-        { id_orden_produccion: 1, id_empleado: 'Laura Rodríguez', id_receta: 3,
-          fecha_emision: '2026-10-04', hora_emision: '14:00', fecha_inicio: '2026-10-09', hora_inicio: '08:00', fecha_fin: '2026-10-09', hora_fin: '11:00',
-          estado: 'En proceso', observaciones: '', stockDescontado: true,
-          detalleProductos: [{ id_receta: 3, nombre_producto: 'Ñoquis de Papa', nombre_receta: 'Receta Ñoquis de Papa', cantidad_planificada: 15, cantidad_real: null, numero_lote_proyectado: 'LOT-1', numero_lote_definitivo: null, fecha_vencimiento: null }],
-          detalleMateriaPrima: [{ id_materia_prima: 1, nombre: 'Harina 0000', cantidad_planificada: 4.5 }] }
+        op(8, 'Carlos Gómez', 'Cancelada', '2026-11-05', '09:00', '', '', '', '', null, [prod(1, 10)], 'Cancelada: se reprogramó la producción de pastas frescas.'),
+        op(4, 'Carlos Gómez', 'Reservada', '2026-11-15', '08:30', '', '', '', '', null, [prod(3, 20)]),
+        op(2, 'Laura Rodríguez', 'Con faltantes', '2026-11-20', '10:00', '', '', '', '', null, [prod(5, 250)], 'Pedido especial de fin de año.'),
+        op(3, 'Carlos Gómez', 'Reservada', '2026-11-17', '09:15', '', '', '', '', null, [prod(6, 50), prod(4, 100)]),
+        op(1, 'Carlos Gómez', 'En proceso', '2026-11-10', '08:00', '2026-11-11', '08:00', '', '', null, [prod(4, 30, null, null, [[1, 9.2, 520]])]),
+        op(7, 'Carlos Gómez', 'Finalizada', '2026-10-12', '09:30', '2026-10-13', '08:00', '2026-10-13', '16:00', 7, [prod(3, 10, 9.8, '2026-11-12', [[1, 6.2, 520], [2, 1, 600]])], 'Producción semanal de pastas secas.'),
+        op(6, 'Laura Rodríguez', 'Finalizada', '2026-10-01', '11:00', '2026-10-11', '07:30', '2026-10-11', '13:00', 6,
+            [prod(5, 6, 6, '2026-10-26', [[1, 2.5, 520], [3, 1.9, 1400], [5, 12, 50]]), prod(6, 4, 4, '2026-10-26', [[1, 1.6, 520], [4, 1.2, 4400], [5, 8, 50]])]),
+        op(5, 'Carlos Gómez', 'Finalizada', '2026-10-03', '08:00', '2026-10-08', '09:00', '2026-10-08', '12:00', 5, [prod(3, 5, 5, '2026-11-07', [[1, 3.1, 520], [2, 0.5, 600]])], 'Reposición de stock de pastas secas.')
     ];
 
     // Órdenes de Mantenimiento: datos de prueba cubriendo los 5 estados del diagrama de estados del TP.
@@ -1822,9 +1802,9 @@ function crearDatosIniciales() {
         ordenesProduccion, ordenesMantenimiento, ordenesCompra,
         cajaDiaria: 0,
         contadores: {
-            recibo: 1, ordenCompra: 106, lote: 10, pedido: 1053, empleado: 9, maquinaria: 5, ordenMant: 6, ordenProduccion: 8,
+            recibo: 1, ordenCompra: 106, lote: 8, pedido: 1053, empleado: 9, maquinaria: 5, ordenMant: 6, ordenProduccion: 9,
             comprobanteVenta: contadorComprobanteVenta, comprobantePago: contadorComprobantePago, comprobanteDevolucionCliente: 2, ordenReposicionCliente: 2, presupuesto: 8, presupuestoProveedor: 8,
-            comprobanteCompraProveedor: 4, comprobantePagoProveedor: 3, pedidoMateriaPrima: 5, remito: 4, remitoCliente: contadorRemitoCliente,
+            comprobanteCompraProveedor: 4, comprobantePagoProveedor: 3, pedidoMateriaPrima: 9, remito: 4, remitoCliente: contadorRemitoCliente,
             producto: productos.length + 1, materiaPrima: materiasPrimas.length + 1, receta: recetas.length + 1
         }
     };
@@ -1913,13 +1893,7 @@ function cargarDatos() {
             resto.detalle = (resto.detalle || []).map(d => Object.setPrototypeOf(d, DetalleOrdenReposicionCliente.prototype));
             return Object.setPrototypeOf(resto, OrdenReposicionCliente.prototype);
         });
-        datos.ordenesProduccion = (datos.ordenesProduccion || []).map(o => {
-            if (o.estado === 'A iniciar') o.estado = 'Planificada';
-            if (o.estado === 'En Proceso') o.estado = 'En proceso';
-            if (o.estado === 'Planificada' && o.stockDescontado === undefined) o.stockDescontado = false;
-            if (o.estado === 'Reservada') o.stockReservado = true;
-            return o;
-        });
+        datos.ordenesProduccion = datos.ordenesProduccion || [];
         datos.comprobantesVenta = (datos.comprobantesVenta || []).map(cv => {
             const { clienteDocumento, ...resto } = cv;
             resto.clienteObj = datos.clientes.find(c => c.numero_documento === clienteDocumento) || null;
@@ -1963,8 +1937,6 @@ function cargarDatos() {
             .map(r => r.version ? r : (recetasEjemplo.find(e => e.id_receta === r.id_receta) || r))
             .map(r => {
                 // Formato anterior: cantidad_producida y los ingredientes dentro de la receta -> Detalle_Receta aparte.
-                if (r.cantidad_a_producir === undefined) r.cantidad_a_producir = r.cantidad_producida;
-                delete r.cantidad_producida;
                 if (Object.prototype.hasOwnProperty.call(r, 'detalle')) {
                     (r.detalle || []).forEach(d => {
                         const mp = datos.materiasPrimas && datos.materiasPrimas.find(m => m.id_materia_prima === d.id_materia_prima);
@@ -1976,9 +1948,6 @@ function cargarDatos() {
             });
         datos.detallesReceta = (datos.detallesReceta || (detallesMigrados.length ? detallesMigrados : ejemplo.detallesReceta))
             .map(d => Object.setPrototypeOf(d, DetalleReceta.prototype));
-        datos.ordenesProduccion = datos.ordenesProduccion || [];
-        // Orden_Producción.id_receta: las órdenes guardadas antes lo toman de su (primera) línea de producto.
-        datos.ordenesProduccion.forEach(o => { if (o.id_receta === undefined) o.id_receta = o.detalleProductos?.[0]?.id_receta ?? null; });
         datos.ordenesMantenimiento = datos.ordenesMantenimiento || [];
         datos.cajaDiaria = datos.cajaDiaria || 0;
         datos.contadores = datos.contadores || crearDatosIniciales().contadores;

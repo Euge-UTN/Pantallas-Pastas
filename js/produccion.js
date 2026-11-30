@@ -1,862 +1,445 @@
 // ==========================================
-// MÓDULO DE PRODUCCIÓN: Orden_Producción (ejecuta una Receta: id_receta) + detalle de producto y de materia prima
-// Ciclo: Planificada / Con faltantes -> Reservada (aparta MP) -> En proceso (consume MP) -> Finalizada;
-// una orden En proceso puede quedar Suspendida y luego retomarse.
-// Pantallas: Historial (listado + KPIs) / Registrar-Editar Orden / Detalle de Orden (consulta + cierre)
+// MÓDULO DE PRODUCCIÓN (modelo v5)
+// Orden de producción con varios productos (receta activa de cada uno) -> nota de pedido de materia prima con la
+// reserva -> inicio con el consumo real por producto -> suspensión/reanudación -> cierre con lote y costo real.
+// Estados (State): Planificada, Con faltantes, Reservada, En proceso, Suspendida, Finalizada, Cancelada.
 // ==========================================
 const SUBVISTAS_PRODUCCION = [
-    'historial', 'nueva-orden', 'detalle-orden',
+    'historial', 'nueva-orden', 'detalle-orden', 'inicio-orden', 'cierre-orden', 'notas-pedido',
     'productos', 'registrar-producto',
     'recetas', 'registrar-receta',
     'maquinaria', 'registrar-maquinaria', 'historial-maquina'
 ];
-let itemsProductosProduccionActual = [];
-let ultimoRequerimientoMP = [];
+let itemsOrdenProduccion = [];
 let ordenDetalleActualId = null;
-let ordenEnCierreId = null; // id de la OP que se está cerrando
-let ordenProduccionEnEdicionId = null;
-let ordenListadoProduccion = { campo: '', direccion: '' };
-let filtroEstadoProduccion = '';
+let ordenEnEjecucionId = null;
 
-function elegirFiltroEstadoProduccion(estado) {
-    filtroEstadoProduccion = estado;
-    document.getElementById('pop-prod-estado')?.classList.add('hidden');
-    renderizarHistorialProduccion();
-}
-
-function ordenarListadoProduccion(campo) {
-    ordenListadoProduccion.direccion = ordenListadoProduccion.campo === campo && ordenListadoProduccion.direccion === 'asc' ? 'desc' : 'asc';
-    ordenListadoProduccion.campo = campo;
-    renderizarHistorialProduccion();
-}
-
-// Función auxiliar para formatear fechas a DD/MM/AAAA
 function formatearFechaLatina(fechaStr) {
     if (!fechaStr) return '-';
-    // Si viene en formato ISO (YYYY-MM-DD)
     const partes = fechaStr.split('-');
-    if (partes.length === 3) {
-        return `${partes[2]}/${partes[1]}/${partes[0]}`;
-    }
-    return fechaStr;
+    return partes.length === 3 ? `${partes[2]}/${partes[1]}/${partes[0]}` : fechaStr;
 }
 
 function mostrarSubvistaProduccion(subvista) {
-    SUBVISTAS_PRODUCCION.forEach(v => {
-        const el = document.getElementById(`vista-${v}`);
-        if (el) el.classList.add('hidden');
-    });
-    const vistaDestino = document.getElementById(`vista-${subvista}`);
-    if (vistaDestino) vistaDestino.classList.remove('hidden');
+    SUBVISTAS_PRODUCCION.forEach(v => document.getElementById(`vista-${v}`)?.classList.add('hidden'));
+    document.getElementById(`vista-${subvista}`)?.classList.remove('hidden');
+    if (typeof lucide !== 'undefined') lucide.createIcons();
 }
 
 function irASubvistaDesdeHashProduccion() {
     const hash = (window.location.hash || '').replace('#', '') || 'historial';
-    if (hash !== 'nueva-orden') ordenProduccionEnEdicionId = null;
-    if (hash === 'nueva-orden') {
-        if (!ordenProduccionEnEdicionId) resetFormularioNuevaOrden();
-        mostrarSubvistaProduccion('nueva-orden');
-    } else if (hash === 'productos') {
-        renderizarTablaProductos();
-        mostrarSubvistaProduccion('productos');
-    } else if (hash === 'registrar-producto') {
-        if (!productoEnEdicionId) resetFormularioProducto();
-        mostrarSubvistaProduccion('registrar-producto');
-    } else if (hash === 'recetas') {
-        renderizarTablaRecetas();
-        mostrarSubvistaProduccion('recetas');
-    } else if (hash === 'registrar-receta') {
-        if (!recetaEnEdicionId) resetFormularioReceta();
-        mostrarSubvistaProduccion('registrar-receta');
-    } else if (hash === 'maquinaria') {
-        renderizarTablaMaquinaria();
-        mostrarSubvistaProduccion('maquinaria');
-    } else if (hash === 'registrar-maquinaria') {
-        if (!maquinariaEnEdicionId) resetFormularioMaquinaria();
-        mostrarSubvistaProduccion('registrar-maquinaria');
-    } else {
-        renderizarStockUI();
-        renderizarHistorialProduccion();
-        renderizarStatsProduccion();
-        mostrarSubvistaProduccion('historial');
-    }
+    if (hash === 'nueva-orden') { resetFormularioNuevaOrden(); mostrarSubvistaProduccion('nueva-orden'); }
+    else if (hash === 'notas-pedido') { renderizarNotasPedido(); mostrarSubvistaProduccion('notas-pedido'); }
+    else if (hash === 'productos') { renderizarTablaProductos(); mostrarSubvistaProduccion('productos'); }
+    else if (hash === 'registrar-producto') { if (!productoEnEdicionId) resetFormularioProducto(); mostrarSubvistaProduccion('registrar-producto'); }
+    else if (hash === 'recetas') { renderizarTablaRecetas(); mostrarSubvistaProduccion('recetas'); }
+    else if (hash === 'registrar-receta') { if (!recetaEnEdicionId) resetFormularioReceta(); mostrarSubvistaProduccion('registrar-receta'); }
+    else if (hash === 'maquinaria' && typeof renderizarTablaMaquinaria === 'function') { renderizarTablaMaquinaria(); mostrarSubvistaProduccion('maquinaria'); }
+    else if (hash === 'registrar-maquinaria' && typeof resetFormularioMaquinaria === 'function') { if (!maquinariaEnEdicionId) resetFormularioMaquinaria(); mostrarSubvistaProduccion('registrar-maquinaria'); }
+    else { renderizarStockUI(); renderizarHistorialProduccion(); mostrarSubvistaProduccion('historial'); }
 }
 
-function irANuevaOrdenProduccion() {
-    ordenProduccionEnEdicionId = null;
-    if (window.location.hash !== '#nueva-orden') window.location.hash = 'nueva-orden'; 
+function irAHashProduccion(hash) {
+    if (window.location.hash !== `#${hash}`) window.location.hash = hash;
     else irASubvistaDesdeHashProduccion();
 }
+function irANuevaOrdenProduccion() { irAHashProduccion('nueva-orden'); }
+function volverAlHistorialProduccion() { irAHashProduccion('historial'); }
 
-function volverAlHistorialProduccion() {
-    if (window.location.hash !== '#historial') window.location.hash = 'historial'; 
-    else irASubvistaDesdeHashProduccion();
-}
-
-// ==========================================
-// STOCK DE MATERIA PRIMA (el mismo stock de la pantalla Materias Primas)
-// ==========================================
+// ---------- Utilidades ----------
+const idOP = id => formatearIdentificador('OP', id);
+const idNP = id => formatearIdentificador('NP', String(id).padStart(4, '0'));
+const nombreProductoId = id => listaProductos.find(p => p.id_producto === id)?.nombre || '-';
+const unidadProductoId = id => { const p = listaProductos.find(x => x.id_producto === id); return p ? abreviaturaUnidadMedida(p.id_unidad_medida) : ''; };
+const nombreMateriaPrimaId = id => listaMateriasPrimas.find(m => m.id_materia_prima === id)?.nombre_materia_prima || '-';
+const unidadMateriaPrimaId = id => { const m = listaMateriasPrimas.find(x => x.id_materia_prima === id); return m ? abreviaturaUnidadMedida(m.id_unidad_medida) : ''; };
+const badgeEstadoOP = e => `<span class="text-xs px-2.5 py-1 rounded-full font-semibold whitespace-nowrap ${COLOR_ESTADO_ORDEN_PRODUCCION[e] || 'bg-slate-100 text-slate-600'}">${e}</span>`;
+const badgeEstadoNota = e => `<span class="text-xs px-2.5 py-1 rounded-full font-semibold whitespace-nowrap ${COLOR_ESTADO_PEDIDO_MATERIA_PRIMA[e] || 'bg-slate-100 text-slate-600'}">${e}</span>`;
+const notaDeOrden = o => listaPedidosMateriaPrima.find(p => p.id_pedido_materia_prima && p.id_orden_produccion === o.id_orden_produccion) || null;
+const hoyProd = () => new Date().toISOString().slice(0, 10);
+const horaProd = () => new Date().toTimeString().slice(0, 5);
 const stockBajoMateriaPrima = mp => mp.stock_actual <= mp.stock_minimo;
 
 function renderizarStockUI() {
     const grid = document.getElementById('grid-stock-materia-prima');
     if (!grid) return;
-    grid.innerHTML = '';
-    listaMateriasPrimas.filter(mp => mp.estado_activa).forEach(mp => {
+    grid.innerHTML = listaMateriasPrimas.filter(mp => mp.estado_activa).map(mp => {
+        const reservado = stockReservadoMateriaPrima(mp.id_materia_prima);
         const bajo = stockBajoMateriaPrima(mp);
-        const div = document.createElement('div');
-        div.className = 'bg-white border border-slate-200 rounded-xl p-4';
-        div.innerHTML = `
+        return `<div class="bg-white border border-slate-200 rounded-xl p-4">
             <p class="text-xs text-slate-400">${mp.nombre_materia_prima}</p>
             <p class="text-xl font-bold ${bajo ? 'text-red-600' : 'text-slate-900'}">${formatearCantidad(mp.stock_actual)} <span class="text-xs font-normal text-slate-400">${abreviaturaUnidadMedida(mp.id_unidad_medida)}</span></p>
-            ${bajo ? '<span class="text-[10px] font-semibold text-red-500">Stock bajo</span>' : ''}
-        `;
-        grid.appendChild(div);
-    });
+            <p class="text-[11px] text-slate-500">Reservado ${formatearCantidad(reservado)} · libre ${formatearCantidad(Math.max(0, mp.stock_actual - reservado))}</p>
+            ${bajo ? '<span class="text-[10px] font-semibold text-red-500">Stock bajo</span>' : ''}</div>`;
+    }).join('');
 }
 
-// ==========================================
-// EMPLEADO RESPONSABLE (Automático desde usuario activo)
-// ==========================================
 function inicializarEmpleadoLogueado() {
-    const inputEmpleado = document.getElementById('prod-empleado');
-    if (!inputEmpleado) return;
-    
-    let nombreEmpleado = 'Carlos Gómez (Maestro Pastero)';
-    if (typeof usuarioInternoActual !== 'undefined' && usuarioInternoActual && usuarioInternoActual.nombre) {
-        nombreEmpleado = usuarioInternoActual.nombre;
-    } else if (typeof currentUser !== 'undefined' && currentUser && currentUser.nombre) {
-        nombreEmpleado = currentUser.nombre;
-    }
-    inputEmpleado.value = nombreEmpleado;
+    const input = document.getElementById('prod-empleado');
+    if (input) input.value = (typeof usuarioInternoActual !== 'undefined' && usuarioInternoActual?.nombre) || 'Carlos Gómez';
 }
 
 // ==========================================
-// SECCIÓN 1: RECETA A EJECUTAR
+// REGISTRAR ORDEN DE PRODUCCIÓN (varios productos; receta activa de cada uno)
 // ==========================================
-function productoProduccionPorNombre(nombre) {
-    return listaProductos.find(p => normalizarTexto(p.nombre) === normalizarTexto(nombre));
-}
-
-function unidadProductoProduccion(nombre) {
-    const producto = productoProduccionPorNombre(nombre);
-    return producto ? nombreUnidadMedida(producto.id_unidad_medida) : 'Kilogramo (Kg)';
-}
-
-// Orden_Producción.id_receta: cada orden ejecuta UNA receta (como en el diagrama de clases). El producto a
-// fabricar es el de la receta; el detalle de productos de la orden queda con esa única línea.
-function poblarSelectRecetaOrden(idSeleccionada) {
-    const select = document.getElementById('prod-receta');
-    if (!select) return;
-    // Al editar, la receta ya elegida se mantiene en la lista aunque después se haya desactivado.
-    const recetas = listaRecetas.filter(r => r.estado_activa || r.id_receta === idSeleccionada);
-    select.innerHTML = '<option value="" disabled selected>Elegí la receta a ejecutar</option>' +
-        recetas.map(r => `<option value="${r.id_receta}">${r.nombre_receta} (v${r.version}) · ${r.nombre_producto}</option>`).join('');
-    if (idSeleccionada) select.value = idSeleccionada;
-}
-
-function elegirRecetaOrdenProduccion() {
-    const receta = listaRecetas.find(r => r.id_receta === parseInt(document.getElementById('prod-receta').value));
-    if (!receta) return;
-    // Propone la cantidad estándar de la receta; se puede cambiar.
-    document.getElementById('prod-item-cant').value = receta.cantidad_a_producir;
-    actualizarCantidadOrdenProduccion();
-}
-
-function actualizarCantidadOrdenProduccion() {
-    const receta = listaRecetas.find(r => r.id_receta === parseInt(document.getElementById('prod-receta').value));
-    const cantidad = parseFloat(document.getElementById('prod-item-cant').value);
-    const loteAnterior = itemsProductosProduccionActual[0]?.numero_lote_proyectado;
-    itemsProductosProduccionActual = receta && cantidad > 0 ? [{
-        id_receta: receta.id_receta,
-        nombre_producto: receta.nombre_producto,
-        nombre_receta: receta.nombre_receta,
-        cantidad_planificada: cantidad,
-        numero_lote_proyectado: loteAnterior
-    }] : [];
-    document.getElementById('prod-item-unidad').textContent = receta ? abreviaturaUnidadMedida(productoProduccionPorNombre(receta.nombre_producto)?.id_unidad_medida) : '';
-    renderizarTablaProductosProduccion();
-    recalcularRequerimientoMP();
-}
-
-function renderizarTablaProductosProduccion() {
-    const tbody = document.getElementById('tabla-productos-produccion');
-    if (!tbody) return;
-    if (itemsProductosProduccionActual.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-slate-400 text-xs">Elegí la receta a ejecutar y la cantidad a fabricar.</td></tr>`;
-        return;
-    }
-    tbody.innerHTML = itemsProductosProduccionActual.map(item => `
-        <tr>
-            <td class="p-3 font-medium text-slate-800">${item.nombre_producto}</td>
-            <td class="p-3 text-slate-500">${item.nombre_receta}</td>
-            <td class="p-3 text-center">${formatearCantidad(item.cantidad_planificada)}</td>
-            <td class="p-3 text-center text-slate-500 whitespace-nowrap">${unidadProductoProduccion(item.nombre_producto)}</td>
-            <td class="p-3 text-center ${item.numero_lote_proyectado ? 'text-slate-600' : 'text-slate-400'}">${item.numero_lote_proyectado || 'Se asigna al registrar'}</td>
-        </tr>`).join('');
-}
-
-// ==========================================
-// SECCIÓN 2: REQUERIMIENTO DE MATERIA PRIMA
-// ==========================================
-function calcularRequerimientoConsolidado(items) {
-    const mapa = {};
-    if (typeof listaRecetas === 'undefined') return [];
-
-    items.forEach(item => {
-        const receta = listaRecetas.find(r => r.id_receta === item.id_receta);
-        if (!receta || !receta.detalle) return;
-
-        receta.detalle.forEach(d => {
-            const mp = materiaPrimaDeItem(d);
-            if (!mp) return;
-            mapa[mp.id_materia_prima] = (mapa[mp.id_materia_prima] || 0) + (d.cantidad_por_kg || 0) * item.cantidad_planificada;
-        });
-    });
-
-    return Object.entries(mapa).map(([id, cantidad_planificada]) => {
-        const mp = listaMateriasPrimas.find(m => m.id_materia_prima === Number(id));
-        return {
-            id_materia_prima: mp.id_materia_prima,
-            nombre: mp.nombre_materia_prima,
-            cantidad_planificada: +cantidad_planificada.toFixed(2)
-        };
-    });
-}
-
-function stockReservadoEnOtrasOrdenes(d, excluirId = null) {
-    const idMp = materiaPrimaDeItem(d)?.id_materia_prima;
-    if (idMp == null) return 0;
-    return listaOrdenesProduccion
-        .filter(o => o.id_orden_produccion !== excluirId && o.estado === 'Reservada' && o.stockReservado)
-        .reduce((total, o) => total + (o.detalleMateriaPrima || []).filter(x => materiaPrimaDeItem(x)?.id_materia_prima === idMp)
-            .reduce((subtotal, x) => subtotal + (x.cantidad_planificada || 0), 0), 0);
-}
-const stockDisponibleMP = (d, excluirId = null) => Math.max(0, (materiaPrimaDeItem(d)?.stock_actual || 0) - stockReservadoEnOtrasOrdenes(d, excluirId));
-const unidadMP = d => { const mp = materiaPrimaDeItem(d); return mp ? abreviaturaUnidadMedida(mp.id_unidad_medida) : 'kg'; };
-
-function recalcularRequerimientoMP() {
-    ultimoRequerimientoMP = calcularRequerimientoConsolidado(itemsProductosProduccionActual);
-    const tbody = document.getElementById('tabla-detalle-materia-prima');
-    const btnNota = document.getElementById('btn-generar-nota-mp');
-    if (!tbody) return;
-    tbody.innerHTML = '';
-
-    if (ultimoRequerimientoMP.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-slate-400 text-xs">Agregue un producto a fabricar para calcular la materia prima necesaria.</td></tr>`;
-        if (btnNota) btnNota.classList.add('hidden');
-        return;
-    }
-
-    let hayFaltante = false;
-    ultimoRequerimientoMP.forEach(d => {
-        const disponible = stockDisponibleMP(d);
-        const unidad = unidadMP(d);
-        const faltante = d.cantidad_planificada > disponible;
-        if (faltante) hayFaltante = true;
-
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
-            <td class="p-3 font-medium text-slate-800">${d.nombre}</td>
-            <td class="p-3 text-center ${faltante ? 'text-red-600 font-bold' : ''} whitespace-nowrap">${formatearCantidad(d.cantidad_planificada)}</td>
-            <td class="p-3 text-center text-slate-500 whitespace-nowrap">${formatearCantidad(disponible)}</td>
-            <td class="p-3 text-center text-slate-500 whitespace-nowrap">${unidad}</td>
-            <td class="p-3 text-center"><span class="text-xs px-2 py-0.5 rounded-full whitespace-nowrap ${faltante ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-800'}">${faltante ? 'Faltante' : 'Suficiente'}</span></td>
-        `;
-        tbody.appendChild(tr);
-    });
-    if (btnNota) btnNota.classList.toggle('hidden', !hayFaltante);
-}
-
-// Nota de pedido de materia prima (PedidoMateriaPrima): guarda por materia prima la cantidad requerida, la disponible
-// y la reservada. Con faltantes, Compras pide presupuestos a los proveedores a partir de esta nota.
-function generarNotaPedidoMP() {
-    const detalle = ultimoRequerimientoMP.map(d => {
-        const mp = materiaPrimaDeItem(d);
-        if (!mp) return null;
-        const disponible = Math.max(0, stockDisponibleMP(d));
-        return { id_materia_prima: mp.id_materia_prima, cantidad_requerida: d.cantidad_planificada, cantidad_disponible: disponible, cantidad_reservada: Math.min(disponible, d.cantidad_planificada) };
-    }).filter(Boolean);
-    if (!detalle.some(d => d.cantidad_reservada < d.cantidad_requerida)) return;
-    const ahora = new Date();
-    const nota = {
-        id_pedido_materia_prima: numPedidoMateriaPrimaContador++, id_orden_produccion: ultimoRequerimientoMP.id_orden_produccion || null,
-        estado: 'Con faltantes', fecha_emision: ahora.toISOString().slice(0, 10), hora_emision: ahora.toTimeString().slice(0, 5),
-        fecha_pedido: ahora.toISOString().slice(0, 10), hora_pedido: ahora.toTimeString().slice(0, 5), observaciones: '', detalle
-    };
-    listaPedidosMateriaPrima.unshift(nota);
-    guardarDatos();
-    sessionStorage.setItem('notaPedidoMPId', nota.id_pedido_materia_prima);
-    alert('Se generó la nota de pedido de materia prima. Te llevamos a Compras para registrar los presupuestos de los proveedores.');
-    window.location.href = 'compras.html#registrar-presupuesto';
-}
-
-// ==========================================
-// REGISTRAR / EDITAR ORDEN DE PRODUCCIÓN (editable mientras está Planificada o Con faltantes)
-// ==========================================
-function editarOrdenProduccion(id) {
-    const o = listaOrdenesProduccion.find(x => x.id_orden_produccion === id);
-    if (!o || !['Planificada', 'Con faltantes'].includes(o.estado)) return alert('Solo se pueden modificar órdenes Planificadas o Con faltantes.');
-
-    resetFormularioNuevaOrden();
-    ordenProduccionEnEdicionId = id;
-    const codigo = formatearIdentificador("OP", id);
-    document.getElementById('titulo-nueva-orden').innerText = `Editar Orden de Producción ${codigo}`;
-    document.getElementById('codigo-nueva-orden').innerText = codigo;
-    document.getElementById('texto-boton-nueva-orden').innerText = 'Guardar cambios';
-    document.getElementById('prod-empleado').value = o.id_empleado;
-    document.getElementById('prod-fecha-inicio').value = o.fecha_inicio;
-    document.getElementById('prod-hora-inicio').value = o.hora_inicio;
-    document.getElementById('prod-fecha-fin').value = o.fecha_fin;
-    document.getElementById('prod-hora-fin').value = o.hora_fin;
-    document.getElementById('prod-observaciones').value = o.observaciones || '';
-
-    const linea = o.detalleProductos[0];
-    poblarSelectRecetaOrden(o.id_receta);
-    document.getElementById('prod-item-cant').value = linea ? linea.cantidad_planificada : '';
-    itemsProductosProduccionActual = linea ? [{ numero_lote_proyectado: linea.numero_lote_proyectado }] : [];
-    actualizarCantidadOrdenProduccion();
-
-    if (window.location.hash !== '#nueva-orden') window.location.hash = 'nueva-orden';
-    else mostrarSubvistaProduccion('nueva-orden');
-}
-
-function registrarOrdenProduccion() {
-    const empleado = document.getElementById('prod-empleado')?.value;
-
-    const fechaInicio = document.getElementById('prod-fecha-inicio')?.value;
-    const horaInicio = document.getElementById('prod-hora-inicio')?.value;
-    const fechaFin = document.getElementById('prod-fecha-fin')?.value;
-    const horaFin = document.getElementById('prod-hora-fin')?.value;
-    const observaciones = document.getElementById('prod-observaciones')?.value.trim() || '';
-
-    if (itemsProductosProduccionActual.length === 0) return alert('Elegí la receta a ejecutar y una cantidad a fabricar válida.');
-    if (!fechaInicio || !horaInicio || !fechaFin || !horaFin) return alert('Complete la fecha y hora de inicio y fin programadas.');
-
-    const detalleMateriaPrima = calcularRequerimientoConsolidado(itemsProductosProduccionActual);
-
-    const hayFaltantes = detalleMateriaPrima.some(d => d.cantidad_planificada > stockDisponibleMP(d, ordenProduccionEnEdicionId));
-
-    const detalleProductos = itemsProductosProduccionActual.map(it => ({
-        id_receta: it.id_receta,
-        nombre_producto: it.nombre_producto,
-        nombre_receta: it.nombre_receta,
-        cantidad_planificada: it.cantidad_planificada,
-        cantidad_real: null,
-        numero_lote_proyectado: it.numero_lote_proyectado || `LOT-${numLoteContador++}`,
-        numero_lote_definitivo: null,
-        fecha_vencimiento: null
-    }));
-
-    if (ordenProduccionEnEdicionId) {
-        const ordenEditada = listaOrdenesProduccion.find(o => o.id_orden_produccion === ordenProduccionEnEdicionId);
-        if (!ordenEditada || !['Planificada', 'Con faltantes'].includes(ordenEditada.estado)) return alert('Solo se pueden modificar órdenes Planificadas o Con faltantes.');
-        Object.assign(ordenEditada, {
-            fecha_inicio: fechaInicio, hora_inicio: horaInicio, fecha_fin: fechaFin, hora_fin: horaFin,
-            observaciones, id_receta: detalleProductos[0].id_receta, detalleProductos, detalleMateriaPrima,
-            estado: hayFaltantes ? 'Con faltantes' : 'Planificada'
-        });
-        ordenProduccionEnEdicionId = null;
-        guardarDatos();
-        alert(`¡Orden de producción ${formatearIdentificador("OP", ordenEditada.id_orden_produccion)} actualizada!`);
-        volverAlHistorialProduccion();
-        return;
-    }
-
-    const ahora = new Date();
-    const orden = {
-        id_orden_produccion: numOrdenProduccionContador++,
-        id_empleado: empleado,
-        id_receta: detalleProductos[0].id_receta,
-        fecha_emision: ahora.toISOString().slice(0, 10),
-        hora_emision: ahora.toTimeString().slice(0, 5),
-        fecha_inicio: fechaInicio,
-        hora_inicio: horaInicio,
-        fecha_fin: fechaFin,
-        hora_fin: horaFin,
-        fecha_vencimiento: null,
-        estado: hayFaltantes ? 'Con faltantes' : 'Planificada',
-        observaciones: observaciones,
-        stockDescontado: false,
-        stockReservado: false,
-        detalleProductos,
-        detalleMateriaPrima
-    };
-
-    listaOrdenesProduccion.unshift(orden);
-    guardarDatos();
-
-    alert(`¡Orden de producción ${formatearIdentificador("OP", orden.id_orden_produccion)} registrada! Lote proyectado: ${detalleProductos[0].numero_lote_proyectado}.`);
-    volverAlHistorialProduccion();
-}
+function productosConRecetaActiva() { return listaProductos.filter(p => p.estado_activo && recetaActivaDeProducto(p.id_producto)); }
 
 function resetFormularioNuevaOrden() {
-    itemsProductosProduccionActual = [];
-    ordenProduccionEnEdicionId = null;
-
+    itemsOrdenProduccion = [];
     inicializarEmpleadoLogueado();
-    document.getElementById('titulo-nueva-orden').innerText = 'Registrar Orden de Producción';
-    document.getElementById('codigo-nueva-orden').innerText = 'se asigna automáticamente al registrar';
-    document.getElementById('texto-boton-nueva-orden').innerText = 'Registrar Orden de Producción';
-
-    if (document.getElementById('prod-observaciones')) document.getElementById('prod-observaciones').value = '';
-    poblarSelectRecetaOrden(null);
-    if (document.getElementById('prod-item-cant')) document.getElementById('prod-item-cant').value = '';
-    if (document.getElementById('prod-item-unidad')) document.getElementById('prod-item-unidad').textContent = '';
-
-    const hoyStr = new Date().toISOString().slice(0, 10);
-    if (document.getElementById('prod-fecha-inicio')) document.getElementById('prod-fecha-inicio').value = hoyStr;
-    if (document.getElementById('prod-hora-inicio')) document.getElementById('prod-hora-inicio').value = '08:00';
-    if (document.getElementById('prod-fecha-fin')) document.getElementById('prod-fecha-fin').value = hoyStr;
-    if (document.getElementById('prod-hora-fin')) document.getElementById('prod-hora-fin').value = '17:00';
-
-    renderizarTablaProductosProduccion();
-    recalcularRequerimientoMP();
+    document.getElementById('prod-producto').innerHTML = '<option value="">Elegí el producto</option>' +
+        productosConRecetaActiva().map(p => `<option value="${p.id_producto}">${p.nombre} (${recetaActivaDeProducto(p.id_producto).nombre_receta} v${recetaActivaDeProducto(p.id_producto).version})</option>`).join('');
+    document.getElementById('prod-cantidad').value = '';
+    document.getElementById('prod-observaciones').value = '';
+    renderizarItemsOrdenProduccion();
 }
 
-// ==========================================
-// PANTALLA A: HISTORIAL / LISTADO DE OP
-// ==========================================
-// Orden_Producción.id_receta -> "Receta Tallarines al Huevo (v1)".
-function textoRecetaOrden(o) {
-    const receta = listaRecetas.find(r => r.id_receta === o.id_receta);
-    if (receta) return `${receta.nombre_receta} (v${receta.version})`;
-    return o.detalleProductos?.[0]?.nombre_receta || '-';
+function mostrarRecetaProductoOrden() {
+    const id = Number(document.getElementById('prod-producto').value);
+    const r = recetaActivaDeProducto(id);
+    document.getElementById('prod-receta-info').textContent = r ? `Receta activa: ${r.nombre_receta} v${r.version} · rinde ${formatearCantidad(r.rendimiento_base)} ${unidadProductoId(id)} · vence a los ${r.dias_vencimiento} días` : '';
 }
 
-function renderizarHistorialProduccion() {
-    const tbody = document.getElementById('tabla-ordenes-produccion');
-    if (!tbody) return;
+function agregarProductoOrden() {
+    const id = Number(document.getElementById('prod-producto').value);
+    const cantidad = Number(document.getElementById('prod-cantidad').value);
+    if (!id) return alert('Elegí el producto.');
+    if (!(cantidad > 0)) return alert('La cantidad planificada debe ser mayor a cero.');
+    const existente = itemsOrdenProduccion.find(i => i.id_producto === id);
+    if (existente) existente.cantidad_planificada = cantidad;
+    else itemsOrdenProduccion.push({ id_producto: id, cantidad_planificada: cantidad });
+    document.getElementById('prod-producto').value = '';
+    document.getElementById('prod-cantidad').value = '';
+    document.getElementById('prod-receta-info').textContent = '';
+    renderizarItemsOrdenProduccion();
+}
+function quitarProductoOrden(id) { itemsOrdenProduccion = itemsOrdenProduccion.filter(i => i.id_producto !== id); renderizarItemsOrdenProduccion(); }
 
-    const filtroEstado = filtroEstadoProduccion;
-    const terminoNumero = normalizarTexto(document.getElementById('buscar-prod-numero')?.value || '').trim();
-    const terminoEmpleado = normalizarTexto(document.getElementById('buscar-prod-empleado')?.value || '').trim();
-    const terminoProducto = normalizarTexto(document.getElementById('buscar-prod-producto')?.value || '').trim();
-    const terminoReceta = normalizarTexto(document.getElementById('buscar-prod-receta')?.value || '').trim();
-    const terminoObservaciones = normalizarTexto(document.getElementById('buscar-prod-observaciones')?.value || '').trim();
-    const vencimientoDesde = document.getElementById('buscar-prod-vencimiento-desde')?.value || '';
-    const vencimientoHasta = document.getElementById('buscar-prod-vencimiento-hasta')?.value || '';
-
-    const ordenes = listaOrdenesProduccion.filter(o => {
-        if (filtroEstado && o.estado !== filtroEstado) return false;
-        const numero = formatearIdentificador('OP', o.id_orden_produccion);
-        const producto = o.detalleProductos.map(d => d.nombre_producto).join(' ');
-        return (!terminoNumero || normalizarTexto(numero).includes(terminoNumero)) &&
-            (!terminoEmpleado || normalizarTexto(o.id_empleado).includes(terminoEmpleado)) &&
-            (!terminoProducto || normalizarTexto(producto).includes(terminoProducto)) &&
-            (!terminoReceta || normalizarTexto(textoRecetaOrden(o)).includes(terminoReceta)) &&
-            (!terminoObservaciones || normalizarTexto(o.observaciones || '').includes(terminoObservaciones)) &&
-            coincideRangoFecha(vencimientoDesde, vencimientoHasta, o.fecha_vencimiento);
+// Requerimiento por materia prima: DetalleReceta.cantidad × cantidadPlanificada / Receta.rendimientoBase (receta activa),
+// sumando todos los productos de la orden.
+function requerimientoMateriaPrima(items) {
+    const mapa = new Map();
+    items.forEach(i => {
+        const r = recetaActivaDeProducto(i.id_producto);
+        if (!r) return;
+        r.detalle.forEach(d => mapa.set(d.id_materia_prima, +((mapa.get(d.id_materia_prima) || 0) + d.cantidad * i.cantidad_planificada / r.rendimiento_base).toFixed(3)));
     });
+    return [...mapa.entries()].map(([id_materia_prima, cantidad_requerida]) => ({ id_materia_prima, cantidad_requerida }));
+}
+const stockLibreMateriaPrima = id => { const mp = listaMateriasPrimas.find(m => m.id_materia_prima === id); return mp ? Math.max(0, +(mp.stock_actual - stockReservadoMateriaPrima(id)).toFixed(3)) : 0; };
 
-    if (['empleado', 'producto', 'estado'].includes(ordenListadoProduccion.campo)) {
-        const campo = ordenListadoProduccion.campo;
-        ordenes.sort((a, b) => {
-            const va = campo === 'empleado' ? a.id_empleado : campo === 'estado' ? a.estado : a.detalleProductos.map(d => d.nombre_producto).join(' ');
-            const vb = campo === 'empleado' ? b.id_empleado : campo === 'estado' ? b.estado : b.detalleProductos.map(d => d.nombre_producto).join(' ');
-            const cmp = typeof va === 'number' ? va - vb : String(va || '').localeCompare(String(vb || ''), 'es');
-            return ordenListadoProduccion.direccion === 'asc' ? cmp : -cmp;
-        });
-    }
-
-    tbody.innerHTML = '';
-    if (ordenes.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="8" class="p-6 text-center text-sm text-slate-400">No se encontraron órdenes de producción con esos filtros.</td></tr>`;
-        return;
-    }
-
-    ordenes.forEach(o => {
-        const prodTexto = o.detalleProductos.map(d => d.nombre_producto).join(', ');
-
-        const editable = ['Planificada', 'Con faltantes'].includes(o.estado);
-
-        const tr = document.createElement('tr');
-        tr.className = 'hover:bg-slate-50 border-b border-slate-100';
-        tr.innerHTML = `
-            <td class="px-6 py-3 font-semibold text-slate-800 whitespace-nowrap">${formatearIdentificador("OP", o.id_orden_produccion)}</td>
-            <td class="px-6 py-3 text-slate-600 whitespace-nowrap">${o.id_empleado}</td>
-            <td class="px-6 py-3 text-slate-600">${prodTexto}</td>
-            <td class="px-6 py-3 text-slate-500">${textoRecetaOrden(o)}</td>
-            <td class="px-6 py-3 text-slate-500 whitespace-nowrap">${formatearFechaLatina(o.fecha_vencimiento)}</td>
-            <td class="px-6 py-3 text-center"><span class="text-xs px-2 py-0.5 rounded-full whitespace-nowrap ${COLOR_ESTADO_ORDEN_PRODUCCION[o.estado]}">${o.estado}</span></td>
-            <td class="px-6 py-3 text-slate-500 max-w-[180px] truncate" title="${o.observaciones || ''}">${o.observaciones || '-'}</td>
-            <td class="px-6 py-3 text-center whitespace-nowrap">
-                <button type="button" onclick="verDetalleOrdenProduccion(${o.id_orden_produccion})" title="Ver detalle" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition"><i data-lucide="eye" class="w-4 h-4"></i></button>
-                ${editable ? `
-                <button type="button" onclick="editarOrdenProduccion(${o.id_orden_produccion})" title="Editar orden" class="p-2 rounded-lg text-amber-600 hover:bg-amber-50 transition"><i data-lucide="pencil" class="w-4 h-4"></i></button>
-                <button type="button" onclick="reservarOrdenProduccion(${o.id_orden_produccion})" title="${o.estado === 'Con faltantes' ? 'Volver a Planificada cuando haya stock' : 'Reservar materia prima'}" class="p-2 rounded-lg text-indigo-600 hover:bg-indigo-50 transition"><i data-lucide="package-check" class="w-4 h-4"></i></button>` : ''}
-                ${o.estado === 'Reservada' ? `<button type="button" onclick="marcarEnProcesoOrdenProduccion(${o.id_orden_produccion})" title="Iniciar producción" class="p-2 rounded-lg text-blue-600 hover:bg-blue-50 transition"><i data-lucide="play-circle" class="w-4 h-4"></i></button>` : ''}
-                ${o.estado === 'En proceso' ? `<button type="button" onclick="suspenderOrdenProduccion(${o.id_orden_produccion})" title="Suspender producción" class="p-2 rounded-lg text-orange-600 hover:bg-orange-50 transition"><i data-lucide="pause-circle" class="w-4 h-4"></i></button>` : ''}
-                ${o.estado === 'Suspendida' ? `<button type="button" onclick="reanudarOrdenProduccion(${o.id_orden_produccion})" title="Reanudar producción" class="p-2 rounded-lg text-blue-600 hover:bg-blue-50 transition"><i data-lucide="play-circle" class="w-4 h-4"></i></button>` : ''}
-                ${editable || o.estado === 'Reservada' ? `<button type="button" onclick="cancelarOrdenProduccion(${o.id_orden_produccion})" title="Cancelar orden" class="p-2 rounded-lg text-red-500 hover:bg-red-50 transition"><i data-lucide="x-circle" class="w-4 h-4"></i></button>` : ''}
-            </td>
-        `;
-        tbody.appendChild(tr);
-    });
+function renderizarItemsOrdenProduccion() {
+    document.getElementById('tabla-productos-orden').innerHTML = itemsOrdenProduccion.length ? itemsOrdenProduccion.map(i => {
+        const r = recetaActivaDeProducto(i.id_producto);
+        return `<tr><td class="p-3 font-medium">${nombreProductoId(i.id_producto)}</td><td class="p-3 text-slate-500">${r ? `${r.nombre_receta} v${r.version}` : '-'}</td>
+            <td class="p-3 text-center">${formatearCantidad(i.cantidad_planificada)} ${unidadProductoId(i.id_producto)}</td>
+            <td class="p-3 text-center"><button type="button" onclick="quitarProductoOrden(${i.id_producto})" class="p-1.5 rounded-lg text-red-600 hover:bg-red-50"><i data-lucide="trash-2" class="w-4 h-4"></i></button></td></tr>`;
+    }).join('') : '<tr><td colspan="4" class="p-4 text-center text-slate-400 text-xs">Agregá los productos a producir.</td></tr>';
+    const req = requerimientoMateriaPrima(itemsOrdenProduccion);
+    let faltantes = 0;
+    document.getElementById('tabla-requerimiento-mp').innerHTML = req.length ? req.map(d => {
+        const libre = stockLibreMateriaPrima(d.id_materia_prima);
+        const falta = d.cantidad_requerida > libre;
+        if (falta) faltantes++;
+        return `<tr><td class="p-3">${nombreMateriaPrimaId(d.id_materia_prima)}</td><td class="p-3 text-center">${formatearCantidad(d.cantidad_requerida)} ${unidadMateriaPrimaId(d.id_materia_prima)}</td>
+            <td class="p-3 text-center text-slate-500">${formatearCantidad(libre)}</td>
+            <td class="p-3 text-center"><span class="text-xs px-2 py-0.5 rounded-full ${falta ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-800'}">${falta ? `Faltan ${formatearCantidad(+(d.cantidad_requerida - libre).toFixed(3))}` : 'Se reserva'}</span></td></tr>`;
+    }).join('') : '<tr><td colspan="4" class="p-4 text-center text-slate-400 text-xs">Se calcula con la receta activa de cada producto.</td></tr>';
+    document.getElementById('prod-aviso-faltantes').classList.toggle('hidden', !faltantes);
     if (typeof lucide !== 'undefined') lucide.createIcons();
 }
 
-function reservarOrdenProduccion(id) {
-    const orden = listaOrdenesProduccion.find(o => o.id_orden_produccion === id);
-    if (!orden || !['Planificada', 'Con faltantes'].includes(orden.estado)) return;
-    const faltante = orden.detalleMateriaPrima.find(d => d.cantidad_planificada > stockDisponibleMP(d, id));
-    if (faltante) {
-        const estadoAnterior = orden.estado;
-        const reservaAnterior = orden.stockReservado;
-        orden.estado = 'Con faltantes';
-        orden.stockReservado = false;
-        if (!guardarDatos()) { orden.estado = estadoAnterior; orden.stockReservado = reservaAnterior; return; }
-        renderizarHistorialProduccion();
-        renderizarStatsProduccion();
-        return alert(`No alcanza la materia prima ${faltante.nombre} para reservar la orden ${formatearIdentificador("OP", id)}. Generá una Nota de Pedido desde Compras.`);
-    }
-    if (orden.estado === 'Con faltantes') {
-        const estadoAnterior = orden.estado;
-        orden.estado = 'Planificada';
-        orden.stockReservado = false;
-        if (!guardarDatos()) { orden.estado = estadoAnterior; return; }
-        renderizarHistorialProduccion();
-        renderizarStatsProduccion();
-        return;
-    }
-    orden.estado = 'Reservada';
-    orden.stockReservado = true;
-    if (!guardarDatos()) { orden.estado = 'Planificada'; orden.stockReservado = false; return; }
-    renderizarHistorialProduccion();
-    renderizarStatsProduccion();
-}
-
-// Al iniciar, la reserva se convierte en consumo real de la materia prima planificada.
-function marcarEnProcesoOrdenProduccion(id) {
-    const orden = listaOrdenesProduccion.find(o => o.id_orden_produccion === id);
-    if (!orden || orden.estado !== 'Reservada' || orden.stockDescontado) return;
-
-    const faltante = orden.detalleMateriaPrima.find(d => d.cantidad_planificada > stockDisponibleMP(d, id) || d.cantidad_planificada > (materiaPrimaDeItem(d)?.stock_actual || 0));
-    if (faltante) {
-        const estadoAnterior = orden.estado;
-        const reservaAnterior = orden.stockReservado;
-        orden.estado = 'Con faltantes';
-        orden.stockReservado = false;
-        if (!guardarDatos()) { orden.estado = estadoAnterior; orden.stockReservado = reservaAnterior; return; }
-        renderizarHistorialProduccion();
-        renderizarStatsProduccion();
-        return alert(`No alcanza la materia prima ${faltante.nombre} para iniciar. La orden volvió a Con faltantes.`);
-    }
-    if (!confirm(`¿Iniciar la orden ${formatearIdentificador("OP", id)}? La materia prima reservada se descontará del stock.`)) return;
-
-    const stockAnterior = new Map(listaMateriasPrimas.map(mp => [mp.id_materia_prima, mp.stock_actual]));
-    const estadoAnterior = orden.estado;
-    const reservadoAnterior = orden.stockReservado;
-    const descontadoAnterior = orden.stockDescontado;
-    orden.detalleMateriaPrima.forEach(d => {
-        const mp = materiaPrimaDeItem(d);
-        if (mp) mp.stock_actual = +(mp.stock_actual - d.cantidad_planificada).toFixed(3);
+// Registrar OP «include» Registrar pedido de materia prima: la orden nace Planificada; la nota de pedido guarda lo
+// requerido, lo disponible y lo reservado, y la orden pasa a Reservada o a Con faltantes.
+function registrarOrdenProduccion() {
+    if (!itemsOrdenProduccion.length) return alert('Agregá al menos un producto.');
+    if (itemsOrdenProduccion.some(i => !recetaActivaDeProducto(i.id_producto))) return alert('Cada producto debe tener una receta activa.');
+    const orden = {
+        id_orden_produccion: numOrdenProduccionContador++, id_empleado: document.getElementById('prod-empleado').value,
+        estado: 'Planificada', fecha_emision: hoyProd(), hora_emision: horaProd(), fecha_inicio: '', hora_inicio: '', fecha_fin: '', hora_fin: '',
+        numero_lote: null, observaciones: document.getElementById('prod-observaciones').value.trim(),
+        detalle: itemsOrdenProduccion.map(i => ({ id_producto: i.id_producto, cantidad_planificada: i.cantidad_planificada, cantidad_producida_real: null, fecha_vencimiento: null, consumo: [] }))
+    };
+    const detalleNota = requerimientoMateriaPrima(itemsOrdenProduccion).map(d => {
+        const libre = stockLibreMateriaPrima(d.id_materia_prima);
+        return { id_materia_prima: d.id_materia_prima, cantidad_requerida: d.cantidad_requerida, cantidad_disponible: libre, cantidad_reservada: Math.min(libre, d.cantidad_requerida) };
     });
-    orden.estado = 'En proceso';
-    orden.stockDescontado = true;
-    orden.stockReservado = false;
-    if (!guardarDatos()) {
-        listaMateriasPrimas.forEach(mp => { if (stockAnterior.has(mp.id_materia_prima)) mp.stock_actual = stockAnterior.get(mp.id_materia_prima); });
-        orden.estado = estadoAnterior;
-        orden.stockReservado = reservadoAnterior;
-        orden.stockDescontado = descontadoAnterior;
+    const completa = detalleNota.every(d => d.cantidad_reservada >= d.cantidad_requerida);
+    const nota = { id_pedido_materia_prima: numPedidoMateriaPrimaContador++, id_orden_produccion: orden.id_orden_produccion,
+        estado: completa ? 'Reservado' : 'Con faltantes', fecha_emision: orden.fecha_emision, hora_emision: orden.hora_emision,
+        fecha_pedido: orden.fecha_emision, hora_pedido: orden.hora_emision, observaciones: '', detalle: detalleNota };
+    orden.estado = completa ? 'Reservada' : 'Con faltantes';
+    listaOrdenesProduccion.unshift(orden);
+    listaPedidosMateriaPrima.unshift(nota);
+    guardarDatos();
+    if (completa) {
+        alert(`Orden ${idOP(orden.id_orden_produccion)} registrada. Se reservó toda la materia prima (nota de pedido ${idNP(nota.id_pedido_materia_prima)}): la orden quedó Reservada.`);
+        return verDetalleOrdenProduccion(orden.id_orden_produccion);
+    }
+    if (confirm(`Orden ${idOP(orden.id_orden_produccion)} registrada con faltantes (nota de pedido ${idNP(nota.id_pedido_materia_prima)}). ¿Ir a Compras para registrar los presupuestos de los proveedores?`)) {
+        sessionStorage.setItem('notaPedidoMPId', nota.id_pedido_materia_prima);
+        window.location.href = 'compras.html#registrar-presupuesto';
         return;
     }
-
-    renderizarStockUI();
-    renderizarHistorialProduccion();
-    renderizarStatsProduccion();
-}
-
-function suspenderOrdenProduccion(id) {
-    const orden = listaOrdenesProduccion.find(o => o.id_orden_produccion === id);
-    if (!orden || orden.estado !== 'En proceso') return;
-    orden.estado = 'Suspendida';
-    guardarDatos();
-    renderizarHistorialProduccion();
-    renderizarStatsProduccion();
-}
-
-function reanudarOrdenProduccion(id) {
-    const orden = listaOrdenesProduccion.find(o => o.id_orden_produccion === id);
-    if (!orden || orden.estado !== 'Suspendida') return;
-    orden.estado = 'En proceso';
-    guardarDatos();
-    renderizarHistorialProduccion();
-    renderizarStatsProduccion();
-}
-
-function cancelarOrdenProduccion(id) {
-    const orden = listaOrdenesProduccion.find(o => o.id_orden_produccion === id);
-    if (!orden) return;
-    if (!['Planificada', 'Con faltantes', 'Reservada'].includes(orden.estado)) return alert('Solo se pueden cancelar órdenes Planificadas, Con faltantes o Reservadas.');
-    if (!confirm(`¿Cancelar la orden ${formatearIdentificador("OP", id)}? Esta acción no se puede deshacer.`)) return;
-
-    orden.estado = 'Cancelada';
-    orden.stockReservado = false;
-    guardarDatos();
-
-    renderizarHistorialProduccion();
-    renderizarStatsProduccion();
-}
-
-function renderizarStatsProduccion() {
-    if (!document.getElementById('kpi-prod-total')) return;
-    document.getElementById('kpi-prod-total').textContent = listaOrdenesProduccion.length;
-    document.getElementById('kpi-prod-a-iniciar').textContent = listaOrdenesProduccion.filter(o => ['Planificada', 'Con faltantes'].includes(o.estado)).length;
-    document.getElementById('kpi-prod-en-proceso').textContent = listaOrdenesProduccion.filter(o => o.estado === 'En proceso' || o.estado === 'Suspendida').length;
-    document.getElementById('kpi-prod-finalizadas').textContent = listaOrdenesProduccion.filter(o => o.estado === 'Finalizada').length;
-    document.getElementById('kpi-prod-canceladas').textContent = listaOrdenesProduccion.filter(o => o.estado === 'Cancelada').length;
-    document.getElementById('kpi-prod-stock-bajo').textContent = listaMateriasPrimas.filter(mp => mp.estado_activa && stockBajoMateriaPrima(mp)).length;
+    verDetalleOrdenProduccion(orden.id_orden_produccion);
 }
 
 // ==========================================
-// PANTALLA C: DETALLE DE ORDEN (Sin línea de avance + Fechas DD/MM/AAAA)
+// LISTADO DE ÓRDENES
+// ==========================================
+function renderizarHistorialProduccion() {
+    const set = (id, n) => { const el = document.getElementById(id); if (el) el.textContent = n; };
+    set('kpi-prod-activas', listaOrdenesProduccion.filter(o => ['Planificada', 'Con faltantes', 'Reservada', 'En proceso', 'Suspendida'].includes(o.estado)).length);
+    set('kpi-prod-faltantes', listaOrdenesProduccion.filter(o => o.estado === 'Con faltantes').length);
+    set('kpi-prod-en-proceso', listaOrdenesProduccion.filter(o => o.estado === 'En proceso' || o.estado === 'Suspendida').length);
+    set('kpi-prod-finalizadas', listaOrdenesProduccion.filter(o => o.estado === 'Finalizada').length);
+    const termino = normalizarTexto(document.getElementById('prod-buscar')?.value || '').trim();
+    const estado = document.getElementById('prod-filtro-estado')?.value || '';
+    const desde = document.getElementById('prod-desde')?.value || '', hasta = document.getElementById('prod-hasta')?.value || '';
+    const filas = listaOrdenesProduccion.filter(o =>
+        (!termino || normalizarTexto(`${idOP(o.id_orden_produccion)} ${o.id_orden_produccion} ${o.id_empleado} ${o.numero_lote || ''} ${o.detalle.map(d => nombreProductoId(d.id_producto)).join(' ')}`).includes(termino)) &&
+        (!estado || o.estado === estado) && coincideRangoFecha(desde, hasta, o.fecha_emision));
+    document.getElementById('tabla-historial-produccion').innerHTML = filas.length ? filas.map(o => {
+        const nota = notaDeOrden(o);
+        return `<tr class="hover:bg-slate-50">
+            <td class="px-5 py-3 font-semibold text-slate-800 whitespace-nowrap">${idOP(o.id_orden_produccion)}</td>
+            <td class="px-5 py-3 text-slate-500 whitespace-nowrap">${formatearFechaLatina(o.fecha_emision)}</td>
+            <td class="px-5 py-3 text-xs text-slate-600">${o.detalle.map(d => `${formatearCantidad(d.cantidad_planificada)} ${unidadProductoId(d.id_producto)} ${nombreProductoId(d.id_producto)}`).join('<br>')}</td>
+            <td class="px-5 py-3 text-slate-600">${o.id_empleado}</td>
+            <td class="px-5 py-3 whitespace-nowrap">${nota ? `${idNP(nota.id_pedido_materia_prima)} ${badgeEstadoNota(nota.estado)}` : '-'}</td>
+            <td class="px-5 py-3 text-slate-500 whitespace-nowrap">${o.numero_lote ? `LOTE-${o.numero_lote}` : '-'}</td>
+            <td class="px-5 py-3 text-center">${badgeEstadoOP(o.estado)}</td>
+            <td class="px-5 py-3 text-center whitespace-nowrap"><button type="button" onclick="verDetalleOrdenProduccion(${o.id_orden_produccion})" title="Ver orden" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100"><i data-lucide="eye" class="w-4 h-4"></i></button></td></tr>`;
+    }).join('') : '<tr><td colspan="8" class="px-5 py-8 text-center text-slate-400">No hay órdenes para los filtros aplicados.</td></tr>';
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+}
+
+// ==========================================
+// DETALLE DE LA ORDEN Y ACCIONES DEL CICLO DE VIDA
 // ==========================================
 function verDetalleOrdenProduccion(id) {
     ordenDetalleActualId = id;
     renderizarDetalleOrdenProduccion();
     mostrarSubvistaProduccion('detalle-orden');
 }
+function volverDesdeDetalleOrden() { volverAlHistorialProduccion(); }
 
-function volverDesdeDetalleOrden() {
-    ordenDetalleActualId = null;
-    volverAlHistorialProduccion();
+function costoRealProducto(d) {
+    if (!d.cantidad_producida_real) return null;
+    return d.consumo.reduce((a, c) => a + c.cantidad_real * c.costo_unitario, 0) / d.cantidad_producida_real;
 }
 
 function renderizarDetalleOrdenProduccion() {
-    const cont = document.getElementById('detalle-orden-contenido');
     const o = listaOrdenesProduccion.find(x => x.id_orden_produccion === ordenDetalleActualId);
-    if (!cont || !o) return;
-
-    const conUnidad = (cantidad, unidad) => cantidad != null ? `${formatearCantidad(cantidad)} ${unidad}` : '-';
-
-    const filasProductos = o.detalleProductos.map(d => {
-        const producto = productoProduccionPorNombre(d.nombre_producto);
-        const st = producto ? subtipoProducto(producto.id_subtipo_producto) : null;
-        const unidad = (unidadProductoProduccion(d.nombre_producto).match(/\(([^)]+)\)/) || [, 'kg'])[1].toLowerCase();
-        return `
-        <tr class="border-b border-slate-100">
-            <td class="py-2">${d.nombre_producto}</td>
-            <td class="py-2 pr-4 text-slate-500">${st ? st.tipo : '-'}</td>
-            <td class="py-2 pr-4 text-slate-500">${st ? st.subtipo : '-'}</td>
-            <td class="py-2 text-center">${conUnidad(d.cantidad_planificada, unidad)}</td>
-            <td class="py-2 text-center">${conUnidad(d.cantidad_real, unidad)}</td>
-            <td class="py-2 text-center">${d.numero_lote_definitivo || d.numero_lote_proyectado || '-'}</td>
-            <td class="py-2 text-right">${formatearFechaLatina(d.fecha_vencimiento)}</td>
-        </tr>`;
-    }).join('');
-
-    const filasMateriaPrima = o.detalleMateriaPrima.map(d => {
-        const unidad = unidadMP(d);
-        return `
-        <tr class="border-b border-slate-100">
-            <td class="py-2">${d.nombre}</td>
-            <td class="py-2 text-center">${conUnidad(d.cantidad_planificada, unidad)}</td>
-            <td class="py-2 text-right">${conUnidad(d.cantidad_real, unidad)}</td>
-        </tr>`;
-    }).join('');
-
-    const campoProduccion = (etiqueta, valor) => `
+    if (!o) return;
+    const nota = notaDeOrden(o);
+    const acciones = [];
+    if (o.estado === 'Reservada') acciones.push(`<button type="button" onclick="irAInicioOrden(${o.id_orden_produccion})" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2"><i data-lucide="play" class="w-4 h-4"></i>Registrar inicio</button>`);
+    if (o.estado === 'En proceso') acciones.push(`<button type="button" onclick="suspenderOrdenProduccion(${o.id_orden_produccion})" class="bg-orange-500 hover:bg-orange-600 text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2"><i data-lucide="pause" class="w-4 h-4"></i>Registrar suspensión</button>`,
+        `<button type="button" onclick="irACierreOrden(${o.id_orden_produccion})" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2"><i data-lucide="check-circle" class="w-4 h-4"></i>Registrar cierre</button>`);
+    if (o.estado === 'Suspendida') acciones.push(`<button type="button" onclick="reanudarOrdenProduccion(${o.id_orden_produccion})" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2"><i data-lucide="play" class="w-4 h-4"></i>Reanudar</button>`);
+    if (['Planificada', 'Con faltantes', 'Reservada'].includes(o.estado)) acciones.push(`<button type="button" onclick="cancelarOrdenProduccion(${o.id_orden_produccion})" class="bg-red-50 hover:bg-red-100 text-red-700 px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2"><i data-lucide="x-circle" class="w-4 h-4"></i>Registrar cancelación</button>`);
+    if (o.estado === 'Con faltantes' && nota) acciones.push(`<button type="button" onclick="irAComprasDesdeNota(${nota.id_pedido_materia_prima})" class="bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2"><i data-lucide="shopping-basket" class="w-4 h-4"></i>Pedir presupuestos</button>`);
+    const campo = (e, v) => `<div><p class="text-[11px] font-bold text-slate-400 uppercase">${e}</p><p class="text-sm text-slate-800">${v}</p></div>`;
+    document.getElementById('area-detalle-orden').innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-3 border-b border-slate-200 pb-4">
+            <div><h2 class="text-2xl font-bold text-slate-900">${idOP(o.id_orden_produccion)}</h2><p class="text-xs text-slate-500">Emitida el ${formatearFechaLatina(o.fecha_emision)} ${o.hora_emision} · ${o.id_empleado}</p></div>
+            <div>${badgeEstadoOP(o.estado)}</div>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            ${campo('Inicio', o.fecha_inicio ? `${formatearFechaLatina(o.fecha_inicio)} ${o.hora_inicio}` : '-')}
+            ${campo('Fin', o.fecha_fin ? `${formatearFechaLatina(o.fecha_fin)} ${o.hora_fin}` : '-')}
+            ${campo('N° de lote', o.numero_lote ? `LOTE-${o.numero_lote}` : 'Se asigna al cerrar')}
+            ${campo('Nota de pedido', nota ? `${idNP(nota.id_pedido_materia_prima)} · ${nota.estado}` : '-')}
+        </div>
+        ${o.observaciones ? `<p class="text-xs text-slate-500"><b class="text-slate-700">Observaciones:</b> ${o.observaciones}</p>` : ''}
         <div>
-            <p class="text-[11px] text-slate-500">${etiqueta}</p>
-            <p class="text-sm font-semibold text-slate-800">${valor}</p>
-        </div>`;
-
-    const acciones = document.getElementById('detalle-orden-acciones');
-    if (acciones) {
-        acciones.innerHTML = o.estado === 'En proceso' ? `
-            <button type="button" onclick="abrirModalCierreOrden(${o.id_orden_produccion})" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center space-x-2 shadow-sm transition">
-                <i data-lucide="check-check" class="w-4 h-4"></i><span>Cerrar Orden de Producción</span>
-            </button>` : '';
-    }
-
-    cont.innerHTML = `
-        <div class="grid grid-cols-[1fr_auto_1fr] gap-4 items-start border-b border-slate-200 pb-4">
-            <div class="text-xs text-slate-600 space-y-0.5">
-                <p class="text-sm font-bold text-slate-900">${DATOS_EMPRESA.razonSocial}</p>
-                <p>${DATOS_EMPRESA.domicilioComercial}</p>
-                <p>Condición frente al IVA: ${DATOS_EMPRESA.condicionIva}</p>
-                <p>CUIT: ${DATOS_EMPRESA.cuit}</p>
-                <p>Fecha de Inicio de Actividades: ${DATOS_EMPRESA.fechaInicioActividades}</p>
-            </div>
-            <div class="text-center border border-slate-300 rounded-md px-4 py-1">
-                <p class="text-2xl font-bold text-slate-800 leading-none">OP</p>
-                <p class="text-[10px] text-slate-500">Orden de Producción</p>
-            </div>
-            <div class="text-xs text-slate-600 text-right space-y-0.5">
-                <p class="text-sm font-bold text-slate-900">${formatearIdentificador("OP", o.id_orden_produccion)}</p>
-                <p>Fecha Emisión: ${formatearFechaLatina(o.fecha_emision)}</p>
-                <p>Hora de Emisión: ${o.hora_emision || '-'}</p>
-                <p>Responsable: ${o.id_empleado}</p>
-            </div>
+            <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Productos</h3>
+            <table class="w-full text-sm text-left border border-slate-200 rounded-lg overflow-hidden"><thead class="bg-slate-100 text-xs text-slate-600 uppercase"><tr><th class="p-3">Producto</th><th class="p-3 text-center">Planificado</th><th class="p-3 text-center">Producido</th><th class="p-3 text-center">Vencimiento</th><th class="p-3 text-right">Costo unitario real</th></tr></thead>
+            <tbody class="divide-y divide-slate-100">${o.detalle.map(d => { const costo = costoRealProducto(d); return `<tr><td class="p-3 font-medium">${nombreProductoId(d.id_producto)}</td><td class="p-3 text-center">${formatearCantidad(d.cantidad_planificada)} ${unidadProductoId(d.id_producto)}</td><td class="p-3 text-center">${d.cantidad_producida_real != null ? formatearCantidad(d.cantidad_producida_real) : '-'}</td><td class="p-3 text-center">${formatearFechaLatina(d.fecha_vencimiento)}</td><td class="p-3 text-right">${costo != null ? `$ ${Math.round(costo).toLocaleString()}` : '-'}</td></tr>`; }).join('')}</tbody></table>
         </div>
-
-        <div class="bg-slate-50 border border-slate-200 rounded-lg p-4 text-xs">
-            <h3 class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-3 flex items-center gap-1.5"><i data-lucide="factory" class="w-3.5 h-3.5"></i>Producción <span class="text-xs px-2.5 py-0.5 rounded-full font-semibold normal-case tracking-normal ${COLOR_ESTADO_ORDEN_PRODUCCION[o.estado]}">${o.estado}</span></h3>
-            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
-                <div class="col-span-2 sm:col-span-3 md:col-span-5">${campoProduccion('Receta', textoRecetaOrden(o))}</div>
-                ${campoProduccion('Fecha de Inicio', formatearFechaLatina(o.fecha_inicio))}
-                ${campoProduccion('Hora de Inicio', o.hora_inicio || '-')}
-                ${campoProduccion('Fecha de Fin', formatearFechaLatina(o.fecha_fin))}
-                ${campoProduccion('Hora de Fin', o.hora_fin || '-')}
-                ${campoProduccion('Fecha de Vencimiento', formatearFechaLatina(o.fecha_vencimiento))}
-            </div>
-        </div>
-
-        <div class="space-y-2">
-            <h4 class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Detalle de Productos</h4>
-            <table class="w-full text-xs text-left">
-                <thead class="border-b border-slate-300 uppercase text-slate-500">
-                    <tr><th class="py-2">Producto</th><th class="py-2 pr-4">Tipo</th><th class="py-2 pr-4">Subtipo</th><th class="py-2 text-center">Cant. Planificada</th><th class="py-2 text-center">Cant. Real</th><th class="py-2 text-center">N° Lote</th><th class="py-2 text-right">Fecha de Vencimiento</th></tr>
-                </thead>
-                <tbody>${filasProductos}</tbody>
-            </table>
-        </div>
-
-        <div class="space-y-2">
-            <h4 class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Detalle de Materia Prima</h4>
-            <table class="w-full text-xs text-left">
-                <thead class="border-b border-slate-300 uppercase text-slate-500">
-                    <tr><th class="py-2">Materia Prima</th><th class="py-2 text-center">Cant. Planificada</th><th class="py-2 text-right">Cant. Real</th></tr>
-                </thead>
-                <tbody>${filasMateriaPrima}</tbody>
-            </table>
-        </div>
-
-        <div class="border-t border-slate-200 pt-4">
-            <p class="text-xs text-slate-500"><b class="text-slate-700">Observaciones:</b> ${o.observaciones || '-'}</p>
-        </div>
-    `;
+        ${o.detalle.some(d => d.consumo.length) ? `<div>
+            <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Consumo real de materia prima (por producto)</h3>
+            <table class="w-full text-sm text-left border border-slate-200 rounded-lg overflow-hidden"><thead class="bg-slate-100 text-xs text-slate-600 uppercase"><tr><th class="p-3">Producto</th><th class="p-3">Materia prima</th><th class="p-3 text-center">Cantidad real</th><th class="p-3 text-right">Costo unitario</th><th class="p-3 text-right">Costo</th></tr></thead>
+            <tbody class="divide-y divide-slate-100">${o.detalle.flatMap(d => d.consumo.map(c => `<tr><td class="p-3 text-slate-600">${nombreProductoId(d.id_producto)}</td><td class="p-3">${nombreMateriaPrimaId(c.id_materia_prima)}</td><td class="p-3 text-center">${formatearCantidad(c.cantidad_real)} ${unidadMateriaPrimaId(c.id_materia_prima)}</td><td class="p-3 text-right">$ ${c.costo_unitario.toLocaleString()}</td><td class="p-3 text-right">$ ${Math.round(c.cantidad_real * c.costo_unitario).toLocaleString()}</td></tr>`)).join('')}</tbody></table></div>` : ''}
+        ${nota ? `<div>
+            <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Nota de pedido de materia prima ${badgeEstadoNota(nota.estado)}</h3>
+            ${tablaNotaPedido(nota)}</div>` : ''}
+        <div class="no-print flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-100">${acciones.join('')}</div>`;
     if (typeof lucide !== 'undefined') lucide.createIcons();
 }
 
+function tablaNotaPedido(nota) {
+    return `<table class="w-full text-sm text-left border border-slate-200 rounded-lg overflow-hidden"><thead class="bg-slate-100 text-xs text-slate-600 uppercase"><tr><th class="p-3">Materia prima</th><th class="p-3 text-center">Requerida</th><th class="p-3 text-center">Disponible</th><th class="p-3 text-center">Reservada</th><th class="p-3 text-center">Faltante</th></tr></thead>
+        <tbody class="divide-y divide-slate-100">${nota.detalle.map(d => { const falt = Math.max(0, +(d.cantidad_requerida - d.cantidad_reservada).toFixed(3)); return `<tr><td class="p-3">${nombreMateriaPrimaId(d.id_materia_prima)}</td><td class="p-3 text-center">${formatearCantidad(d.cantidad_requerida)} ${unidadMateriaPrimaId(d.id_materia_prima)}</td><td class="p-3 text-center text-slate-500">${formatearCantidad(d.cantidad_disponible)}</td><td class="p-3 text-center">${formatearCantidad(d.cantidad_reservada)}</td><td class="p-3 text-center ${falt && ['Con faltantes'].includes(nota.estado) ? 'text-red-600 font-semibold' : 'text-slate-400'}">${formatearCantidad(falt)}</td></tr>`; }).join('')}</tbody></table>`;
+}
+
+function irAComprasDesdeNota(idNota) {
+    sessionStorage.setItem('notaPedidoMPId', idNota);
+    window.location.href = 'compras.html#registrar-presupuesto';
+}
+
+// Cancelación: solo antes de iniciar. La nota pasa a Cancelado (libera la reserva) y se reasignan faltantes de otras órdenes.
+function cancelarOrdenProduccion(id) {
+    const o = listaOrdenesProduccion.find(x => x.id_orden_produccion === id);
+    if (!o || !['Planificada', 'Con faltantes', 'Reservada'].includes(o.estado)) return alert('Solo se puede cancelar una orden Planificada, Con faltantes o Reservada.');
+    const motivo = (prompt(`Motivo de la cancelación de ${idOP(id)}:`) || '').trim();
+    if (!motivo) return alert('Ingresá el motivo de la cancelación.');
+    o.estado = 'Cancelada';
+    o.observaciones = [o.observaciones, `Cancelada: ${motivo}`].filter(Boolean).join(' · ');
+    const nota = notaDeOrden(o);
+    if (nota) nota.estado = 'Cancelado';
+    reservarFaltantesNotasPedido();
+    guardarDatos();
+    renderizarDetalleOrdenProduccion();
+}
+
+// Suspensión (falla de una máquina) y reanudación: En proceso ⇄ Suspendida.
+function suspenderOrdenProduccion(id) {
+    const o = listaOrdenesProduccion.find(x => x.id_orden_produccion === id);
+    if (!o || o.estado !== 'En proceso') return;
+    const motivo = (prompt(`Motivo de la suspensión de ${idOP(id)} (por ejemplo, falla de una máquina):`) || '').trim();
+    if (!motivo) return alert('Ingresá el motivo de la suspensión.');
+    o.estado = 'Suspendida';
+    o.observaciones = [o.observaciones, `Suspendida el ${formatearFechaLatina(hoyProd())}: ${motivo}`].filter(Boolean).join(' · ');
+    guardarDatos();
+    renderizarDetalleOrdenProduccion();
+}
+function reanudarOrdenProduccion(id) {
+    const o = listaOrdenesProduccion.find(x => x.id_orden_produccion === id);
+    if (!o || o.estado !== 'Suspendida') return;
+    o.estado = 'En proceso';
+    o.observaciones = [o.observaciones, `Reanudada el ${formatearFechaLatina(hoyProd())}`].filter(Boolean).join(' · ');
+    guardarDatos();
+    renderizarDetalleOrdenProduccion();
+}
+
 // ==========================================
-// MODAL CIERRE DE ORDEN
+// REGISTRAR INICIO DE PRODUCCIÓN: consumo real por producto y materia prima, con su costo vigente.
 // ==========================================
-function abrirModalCierreOrden(id) {
-    ordenEnCierreId = id;
-    const orden = listaOrdenesProduccion.find(o => o.id_orden_produccion === id);
-    if (!orden) return;
+function irAInicioOrden(id) {
+    const o = listaOrdenesProduccion.find(x => x.id_orden_produccion === id);
+    if (!o || o.estado !== 'Reservada') return;
+    ordenEnEjecucionId = id;
+    document.getElementById('inicio-titulo').textContent = `Registrar inicio de ${idOP(id)}`;
+    document.getElementById('inicio-fecha').value = hoyProd();
+    document.getElementById('inicio-hora').value = horaProd();
+    document.getElementById('inicio-consumos').innerHTML = o.detalle.map((d, i) => {
+        const r = recetaActivaDeProducto(d.id_producto);
+        const filas = (r ? r.detalle : []).map(dr => {
+            const teorico = +(dr.cantidad * d.cantidad_planificada / r.rendimiento_base).toFixed(3);
+            return `<tr><td class="p-2">${dr.nombre}</td><td class="p-2 text-center text-slate-500">${formatearCantidad(teorico)} ${unidadMateriaPrimaId(dr.id_materia_prima)}</td>
+                <td class="p-2 text-center"><input type="number" min="0" step="any" value="${teorico}" data-producto="${i}" data-mp="${dr.id_materia_prima}" class="consumo-real w-24 border border-slate-300 rounded p-1 text-center text-sm"></td>
+                <td class="p-2 text-right text-slate-600">$ ${ultimoPrecioCompraMateriaPrima(dr.id_materia_prima).toLocaleString()}</td></tr>`;
+        }).join('');
+        return `<div class="border border-slate-200 rounded-lg overflow-hidden"><p class="bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700">${nombreProductoId(d.id_producto)} · ${formatearCantidad(d.cantidad_planificada)} ${unidadProductoId(d.id_producto)}</p>
+            <table class="w-full text-sm"><thead class="text-xs text-slate-500 uppercase"><tr><th class="p-2 text-left">Materia prima</th><th class="p-2">Teórico</th><th class="p-2">Real (con mermas)</th><th class="p-2 text-right">Costo unitario</th></tr></thead><tbody>${filas}</tbody></table></div>`;
+    }).join('');
+    mostrarSubvistaProduccion('inicio-orden');
+}
 
-    const modal = document.getElementById('modal-cierre-orden');
-    const cont = document.getElementById('modal-cierre-contenido');
-    if (!modal || !cont) return;
+function confirmarInicioOrden() {
+    const o = listaOrdenesProduccion.find(x => x.id_orden_produccion === ordenEnEjecucionId);
+    if (!o || o.estado !== 'Reservada') return;
+    const fecha = document.getElementById('inicio-fecha').value, hora = document.getElementById('inicio-hora').value;
+    if (!fecha || !hora) return alert('Completá la fecha y la hora de inicio.');
+    const entradas = [...document.querySelectorAll('#inicio-consumos .consumo-real')].map(inp => ({ producto: Number(inp.dataset.producto), id_materia_prima: Number(inp.dataset.mp), cantidad_real: Number(inp.value) }));
+    if (entradas.some(e => !(e.cantidad_real >= 0) || isNaN(e.cantidad_real))) return alert('Las cantidades reales no pueden ser negativas.');
+    // Control de stock: lo consumido sale de la reserva de la orden y, si hay mermas, del stock libre.
+    const nota = notaDeOrden(o);
+    const totales = new Map();
+    entradas.forEach(e => totales.set(e.id_materia_prima, (totales.get(e.id_materia_prima) || 0) + e.cantidad_real));
+    for (const [idMp, total] of totales) {
+        const mp = listaMateriasPrimas.find(m => m.id_materia_prima === idMp);
+        const disponible = mp.stock_actual - stockReservadoMateriaPrima(idMp, nota);
+        if (total > disponible + 1e-9) return alert(`No alcanza el stock de ${mp.nombre_materia_prima}: se necesitan ${formatearCantidad(total)} y hay ${formatearCantidad(disponible)} disponibles.`);
+    }
+    entradas.forEach(e => o.detalle[e.producto].consumo.push({ id_materia_prima: e.id_materia_prima, cantidad_real: e.cantidad_real, costo_unitario: ultimoPrecioCompraMateriaPrima(e.id_materia_prima) }));
+    totales.forEach((total, idMp) => { const mp = listaMateriasPrimas.find(m => m.id_materia_prima === idMp); mp.stock_actual = +(mp.stock_actual - total).toFixed(3); });
+    if (nota) nota.estado = 'Consumido';
+    Object.assign(o, { estado: 'En proceso', fecha_inicio: fecha, hora_inicio: hora });
+    guardarDatos();
+    alert(`Inicio registrado: ${idOP(o.id_orden_produccion)} está En proceso y se descontó el stock de materia prima.`);
+    verDetalleOrdenProduccion(o.id_orden_produccion);
+}
 
-    const fechaSugerida = new Date();
-    fechaSugerida.setDate(fechaSugerida.getDate() + 15);
-    const strVenc = fechaSugerida.toISOString().slice(0, 10);
+// ==========================================
+// REGISTRAR CIERRE: unidades buenas, lote único automático, vencimiento = fin + días de la receta; se suma al stock.
+// ==========================================
+function irACierreOrden(id) {
+    const o = listaOrdenesProduccion.find(x => x.id_orden_produccion === id);
+    if (!o || o.estado !== 'En proceso') return;
+    ordenEnEjecucionId = id;
+    document.getElementById('cierre-titulo').textContent = `Registrar cierre de ${idOP(id)}`;
+    document.getElementById('cierre-fecha').value = hoyProd();
+    document.getElementById('cierre-hora').value = horaProd();
+    document.getElementById('cierre-lote').textContent = `LOTE-${numLoteContador} (se asigna al confirmar)`;
+    document.getElementById('cierre-productos').innerHTML = o.detalle.map((d, i) => `<tr>
+        <td class="p-3 font-medium">${nombreProductoId(d.id_producto)}</td><td class="p-3 text-center">${formatearCantidad(d.cantidad_planificada)} ${unidadProductoId(d.id_producto)}</td>
+        <td class="p-3 text-center"><input type="number" min="0" step="any" value="${d.cantidad_planificada}" data-producto="${i}" oninput="actualizarCostosCierre()" class="cierre-real w-24 border border-slate-300 rounded p-1 text-center text-sm"></td>
+        <td class="p-3 text-center" id="cierre-venc-${i}">-</td><td class="p-3 text-right" id="cierre-costo-${i}">-</td></tr>`).join('');
+    actualizarCostosCierre();
+    mostrarSubvistaProduccion('cierre-orden');
+}
 
-    let html = `
-        <div class="space-y-5 text-xs">
-            <p class="text-slate-500">Confirme los valores reales consumidos y producidos para cerrar la orden ${formatearIdentificador("OP", orden.id_orden_produccion)}:</p>
+function vencimientoDeProducto(idProducto, fechaFin) {
+    const r = recetaActivaDeProducto(idProducto);
+    if (!r || !fechaFin) return '';
+    const f = new Date(fechaFin + 'T00:00:00');
+    f.setDate(f.getDate() + Number(r.dias_vencimiento || 0));
+    return f.toISOString().slice(0, 10);
+}
 
-            <!-- 1. Productos -->
-            <div class="space-y-2">
-                <h5 class="font-bold text-slate-700 uppercase">1. Producción Real Obtenida</h5>
-                ${orden.detalleProductos.map((p, idx) => `
-                    <div class="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-2">
-                        <p class="font-bold text-slate-800">${p.nombre_producto}</p>
-                        <div class="grid grid-cols-2 gap-2">
-                            <div>
-                                <label class="block text-[10px] text-slate-500">Cant. Real (kg)</label>
-                                <input type="number" id="cierre-prod-cant-${idx}" value="${p.cantidad_planificada}" class="w-full border border-slate-300 rounded p-1">
-                            </div>
-                            <div>
-                                <label class="block text-[10px] text-slate-500">Vencimiento</label>
-                                <input type="date" id="cierre-prod-venc-${idx}" value="${strVenc}" class="w-full border border-slate-300 rounded p-1">
-                            </div>
-                        </div>
-                    </div>
-                `).join('')}
-            </div>
-
-            <!-- 2. Materia Prima Real -->
-            <div class="space-y-2">
-                <h5 class="font-bold text-slate-700 uppercase">2. Materia Prima Real Utilizada</h5>
-                ${orden.detalleMateriaPrima.map((mp, idx) => `
-                    <div class="flex items-center justify-between p-2 bg-slate-50 border border-slate-200 rounded-lg">
-                        <span class="font-medium text-slate-800">${mp.nombre}</span>
-                        <div class="flex items-center space-x-2">
-                            <span class="text-slate-400">(Plan: ${mp.cantidad_planificada})</span>
-                            <input type="number" id="cierre-mp-cant-${idx}" value="${mp.cantidad_planificada}" class="w-20 border border-slate-300 rounded p-1 text-center">
-                            <span class="text-slate-500">${unidadMP(mp)}</span>
-                        </div>
-                    </div>
-                `).join('')}
-            </div>
-        </div>
-    `;
-    cont.innerHTML = html;
-    modal.classList.remove('hidden');
+function actualizarCostosCierre() {
+    const o = listaOrdenesProduccion.find(x => x.id_orden_produccion === ordenEnEjecucionId);
+    const fechaFin = document.getElementById('cierre-fecha').value;
+    document.querySelectorAll('#cierre-productos .cierre-real').forEach(inp => {
+        const i = Number(inp.dataset.producto), d = o.detalle[i], real = Number(inp.value);
+        document.getElementById(`cierre-venc-${i}`).textContent = formatearFechaLatina(vencimientoDeProducto(d.id_producto, fechaFin));
+        const costo = real > 0 ? d.consumo.reduce((a, c) => a + c.cantidad_real * c.costo_unitario, 0) / real : null;
+        document.getElementById(`cierre-costo-${i}`).textContent = costo != null ? `$ ${Math.round(costo).toLocaleString()}` : '-';
+    });
 }
 
 function confirmarCierreOrden() {
-    const orden = listaOrdenesProduccion.find(o => o.id_orden_produccion === ordenEnCierreId);
-    if (!orden || orden.estado !== 'En proceso') return;
-
-    const cantidadesProductoReal = orden.detalleProductos.map((p, idx) => {
-        const campo = document.getElementById(`cierre-prod-cant-${idx}`)?.value;
-        return campo === '' || campo == null ? Number(p.cantidad_planificada) : Number(campo);
+    const o = listaOrdenesProduccion.find(x => x.id_orden_produccion === ordenEnEjecucionId);
+    if (!o || o.estado !== 'En proceso') return;
+    const fecha = document.getElementById('cierre-fecha').value, hora = document.getElementById('cierre-hora').value;
+    if (!fecha || !hora) return alert('Completá la fecha y la hora de fin.');
+    if (`${fecha} ${hora}` < `${o.fecha_inicio} ${o.hora_inicio}`) return alert('El fin no puede ser anterior al inicio.');
+    const reales = [...document.querySelectorAll('#cierre-productos .cierre-real')].map(inp => Number(inp.value));
+    if (reales.some(r => !(r >= 0) || isNaN(r))) return alert('Las cantidades producidas no pueden ser negativas.');
+    if (!reales.some(r => r > 0)) return alert('Ingresá las unidades producidas.');
+    o.detalle.forEach((d, i) => {
+        d.cantidad_producida_real = reales[i];
+        d.fecha_vencimiento = vencimientoDeProducto(d.id_producto, fecha);
+        const p = listaProductos.find(x => x.id_producto === d.id_producto);
+        if (p) p.stock_actual = +(p.stock_actual + reales[i]).toFixed(3);
     });
-    if (cantidadesProductoReal.some(cantidad => !Number.isFinite(cantidad) || cantidad <= 0)) return alert('Ingresá cantidades producidas válidas y mayores que cero.');
-    const cantidadesMateriaPrimaReal = orden.detalleMateriaPrima.map((d, idx) => {
-        const campo = document.getElementById(`cierre-mp-cant-${idx}`)?.value;
-        return campo === '' || campo == null ? Number(d.cantidad_planificada) : Number(campo);
-    });
-    if (cantidadesMateriaPrimaReal.some(cantidad => !Number.isFinite(cantidad) || cantidad < 0)) return alert('Ingresá cantidades de materia prima válidas.');
-    const faltanteAdicional = orden.detalleMateriaPrima.find((d, idx) => {
-        const adicional = cantidadesMateriaPrimaReal[idx] - Number(d.cantidad_planificada);
-        return adicional > stockDisponibleMP(d, orden.id_orden_produccion) + 0.0001;
-    });
-    if (faltanteAdicional) return alert(`No hay stock disponible de ${faltanteAdicional.nombre} para cubrir la cantidad real ingresada.`);
-
-    const stockMPAnterior = new Map(listaMateriasPrimas.map(mp => [mp.id_materia_prima, mp.stock_actual]));
-    const stockProductosAnterior = new Map(listaProductos.map(p => [p.id_producto, p.stock_actual]));
-    const detallesMPAnterior = orden.detalleMateriaPrima.map(d => d.cantidad_real);
-    const detallesProductosAnterior = orden.detalleProductos.map(p => ({ cantidad_real: p.cantidad_real, fecha_vencimiento: p.fecha_vencimiento }));
-    const fechaVencimientoAnterior = orden.fecha_vencimiento;
-    let primeraFechaVenc = null;
-    orden.detalleProductos.forEach((p, idx) => {
-        p.cantidad_real = cantidadesProductoReal[idx];
-        p.fecha_vencimiento = document.getElementById(`cierre-prod-venc-${idx}`)?.value;
-        if (!primeraFechaVenc) primeraFechaVenc = p.fecha_vencimiento;
-    });
-    orden.fecha_vencimiento = primeraFechaVenc;
-
-    // Al iniciar ya se descontó lo planificado; al cerrar se ajusta la diferencia consumida.
-    orden.detalleMateriaPrima.forEach((d, idx) => {
-        const cantReal = cantidadesMateriaPrimaReal[idx];
-        const diferencia = cantReal - d.cantidad_planificada;
-        d.cantidad_real = cantReal;
-        const mp = materiaPrimaDeItem(d);
-        if (diferencia !== 0 && mp) mp.stock_actual = +(mp.stock_actual - diferencia).toFixed(3);
-    });
-
-    // Lo producido entra al stock de productos terminados.
-    moverStockProductos(orden.detalleProductos.map(p => ({ nombre: p.nombre_producto, cantidad: p.cantidad_real })), +1);
-
-    orden.estado = 'Finalizada';
-    if (!guardarDatos()) {
-        listaMateriasPrimas.forEach(mp => { if (stockMPAnterior.has(mp.id_materia_prima)) mp.stock_actual = stockMPAnterior.get(mp.id_materia_prima); });
-        listaProductos.forEach(p => { if (stockProductosAnterior.has(p.id_producto)) p.stock_actual = stockProductosAnterior.get(p.id_producto); });
-        orden.detalleMateriaPrima.forEach((d, idx) => { d.cantidad_real = detallesMPAnterior[idx]; });
-        orden.detalleProductos.forEach((p, idx) => Object.assign(p, detallesProductosAnterior[idx]));
-        orden.fecha_vencimiento = fechaVencimientoAnterior;
-        orden.estado = 'En proceso';
-        return;
-    }
-
-    cerrarModalCierreOrden();
-    renderizarHistorialProduccion();
-    renderizarStatsProduccion();
-    if (ordenDetalleActualId) renderizarDetalleOrdenProduccion();
-    alert(`Orden ${formatearIdentificador("OP", orden.id_orden_produccion)} finalizada y cerrada exitosamente.`);
+    Object.assign(o, { estado: 'Finalizada', fecha_fin: fecha, hora_fin: hora, numero_lote: numLoteContador++ });
+    guardarDatos();
+    alert(`Orden ${idOP(o.id_orden_produccion)} finalizada con el lote LOTE-${o.numero_lote}. Se sumó la producción al stock de productos.`);
+    verDetalleOrdenProduccion(o.id_orden_produccion);
 }
 
-function cerrarModalCierreOrden() {
-    document.getElementById('modal-cierre-orden')?.classList.add('hidden');
-    ordenEnCierreId = null;
+// ==========================================
+// NOTAS DE PEDIDO DE MATERIA PRIMA
+// ==========================================
+function renderizarNotasPedido() {
+    const estado = document.getElementById('np-filtro-estado')?.value || '';
+    const notas = listaPedidosMateriaPrima.filter(n => !estado || n.estado === estado);
+    document.getElementById('tabla-notas-pedido').innerHTML = notas.length ? notas.map(n => {
+        const falt = faltantesPedidoMateriaPrima(n);
+        return `<tr class="hover:bg-slate-50 align-top">
+            <td class="px-5 py-3 font-semibold text-slate-800 whitespace-nowrap">${idNP(n.id_pedido_materia_prima)}</td>
+            <td class="px-5 py-3 whitespace-nowrap"><button type="button" onclick="verDetalleOrdenProduccion(${n.id_orden_produccion})" class="text-red-600 hover:underline">${idOP(n.id_orden_produccion)}</button></td>
+            <td class="px-5 py-3 text-slate-500 whitespace-nowrap">${formatearFechaLatina(n.fecha_emision)} ${n.hora_emision}</td>
+            <td class="px-5 py-3 text-xs text-slate-600">${n.detalle.map(d => `${nombreMateriaPrimaId(d.id_materia_prima)}: ${formatearCantidad(d.cantidad_reservada)} / ${formatearCantidad(d.cantidad_requerida)} ${unidadMateriaPrimaId(d.id_materia_prima)}`).join('<br>')}</td>
+            <td class="px-5 py-3 text-xs ${n.estado === 'Con faltantes' ? 'text-red-600 font-semibold' : 'text-slate-400'}">${n.estado === 'Con faltantes' ? falt.map(d => `${nombreMateriaPrimaId(d.id_materia_prima)}: ${formatearCantidad(d.faltante)}`).join('<br>') : '-'}</td>
+            <td class="px-5 py-3 text-center">${badgeEstadoNota(n.estado)}</td>
+            <td class="px-5 py-3 text-center whitespace-nowrap">${n.estado === 'Con faltantes' ? `<button type="button" onclick="irAComprasDesdeNota(${n.id_pedido_materia_prima})" title="Pedir presupuestos" class="p-2 rounded-lg text-blue-600 hover:bg-blue-50"><i data-lucide="shopping-basket" class="w-4 h-4"></i></button>` : ''}</td></tr>`;
+    }).join('') : '<tr><td colspan="7" class="px-5 py-8 text-center text-slate-400">No hay notas de pedido.</td></tr>';
+    if (typeof lucide !== 'undefined') lucide.createIcons();
 }
 
 // ==========================================
@@ -1292,7 +875,7 @@ function guardarProducto() {
 
 // ==========================================
 // RECETAS (Receta + detalle de ingredientes). Las Órdenes de Producción eligen sus productos entre las
-// recetas activas y calculan la MP necesaria con cantidad_por_kg de cada ingrediente.
+// recetas activas y calculan la MP necesaria con la cantidad de cada ingrediente sobre el rendimiento base.
 // ==========================================
 let ordenListadoRecetas = { campo: '', direccion: '' };
 let filtroEstadoRecetaListado = '';
@@ -1338,7 +921,7 @@ function renderizarTablaRecetas() {
     set('kpi-recetas-total', listaRecetas.length);
     set('kpi-recetas-activas', listaRecetas.filter(r => r.estado_activa).length);
     set('kpi-recetas-inactivas', listaRecetas.filter(r => !r.estado_activa).length);
-    set('kpi-recetas-por-vencer', listaRecetas.filter(r => r.estado_activa && r.fecha_vencimiento && diasHasta(r.fecha_vencimiento) <= 15 && diasHasta(r.fecha_vencimiento) >= 0).length);
+    set('kpi-recetas-por-vencer', listaProductos.filter(p => p.estado_activo && !recetaActivaDeProducto(p.id_producto)).length);
 
     const terminoNumero = normalizarTexto(document.getElementById('buscar-recetas-numero')?.value || '').trim();
     const terminoNombre = normalizarTexto(document.getElementById('buscar-recetas-nombre')?.value || '').trim();
@@ -1360,21 +943,19 @@ function renderizarTablaRecetas() {
     }
 
     if (!recetas.length) {
-        tbody.innerHTML = `<tr><td colspan="10" class="p-6 text-center text-slate-400">No se encontraron recetas con ese criterio.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="9" class="p-6 text-center text-slate-400">No se encontraron recetas con ese criterio.</td></tr>`;
     } else {
         tbody.innerHTML = recetas.map(r => {
             const idx = listaRecetas.indexOf(r);
-            const vencidaOPorVencer = r.fecha_vencimiento && diasHasta(r.fecha_vencimiento) <= 15;
             return `
             <tr class="hover:bg-slate-50 border-b border-slate-100">
                 <td class="px-6 py-3 font-semibold text-slate-500 whitespace-nowrap">${formatearIdentificador("REC", String(r.id_receta).padStart(4, '0'))}</td>
                 <td class="px-6 py-3 font-semibold text-slate-800">${r.nombre_receta}</td>
                 <td class="px-6 py-3 text-slate-600">${r.nombre_producto || '-'}</td>
                 <td class="px-6 py-3 text-center text-slate-600">v${r.version}</td>
-                <td class="px-6 py-3 text-right text-slate-600 whitespace-nowrap">${formatearCantidad(r.cantidad_a_producir)} ${unidadProductoDeReceta(r)}</td>
-                <td class="px-6 py-3 text-right text-slate-600 whitespace-nowrap">${formatearCantidad(r.rendimiento_kg)}</td>
+                <td class="px-6 py-3 text-right text-slate-600 whitespace-nowrap">${formatearCantidad(r.rendimiento_base)} ${unidadProductoDeReceta(r)}</td>
                 <td class="px-6 py-3 text-center"><button type="button" onclick="verReceta(${idx})" title="Ver detalle de materias primas" class="text-slate-600 hover:text-red-600 underline decoration-dotted underline-offset-2">${r.detalle.length}</button></td>
-                <td class="px-6 py-3 whitespace-nowrap ${vencidaOPorVencer && r.estado_activa ? 'text-amber-600 font-semibold' : 'text-slate-500'}">${formatearFechaLatina(r.fecha_vencimiento)}</td>
+                <td class="px-6 py-3 text-center text-slate-600">${r.dias_vencimiento} días</td>
                 <td class="px-6 py-3 text-center"><span class="text-xs px-2.5 py-1 rounded-full font-semibold whitespace-nowrap ${r.estado_activa ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}">${r.estado_activa ? 'Activa' : 'Inactiva'}</span></td>
                 <td class="px-6 py-3 text-center whitespace-nowrap">
                     <button type="button" onclick="verReceta(${idx})" title="Ver receta" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition"><i data-lucide="eye" class="w-4 h-4"></i></button>
@@ -1396,6 +977,7 @@ function poblarSelectProductoReceta(idSeleccionado) {
 }
 
 function actualizarUnidadProductoReceta() {
+    actualizarVersionReceta();
     const p = listaProductos.find(x => x.id_producto === parseInt(document.getElementById('rec-producto').value));
     document.getElementById('rec-unidad-producto').textContent = p ? `(${abreviaturaUnidadMedida(p.id_unidad_medida)})` : '';
 }
@@ -1423,9 +1005,8 @@ function resetFormularioReceta() {
     document.getElementById('rec-version').value = 1;
     poblarSelectProductoReceta(null);
     document.getElementById('rec-estado').value = 'true';
-    document.getElementById('rec-cantidad-a-producir').value = '';
     document.getElementById('rec-rendimiento').value = '';
-    document.getElementById('rec-vencimiento').value = '';
+    document.getElementById('rec-dias-vencimiento').value = '';
     document.getElementById('rec-procedimiento').value = '';
     poblarSelectMateriaPrimaReceta();
     document.getElementById('rec-ing-cant').value = '';
@@ -1493,9 +1074,8 @@ function editarReceta(idx) {
     document.getElementById('rec-version').value = r.version;
     poblarSelectProductoReceta(r.id_producto);
     document.getElementById('rec-estado').value = String(r.estado_activa);
-    document.getElementById('rec-cantidad-a-producir').value = r.cantidad_a_producir;
-    document.getElementById('rec-rendimiento').value = r.rendimiento_kg;
-    document.getElementById('rec-vencimiento').value = r.fecha_vencimiento || '';
+    document.getElementById('rec-rendimiento').value = r.rendimiento_base;
+    document.getElementById('rec-dias-vencimiento').value = r.dias_vencimiento;
     document.getElementById('rec-procedimiento').value = r.procedimiento;
     ingredientesRecetaActual = r.detalle.map(d => ({ id_materia_prima: d.id_materia_prima, id_unidad_medida: d.id_unidad_medida, cantidad: d.cantidad }));
     renderizarTablaIngredientesReceta();
@@ -1503,43 +1083,46 @@ function editarReceta(idx) {
     else mostrarSubvistaProduccion('registrar-receta');
 }
 
+// Una sola receta activa por producto: al guardar una receta activa, las demás del producto pasan a inactivas.
+// La versión se numera sola: una receta nueva toma la versión siguiente a la última del producto.
+function actualizarVersionReceta() {
+    if (recetaEnEdicionId) return;
+    const idProducto = parseInt(document.getElementById('rec-producto').value);
+    document.getElementById('rec-version').value = idProducto ? Math.max(0, ...listaRecetas.filter(r => r.id_producto === idProducto).map(r => r.version)) + 1 : 1;
+}
+
 function guardarReceta() {
     const nombre = document.getElementById('rec-nombre').value.trim();
-    const version = parseInt(document.getElementById('rec-version').value);
     const idProducto = parseInt(document.getElementById('rec-producto').value);
     const estadoActiva = document.getElementById('rec-estado').value === 'true';
-    const cantidadAProducir = parseFloat(document.getElementById('rec-cantidad-a-producir').value);
     const rendimiento = parseFloat(document.getElementById('rec-rendimiento').value);
-    const fechaVencimiento = document.getElementById('rec-vencimiento').value || null;
+    const diasVencimiento = parseInt(document.getElementById('rec-dias-vencimiento').value);
     const procedimiento = document.getElementById('rec-procedimiento').value.trim();
-
-    if (!nombre) return alert('Ingrese el nombre de la receta.');
-    if (!version || version < 1) return alert('Ingrese una versión válida (1 o mayor).');
-    if (!idProducto) return alert('Seleccione el producto que elabora la receta.');
-    if (!cantidadAProducir || cantidadAProducir <= 0) return alert('Ingrese la cantidad a producir.');
-    if (!rendimiento || rendimiento <= 0) return alert('Ingrese el rendimiento en kg.');
-    if (!procedimiento) return alert('Describa el procedimiento de la receta.');
-    if (!ingredientesRecetaActual.length) return alert('Agregue al menos un ingrediente.');
-    if (listaRecetas.some(r => r.id_receta !== recetaEnEdicionId && normalizarTexto(r.nombre_receta) === normalizarTexto(nombre) && r.version === version)) {
-        return alert(`Ya existe la versión ${version} de "${nombre}". Usá otro número de versión.`);
-    }
-
+    if (!nombre) return alert('Ingresá el nombre de la receta.');
+    if (!idProducto) return alert('Elegí el producto que elabora la receta.');
+    if (!rendimiento || rendimiento <= 0) return alert('Ingresá el rendimiento base.');
+    if (!(diasVencimiento > 0)) return alert('Ingresá los días de vencimiento del producto.');
+    if (!procedimiento) return alert('Describí el procedimiento de la receta.');
+    if (!ingredientesRecetaActual.length) return alert('Agregá al menos una materia prima.');
+    const otraActiva = listaRecetas.find(r => r.id_producto === idProducto && r.estado_activa && r.id_receta !== recetaEnEdicionId);
+    if (estadoActiva && otraActiva && !confirm(`El producto ya tiene activa "${otraActiva.nombre_receta}" v${otraActiva.version}. Un producto tiene una sola receta activa: ¿desactivarla?`)) return;
     const producto = listaProductos.find(p => p.id_producto === idProducto);
     let receta;
     if (recetaEnEdicionId) {
         receta = listaRecetas.find(x => x.id_receta === recetaEnEdicionId);
-        Object.assign(receta, { id_producto: idProducto, nombre_receta: nombre, nombre_producto: producto.nombre, cantidad_a_producir: cantidadAProducir, version, estado_activa: estadoActiva, procedimiento, rendimiento_kg: rendimiento, fecha_vencimiento: fechaVencimiento });
+        Object.assign(receta, { id_producto: idProducto, nombre_receta: nombre, nombre_producto: producto.nombre, estado_activa: estadoActiva, procedimiento, rendimiento_base: rendimiento, dias_vencimiento: diasVencimiento });
     } else {
-        receta = new Receta(numRecetaContador++, idProducto, nombre, producto.nombre, cantidadAProducir, version, estadoActiva, procedimiento, rendimiento, fechaVencimiento);
+        const version = Math.max(0, ...listaRecetas.filter(r => r.id_producto === idProducto).map(r => r.version)) + 1;
+        receta = new Receta(numRecetaContador++, idProducto, nombre, producto.nombre, rendimiento, version, estadoActiva, procedimiento, diasVencimiento);
         listaRecetas.push(receta);
     }
-    // Detalle_Receta: se reemplazan las líneas de esta receta por las del formulario.
+    if (estadoActiva && otraActiva) otraActiva.estado_activa = false;
     for (let i = listaDetallesReceta.length - 1; i >= 0; i--) {
         if (listaDetallesReceta[i].id_receta === receta.id_receta) listaDetallesReceta.splice(i, 1);
     }
     ingredientesRecetaActual.forEach(i => listaDetallesReceta.push(new DetalleReceta(receta.id_receta, i.id_materia_prima, i.id_unidad_medida, i.cantidad)));
     guardarDatos();
-    alert(`¡Receta "${nombre}" ${recetaEnEdicionId ? 'actualizada' : 'registrada'} con éxito!`);
+    alert(`Receta "${nombre}" v${receta.version} ${recetaEnEdicionId ? 'actualizada' : 'registrada'}.`);
     volverARecetas();
 }
 
@@ -1569,9 +1152,8 @@ function verReceta(idx) {
             <table class="w-full border-collapse">
                 <tr><td class="${celdaEtiqueta}">Nombre receta</td><td class="${celdaValor} font-semibold" colspan="3">${r.nombre_receta}</td></tr>
                 <tr><td class="${celdaEtiqueta}">Producto</td><td class="${celdaValor}">${r.nombre_producto || '-'}</td><td class="${celdaEtiqueta}">Tipo / Subtipo</td><td class="${celdaValor}">${st ? `${st.tipo} · ${st.subtipo}` : '-'}</td></tr>
-                <tr><td class="${celdaEtiqueta}">Cantidad a producir</td><td class="${celdaValor}">${formatearCantidad(r.cantidad_a_producir)} ${unidadProductoDeReceta(r)}</td><td class="${celdaEtiqueta}">Rendimiento</td><td class="${celdaValor}">${formatearCantidad(r.rendimiento_kg)} kg</td></tr>
+                <tr><td class="${celdaEtiqueta}">Rendimiento base</td><td class="${celdaValor}">${formatearCantidad(r.rendimiento_base)} ${unidadProductoDeReceta(r)}</td><td class="${celdaEtiqueta}">Días de vencimiento</td><td class="${celdaValor}">${r.dias_vencimiento} días desde el fin de la producción</td></tr>
                 <tr><td class="${celdaEtiqueta}">Versión</td><td class="${celdaValor}">v${r.version}</td><td class="${celdaEtiqueta}">Estado</td><td class="${celdaValor}">${r.estado_activa ? 'Activa' : 'Inactiva'}</td></tr>
-                <tr><td class="${celdaEtiqueta}">Fecha de vencimiento</td><td class="${celdaValor}" colspan="3">${formatearFechaLatina(r.fecha_vencimiento)}</td></tr>
             </table>
             <div class="text-center font-semibold bg-slate-100 border-y border-slate-300 py-1.5">Preparación</div>
             <table class="w-full border-collapse">

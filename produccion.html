@@ -16,223 +16,112 @@
         <main id="contenido-modulo" class="flex-1 overflow-y-auto bg-slate-50 p-8">
             <section id="sec-produccion" class="space-y-6">
 
-                <!-- PANTALLA A: HISTORIAL / LISTADO DE OP -->
+                <!-- ÓRDENES DE PRODUCCIÓN: LISTADO -->
                 <div id="vista-historial" class="space-y-6">
-                    <div class="flex justify-between items-center">
-                        <div class="flex items-center space-x-3">
-                            <div class="p-2.5 bg-orange-100 text-orange-600 rounded-xl"><i data-lucide="chef-hat" class="w-5 h-5"></i></div>
-                            <div>
-                                <h2 class="text-2xl font-bold text-slate-900">Órdenes de Producción</h2>
-                                <p class="text-sm text-slate-500">Planifique, ejecute y controle las órdenes de producción y el stock de materia prima.</p>
-                            </div>
-                        </div>
-                        <button onclick="irANuevaOrdenProduccion()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center space-x-2 shadow-sm transition">
-                            <i data-lucide="plus" class="w-4 h-4"></i>
-                            <span>Registrar Orden de Producción</span>
-                        </button>
-                    </div>
-
-                    <div id="grid-stock-materia-prima" class="grid grid-cols-2 sm:grid-cols-4 gap-4"></div>
-
-                    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-                        <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center space-x-3 shadow-sm">
-                            <div class="p-2.5 bg-indigo-100 text-indigo-600 rounded-lg"><i data-lucide="factory" class="w-5 h-5"></i></div>
-                            <div><p id="kpi-prod-total" class="text-xl font-bold text-slate-900">0</p><p class="text-xs text-slate-500">Total Órdenes</p></div>
-                        </div>
-                        <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center space-x-3 shadow-sm">
-                            <div class="p-2.5 bg-amber-100 text-amber-600 rounded-lg"><i data-lucide="clock" class="w-5 h-5"></i></div>
-                            <div><p id="kpi-prod-a-iniciar" class="text-xl font-bold text-slate-900">0</p><p class="text-xs text-slate-500">Planificadas / Faltantes</p></div>
-                        </div>
-                        <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center space-x-3 shadow-sm">
-                            <div class="p-2.5 bg-blue-100 text-blue-600 rounded-lg"><i data-lucide="chef-hat" class="w-5 h-5"></i></div>
-                            <div><p id="kpi-prod-en-proceso" class="text-xl font-bold text-slate-900">0</p><p class="text-xs text-slate-500">En proceso / Suspendidas</p></div>
-                        </div>
-                        <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center space-x-3 shadow-sm">
-                            <div class="p-2.5 bg-emerald-100 text-emerald-600 rounded-lg"><i data-lucide="check-check" class="w-5 h-5"></i></div>
-                            <div><p id="kpi-prod-finalizadas" class="text-xl font-bold text-slate-900">0</p><p class="text-xs text-slate-500">Finalizadas</p></div>
-                        </div>
-                        <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center space-x-3 shadow-sm">
-                            <div class="p-2.5 bg-slate-100 text-slate-600 rounded-lg"><i data-lucide="x-circle" class="w-5 h-5"></i></div>
-                            <div><p id="kpi-prod-canceladas" class="text-xl font-bold text-slate-900">0</p><p class="text-xs text-slate-500">Canceladas</p></div>
-                        </div>
-                        <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center space-x-3 shadow-sm">
-                            <div class="p-2.5 bg-red-100 text-red-600 rounded-lg"><i data-lucide="alert-triangle" class="w-5 h-5"></i></div>
-                            <div><p id="kpi-prod-stock-bajo" class="text-xl font-bold text-slate-900">0</p><p class="text-xs text-slate-500">Stock Bajo MP</p></div>
+                    <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
+                        <div class="flex items-center space-x-3"><div class="p-2.5 bg-blue-100 text-blue-600 rounded-xl"><i data-lucide="chef-hat" class="w-5 h-5"></i></div>
+                            <div><h2 class="text-2xl font-bold text-slate-900">Órdenes de Producción</h2><p class="text-sm text-slate-500">Varios productos por orden, con la receta activa de cada uno y su nota de pedido de materia prima.</p></div></div>
+                        <div class="flex gap-2">
+                            <button onclick="irAHashProduccion('notas-pedido')" class="bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center space-x-2"><i data-lucide="clipboard-list" class="w-4 h-4"></i><span>Notas de Pedido</span></button>
+                            <button onclick="irANuevaOrdenProduccion()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center space-x-2 shadow-sm"><i data-lucide="plus" class="w-4 h-4"></i><span>Registrar Orden</span></button>
                         </div>
                     </div>
-
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                        <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center space-x-3"><div class="p-2.5 bg-blue-100 text-blue-600 rounded-lg"><i data-lucide="layers" class="w-5 h-5"></i></div><div><p id="kpi-prod-activas" class="text-xl font-bold text-slate-900">0</p><p class="text-xs text-slate-500">Órdenes activas</p></div></div>
+                        <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center space-x-3"><div class="p-2.5 bg-red-100 text-red-600 rounded-lg"><i data-lucide="alert-triangle" class="w-5 h-5"></i></div><div><p id="kpi-prod-faltantes" class="text-xl font-bold text-slate-900">0</p><p class="text-xs text-slate-500">Con faltantes</p></div></div>
+                        <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center space-x-3"><div class="p-2.5 bg-indigo-100 text-indigo-600 rounded-lg"><i data-lucide="loader" class="w-5 h-5"></i></div><div><p id="kpi-prod-en-proceso" class="text-xl font-bold text-slate-900">0</p><p class="text-xs text-slate-500">En proceso o suspendidas</p></div></div>
+                        <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center space-x-3"><div class="p-2.5 bg-emerald-100 text-emerald-600 rounded-lg"><i data-lucide="check-circle" class="w-5 h-5"></i></div><div><p id="kpi-prod-finalizadas" class="text-xl font-bold text-slate-900">0</p><p class="text-xs text-slate-500">Finalizadas</p></div></div>
+                    </div>
+                    <div>
+                        <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Stock de materia prima (reservado y libre)</h3>
+                        <div id="grid-stock-materia-prima" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3"></div>
+                    </div>
                     <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-                        <div class="p-4 border-b border-slate-100">
-                            <h4 class="font-semibold text-slate-800 text-sm">Listado de Órdenes de Producción</h4>
+                        <div class="p-4 border-b border-slate-100 grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
+                            <div class="sm:col-span-2"><label class="block text-xs font-semibold text-slate-600 mb-1">Buscar</label><input id="prod-buscar" type="text" oninput="renderizarHistorialProduccion()" placeholder="N°, producto, lote, responsable..." class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></div>
+                            <div><label class="block text-xs font-semibold text-slate-600 mb-1">Estado</label><select id="prod-filtro-estado" onchange="renderizarHistorialProduccion()" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"><option value="">Todos</option><option>Planificada</option><option>Con faltantes</option><option>Reservada</option><option>En proceso</option><option>Suspendida</option><option>Finalizada</option><option>Cancelada</option></select></div>
+                            <div><label class="block text-xs font-semibold text-slate-600 mb-1">Desde</label><input id="prod-desde" type="date" onchange="renderizarHistorialProduccion()" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></div>
+                            <div><label class="block text-xs font-semibold text-slate-600 mb-1">Hasta</label><input id="prod-hasta" type="date" onchange="renderizarHistorialProduccion()" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></div>
                         </div>
-                        <div class="overflow-x-auto">
-                            <table class="w-full text-sm text-left">
-                                <thead class="bg-slate-50 text-xs text-slate-500 border-b border-slate-200 uppercase">
-                                    <tr>
-                                        <th class="px-6 py-3"><div class="flex items-center gap-1.5 popover-trigger"><span>N° Producción</span><button type="button" onclick="togglePopoverColumna('pop-prod-numero')" title="Buscar N° Producción" class="text-slate-400 hover:text-slate-700"><i data-lucide="search" class="w-3.5 h-3.5"></i></button><div id="pop-prod-numero" class="popover-columna hidden z-20 bg-white border border-slate-200 rounded-lg shadow-lg p-2 normal-case"><input id="buscar-prod-numero" oninput="renderizarHistorialProduccion()" class="w-36 border border-slate-300 rounded px-2 py-1 text-xs" placeholder="N° Producción"></div></div></th>
-                                        <th class="px-6 py-3"><div class="flex items-center gap-1.5 popover-trigger"><span>Empleado</span><button type="button" onclick="ordenarListadoProduccion('empleado')" title="Ordenar" class="text-slate-400 hover:text-slate-700"><i data-lucide="arrow-up-down" class="w-3.5 h-3.5"></i></button><button type="button" onclick="togglePopoverColumna('pop-prod-empleado')" title="Buscar empleado" class="text-slate-400 hover:text-slate-700"><i data-lucide="search" class="w-3.5 h-3.5"></i></button><div id="pop-prod-empleado" class="popover-columna hidden z-20 bg-white border border-slate-200 rounded-lg shadow-lg p-2 normal-case"><input id="buscar-prod-empleado" oninput="renderizarHistorialProduccion()" class="w-36 border border-slate-300 rounded px-2 py-1 text-xs" placeholder="Empleado"></div></div></th>
-                                        <th class="px-6 py-3"><div class="flex items-center gap-1.5 popover-trigger"><span>Producto</span><button type="button" onclick="ordenarListadoProduccion('producto')" title="Ordenar" class="text-slate-400 hover:text-slate-700"><i data-lucide="arrow-up-down" class="w-3.5 h-3.5"></i></button><button type="button" onclick="togglePopoverColumna('pop-prod-producto')" title="Buscar producto" class="text-slate-400 hover:text-slate-700"><i data-lucide="search" class="w-3.5 h-3.5"></i></button><div id="pop-prod-producto" class="popover-columna hidden z-20 bg-white border border-slate-200 rounded-lg shadow-lg p-2 normal-case"><input id="buscar-prod-producto" oninput="renderizarHistorialProduccion()" class="w-36 border border-slate-300 rounded px-2 py-1 text-xs" placeholder="Producto"></div></div></th>
-                                        <th class="px-6 py-3"><div class="flex items-center gap-1.5 popover-trigger"><span>Receta</span><button type="button" onclick="togglePopoverColumna('pop-prod-receta')" title="Buscar receta" class="text-slate-400 hover:text-slate-700"><i data-lucide="search" class="w-3.5 h-3.5"></i></button><div id="pop-prod-receta" class="popover-columna hidden z-20 bg-white border border-slate-200 rounded-lg shadow-lg p-2 normal-case"><input id="buscar-prod-receta" oninput="renderizarHistorialProduccion()" class="w-36 border border-slate-300 rounded px-2 py-1 text-xs" placeholder="Receta"></div></div></th>
-                                        <th class="px-6 py-3"><div class="flex items-center gap-1.5 popover-trigger"><span>Fecha de Vencimiento</span><button type="button" onclick="togglePopoverColumna('pop-prod-vencimiento')" title="Filtrar por fecha" class="text-slate-400 hover:text-slate-700"><i data-lucide="calendar-search" class="w-3.5 h-3.5"></i></button><div id="pop-prod-vencimiento" class="popover-columna hidden z-20 bg-white border border-slate-200 rounded-lg shadow-lg p-2 normal-case"><label class="block text-[11px]">Desde<input id="buscar-prod-vencimiento-desde" type="date" oninput="renderizarHistorialProduccion()" class="block border rounded px-2 py-1 text-xs"></label><label class="block text-[11px]">Hasta<input id="buscar-prod-vencimiento-hasta" type="date" oninput="renderizarHistorialProduccion()" class="block border rounded px-2 py-1 text-xs"></label></div></div></th>
-                                        <th class="px-6 py-3 text-center"><div class="flex items-center justify-center gap-1.5 popover-trigger"><span>Estado</span><button type="button" onclick="togglePopoverColumna('pop-prod-estado')" title="Filtrar por estado" class="text-slate-400 hover:text-slate-700"><i data-lucide="list-filter" class="w-3.5 h-3.5"></i></button><div id="pop-prod-estado" class="popover-columna hidden z-20 bg-white border border-slate-200 rounded-lg shadow-lg p-1 normal-case"><button type="button" onclick="elegirFiltroEstadoProduccion('')" class="block w-full text-left px-2 py-1 text-xs">Todos</button><button type="button" onclick="elegirFiltroEstadoProduccion('Planificada')" class="block w-full text-left px-2 py-1 text-xs">Planificada</button><button type="button" onclick="elegirFiltroEstadoProduccion('Con faltantes')" class="block w-full text-left px-2 py-1 text-xs">Con faltantes</button><button type="button" onclick="elegirFiltroEstadoProduccion('Reservada')" class="block w-full text-left px-2 py-1 text-xs">Reservada</button><button type="button" onclick="elegirFiltroEstadoProduccion('Cancelada')" class="block w-full text-left px-2 py-1 text-xs">Cancelada</button><button type="button" onclick="elegirFiltroEstadoProduccion('En proceso')" class="block w-full text-left px-2 py-1 text-xs">En proceso</button><button type="button" onclick="elegirFiltroEstadoProduccion('Suspendida')" class="block w-full text-left px-2 py-1 text-xs">Suspendida</button><button type="button" onclick="elegirFiltroEstadoProduccion('Finalizada')" class="block w-full text-left px-2 py-1 text-xs">Finalizada</button></div></div></th>
-                                        <th class="px-6 py-3"><div class="flex items-center gap-1.5 popover-trigger"><span>Observaciones</span><button type="button" onclick="togglePopoverColumna('pop-prod-observaciones')" title="Buscar observaciones" class="text-slate-400 hover:text-slate-700"><i data-lucide="search" class="w-3.5 h-3.5"></i></button><div id="pop-prod-observaciones" class="popover-columna hidden z-20 bg-white border border-slate-200 rounded-lg shadow-lg p-2 normal-case"><input id="buscar-prod-observaciones" oninput="renderizarHistorialProduccion()" class="w-36 border border-slate-300 rounded px-2 py-1 text-xs" placeholder="Observaciones"></div></div></th>
-                                        <th class="px-6 py-3 text-center">Acciones</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="tabla-ordenes-produccion" class="divide-y divide-slate-100"></tbody>
-                            </table>
-                        </div>
+                        <div class="overflow-x-auto"><table class="w-full text-sm text-left"><thead class="bg-slate-50 text-xs text-slate-500 border-b border-slate-200 uppercase"><tr><th class="px-5 py-3">N° Orden</th><th class="px-5 py-3">Emisión</th><th class="px-5 py-3">Productos</th><th class="px-5 py-3">Responsable</th><th class="px-5 py-3">Nota de pedido</th><th class="px-5 py-3">Lote</th><th class="px-5 py-3 text-center">Estado</th><th class="px-5 py-3 text-center">Acciones</th></tr></thead><tbody id="tabla-historial-produccion" class="divide-y divide-slate-200"></tbody></table></div>
                     </div>
                 </div>
 
-                <!-- PANTALLA B: REGISTRAR OP -->
+                <!-- REGISTRAR ORDEN DE PRODUCCIÓN -->
                 <div id="vista-nueva-orden" class="hidden space-y-6">
-                    <div class="flex items-center justify-between">
-                        <div class="flex items-center space-x-3">
-                            <div class="p-2.5 bg-red-100 text-red-600 rounded-xl"><i data-lucide="factory" class="w-5 h-5"></i></div>
-                            <div>
-                                <h2 id="titulo-nueva-orden" class="text-xl font-bold text-slate-900">Registrar Orden de Producción</h2>
-                                <p class="text-xs text-slate-500">Código: <span id="codigo-nueva-orden" class="font-semibold text-slate-600">se asigna automáticamente al registrar</span></p>
-                            </div>
-                        </div>
-                        <button type="button" onclick="volverAlHistorialProduccion()" class="text-sm font-semibold text-slate-500 hover:text-slate-700 flex items-center space-x-1">
-                            <i data-lucide="arrow-left" class="w-4 h-4"></i><span>Volver al historial</span>
-                        </button>
-                    </div>
-
-                    <div id="card-nueva-orden-produccion" class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-5">
-                        <div class="max-w-sm">
-                            <label class="block text-xs font-semibold text-slate-600 mb-1">Responsable *</label>
-                            <input type="text" id="prod-empleado" readonly class="w-full border border-slate-200 bg-slate-50 text-slate-700 rounded-lg p-2.5 text-sm font-medium outline-none cursor-not-allowed">
-                        </div>
-
-                        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-600 mb-1">Fecha inicio *</label>
-                                <input id="prod-fecha-inicio" type="date" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-600 mb-1">Hora inicio *</label>
-                                <input id="prod-hora-inicio" type="time" value="08:00" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-600 mb-1">Fecha fin *</label>
-                                <input id="prod-fecha-fin" type="date" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-600 mb-1">Hora fin *</label>
-                                <input id="prod-hora-fin" type="time" value="17:00" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none">
-                            </div>
-                        </div>
-
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-600 mb-1">Observaciones</label>
-                            <input id="prod-observaciones" type="text" placeholder="Ej: Lote programado para entrega semanal..." class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none">
-                        </div>
-
-                        <!-- SECCIÓN 1: RECETA A EJECUTAR (Orden_Producción.id_receta: una receta por orden) -->
-                        <div class="border border-slate-200 bg-slate-50/50 rounded-xl p-4 space-y-3">
-                            <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider">Sección 1 · Receta a ejecutar</h4>
-                            <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
-                                <div class="md:col-span-8">
-                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Receta *</label>
-                                    <div class="flex gap-2">
-                                        <select id="prod-receta" onchange="elegirRecetaOrdenProduccion()" class="w-full border border-slate-300 rounded-lg p-2 text-sm bg-white outline-none focus:ring-2 focus:ring-red-500"></select>
-                                        <a href="#registrar-receta" title="Registrar una receta nueva" class="shrink-0 w-10 border border-slate-300 bg-white rounded-lg text-red-600 hover:bg-red-50 flex items-center justify-center"><i data-lucide="plus" class="w-4 h-4"></i></a>
-                                    </div>
-                                    <p class="text-[11px] text-slate-400 mt-1">Solo se listan las recetas activas. Cada orden ejecuta una única receta.</p>
+                    <div class="flex items-center space-x-3"><button type="button" onclick="volverAlHistorialProduccion()" class="p-2 hover:bg-slate-200 rounded-lg text-slate-600 transition flex items-center justify-center"><i data-lucide="arrow-left" class="w-5 h-5"></i></button>
+                        <div><h2 class="text-2xl font-bold text-slate-900">Registrar Orden de Producción</h2><p class="text-sm text-slate-500">La orden nace Planificada y genera la nota de pedido de materia prima, que reserva el stock.</p></div></div>
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div class="lg:col-span-2 space-y-6">
+                            <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
+                                <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center space-x-2"><i data-lucide="package" class="w-4 h-4"></i><span>Productos a producir</span></h4>
+                                <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                                    <div class="md:col-span-7"><label class="block text-xs font-semibold text-slate-600 mb-1">Producto (con receta activa) *</label><select id="prod-producto" onchange="mostrarRecetaProductoOrden()" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></select></div>
+                                    <div class="md:col-span-4"><label class="block text-xs font-semibold text-slate-600 mb-1">Cantidad planificada *</label><input id="prod-cantidad" type="number" min="0.01" step="any" placeholder="0" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></div>
+                                    <div class="md:col-span-1"><button type="button" onclick="agregarProductoOrden()" title="Agregar" class="w-full h-[42px] bg-slate-800 text-white rounded-lg hover:bg-slate-900 flex items-center justify-center"><i data-lucide="plus" class="w-4 h-4"></i></button></div>
                                 </div>
-                                <div class="md:col-span-4">
-                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Cantidad a fabricar *</label>
-                                    <div class="flex items-center gap-2">
-                                        <input type="number" id="prod-item-cant" min="0.1" step="0.1" oninput="actualizarCantidadOrdenProduccion()" class="w-full border border-slate-300 rounded-lg p-2 text-sm bg-white outline-none focus:ring-2 focus:ring-red-500">
-                                        <span id="prod-item-unidad" class="text-xs text-slate-500 whitespace-nowrap"></span>
-                                    </div>
-                                </div>
+                                <p id="prod-receta-info" class="text-[11px] text-slate-500"></p>
+                                <table class="w-full text-sm text-left border border-slate-200 rounded-lg overflow-hidden"><thead class="bg-slate-100 text-xs text-slate-600 uppercase"><tr><th class="p-3">Producto</th><th class="p-3">Receta activa</th><th class="p-3 text-center">Cantidad</th><th class="p-3 text-center">Acción</th></tr></thead><tbody id="tabla-productos-orden" class="divide-y divide-slate-100"></tbody></table>
                             </div>
-                            <table class="w-full text-sm text-left bg-white rounded-lg overflow-hidden border border-slate-200">
-                                <thead class="bg-slate-100 text-xs text-slate-600 uppercase border-b border-slate-200">
-                                    <tr>
-                                        <th class="p-3">Producto</th>
-                                        <th class="p-3">Receta</th>
-                                        <th class="p-3 text-center">Cant. Planificada</th>
-                                        <th class="p-3 text-center">Unidad</th>
-                                        <th class="p-3 text-center">Lote proyectado</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="tabla-productos-produccion" class="divide-y divide-slate-100"></tbody>
-                            </table>
-                        </div>
-
-                        <!-- SECCIÓN 2: MATERIA PRIMA -->
-                        <div class="border border-slate-200 bg-slate-50/50 rounded-xl p-4 space-y-3">
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                                <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider">Sección 2 · Requerimiento de Materia Prima</h4>
-                                <button type="button" id="btn-generar-nota-mp" onclick="generarNotaPedidoMP()" class="hidden bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg flex items-center space-x-1.5">
-                                    <i data-lucide="send" class="w-3.5 h-3.5"></i><span>Generar Nota de Pedido de MP</span>
-                                </button>
+                            <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
+                                <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center space-x-2"><i data-lucide="wheat" class="w-4 h-4"></i><span>Materia prima requerida</span></h4>
+                                <table class="w-full text-sm text-left border border-slate-200 rounded-lg overflow-hidden"><thead class="bg-slate-100 text-xs text-slate-600 uppercase"><tr><th class="p-3">Materia prima</th><th class="p-3 text-center">Requerida</th><th class="p-3 text-center">Stock libre</th><th class="p-3 text-center">Reserva</th></tr></thead><tbody id="tabla-requerimiento-mp" class="divide-y divide-slate-100"></tbody></table>
+                                <p id="prod-aviso-faltantes" class="hidden text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">Hay faltantes: la orden quedará "Con faltantes" y la nota de pedido inicia el proceso de compras. Cuando ingrese la materia prima, se reserva y la orden pasa a "Reservada".</p>
                             </div>
-                            <table class="w-full text-sm text-left bg-white rounded-lg overflow-hidden border border-slate-200">
-                                <thead class="bg-slate-100 text-xs text-slate-600 uppercase border-b border-slate-200">
-                                    <tr>
-                                        <th class="p-3">Materia Prima</th>
-                                        <th class="p-3 text-center">Cant. Total Necesaria</th>
-                                        <th class="p-3 text-center">Stock Disponible</th>
-                                        <th class="p-3 text-center">Unidad</th>
-                                        <th class="p-3 text-center">Estado</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="tabla-detalle-materia-prima" class="divide-y divide-slate-100">
-                                    <tr><td colspan="5" class="p-4 text-center text-slate-400 text-xs">Agregue un producto a fabricar para calcular la materia prima necesaria.</td></tr>
-                                </tbody>
-                            </table>
                         </div>
-
-                        <button onclick="registrarOrdenProduccion()" class="w-full sm:w-auto bg-red-600 text-white px-6 py-2.5 rounded-lg text-sm font-semibold hover:bg-red-700 flex items-center justify-center space-x-2">
-                            <i data-lucide="save" class="w-4 h-4"></i>
-                            <span id="texto-boton-nueva-orden">Registrar Orden de Producción</span>
-                        </button>
+                        <div><div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4 sticky top-6">
+                            <div><label class="block text-xs font-semibold text-slate-600 mb-1">Responsable</label><input id="prod-empleado" type="text" readonly class="w-full border border-slate-200 rounded-lg p-2.5 text-sm bg-slate-100 text-slate-600"></div>
+                            <div><label class="block text-xs font-semibold text-slate-600 mb-1">Observaciones</label><textarea id="prod-observaciones" rows="3" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></textarea></div>
+                            <button type="button" onclick="registrarOrdenProduccion()" class="w-full bg-red-600 text-white py-3 rounded-lg text-sm font-semibold hover:bg-red-700 flex items-center justify-center space-x-2"><i data-lucide="check-circle" class="w-4 h-4"></i><span>Registrar Orden</span></button>
+                            <button type="button" onclick="volverAlHistorialProduccion()" class="w-full bg-slate-100 text-slate-600 py-2.5 rounded-lg text-sm font-semibold hover:bg-slate-200">Cancelar</button>
+                        </div></div>
                     </div>
                 </div>
 
-                <!-- PANTALLA C: DETALLE DE ORDEN -->
+                <!-- CONSULTA DE LA ORDEN -->
                 <div id="vista-detalle-orden" class="hidden space-y-6">
-                    <div class="flex items-center justify-between">
-                        <div class="flex items-center space-x-3">
-                            <div class="p-2.5 bg-blue-100 text-blue-600 rounded-xl"><i data-lucide="search" class="w-5 h-5"></i></div>
-                            <div>
-                                <h2 class="text-xl font-bold text-slate-900">Detalle de la Orden de Producción</h2>
-                                <p class="text-xs text-slate-500">Consulte el detalle, inicie la producción, cargue el avance y confirme el cierre.</p>
-                            </div>
-                        </div>
-                        <div class="flex items-center gap-4">
-                            <div id="detalle-orden-acciones"></div>
-                            <button type="button" onclick="window.print()" class="bg-slate-900 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-slate-800 flex items-center space-x-2">
-                                <i data-lucide="printer" class="w-4 h-4"></i><span>Imprimir</span>
-                            </button>
-                            <button type="button" onclick="volverDesdeDetalleOrden()" class="text-sm font-semibold text-slate-500 hover:text-slate-700 flex items-center space-x-1">
-                                <i data-lucide="arrow-left" class="w-4 h-4"></i><span>Volver al listado</span>
-                            </button>
-                        </div>
+                    <div class="flex items-center justify-between no-print">
+                        <div class="flex items-center space-x-3"><button type="button" onclick="volverDesdeDetalleOrden()" class="p-2 hover:bg-slate-200 rounded-lg text-slate-600 transition flex items-center justify-center"><i data-lucide="arrow-left" class="w-5 h-5"></i></button><h2 class="text-2xl font-bold text-slate-900">Orden de Producción</h2></div>
+                        <button onclick="window.print()" class="bg-slate-900 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-slate-800 flex items-center space-x-2"><i data-lucide="printer" class="w-4 h-4"></i><span>Imprimir</span></button>
                     </div>
-                    <div id="detalle-orden-contenido" class="max-w-3xl mx-auto bg-white border border-slate-200 p-10 rounded-xl shadow-lg space-y-6"></div>
+                    <div id="area-detalle-orden" class="max-w-4xl mx-auto bg-white border border-slate-200 p-8 rounded-xl shadow-lg space-y-6"></div>
                 </div>
 
-                <!-- MODAL CIERRE COMPLETO -->
-                <div id="modal-cierre-orden" class="hidden fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-                    <div class="bg-white rounded-xl p-6 w-full max-w-2xl space-y-5 max-h-[90vh] overflow-y-auto shadow-xl">
-                        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                            <h3 class="font-bold text-slate-900 flex items-center space-x-2">
-                                <i data-lucide="check-check" class="w-5 h-5 text-emerald-600"></i>
-                                <span>Cierre de Orden de Producción</span>
-                            </h3>
-                            <button onclick="cerrarModalCierreOrden()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+                <!-- REGISTRAR INICIO DE PRODUCCIÓN (consumo real por producto) -->
+                <div id="vista-inicio-orden" class="hidden space-y-6">
+                    <div class="flex items-center space-x-3"><button type="button" onclick="verDetalleOrdenProduccion(ordenEnEjecucionId)" class="p-2 hover:bg-slate-200 rounded-lg text-slate-600 transition flex items-center justify-center"><i data-lucide="arrow-left" class="w-5 h-5"></i></button>
+                        <div><h2 id="inicio-titulo" class="text-2xl font-bold text-slate-900">Registrar inicio</h2><p class="text-sm text-slate-500">Cargá lo que realmente se usa de cada materia prima (con mermas) para cada producto. El costo es el último precio de compra.</p></div></div>
+                    <div class="max-w-4xl bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
+                        <div class="grid grid-cols-2 gap-4 max-w-md"><div><label class="block text-xs font-semibold text-slate-600 mb-1">Fecha de inicio *</label><input id="inicio-fecha" type="date" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></div><div><label class="block text-xs font-semibold text-slate-600 mb-1">Hora de inicio *</label><input id="inicio-hora" type="time" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></div></div>
+                        <div id="inicio-consumos" class="space-y-4"></div>
+                        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                            <button type="button" onclick="verDetalleOrdenProduccion(ordenEnEjecucionId)" class="px-4 py-2.5 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-200">Cancelar</button>
+                            <button type="button" onclick="confirmarInicioOrden()" class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-lg text-sm font-semibold flex items-center gap-2"><i data-lucide="play" class="w-4 h-4"></i><span>Confirmar inicio</span></button>
                         </div>
-                        <div id="modal-cierre-contenido" class="space-y-4"></div>
-                        <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
-                            <button type="button" onclick="cerrarModalCierreOrden()" class="px-4 py-2 text-sm font-semibold text-slate-500 hover:text-slate-700">Cancelar</button>
-                            <button type="button" onclick="confirmarCierreOrden()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm transition">Confirmar Cierre</button>
+                    </div>
+                </div>
+
+                <!-- REGISTRAR CIERRE DE ORDEN DE PRODUCCIÓN -->
+                <div id="vista-cierre-orden" class="hidden space-y-6">
+                    <div class="flex items-center space-x-3"><button type="button" onclick="verDetalleOrdenProduccion(ordenEnEjecucionId)" class="p-2 hover:bg-slate-200 rounded-lg text-slate-600 transition flex items-center justify-center"><i data-lucide="arrow-left" class="w-5 h-5"></i></button>
+                        <div><h2 id="cierre-titulo" class="text-2xl font-bold text-slate-900">Registrar cierre</h2><p class="text-sm text-slate-500">Unidades buenas producidas de cada producto. Se asigna un lote único a la orden y el vencimiento sale de la receta.</p></div></div>
+                    <div class="max-w-4xl bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4"><div><label class="block text-xs font-semibold text-slate-600 mb-1">Fecha de fin *</label><input id="cierre-fecha" type="date" onchange="actualizarCostosCierre()" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></div><div><label class="block text-xs font-semibold text-slate-600 mb-1">Hora de fin *</label><input id="cierre-hora" type="time" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></div><div><label class="block text-xs font-semibold text-slate-600 mb-1">N° de lote</label><p id="cierre-lote" class="text-sm font-semibold text-slate-700 pt-2.5"></p></div></div>
+                        <table class="w-full text-sm text-left border border-slate-200 rounded-lg overflow-hidden"><thead class="bg-slate-100 text-xs text-slate-600 uppercase"><tr><th class="p-3">Producto</th><th class="p-3 text-center">Planificado</th><th class="p-3 text-center">Producido</th><th class="p-3 text-center">Vencimiento</th><th class="p-3 text-right">Costo unitario real</th></tr></thead><tbody id="cierre-productos" class="divide-y divide-slate-100"></tbody></table>
+                        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                            <button type="button" onclick="verDetalleOrdenProduccion(ordenEnEjecucionId)" class="px-4 py-2.5 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-200">Cancelar</button>
+                            <button type="button" onclick="confirmarCierreOrden()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-lg text-sm font-semibold flex items-center gap-2"><i data-lucide="check-circle" class="w-4 h-4"></i><span>Confirmar cierre</span></button>
                         </div>
+                    </div>
+                </div>
+
+                <!-- NOTAS DE PEDIDO DE MATERIA PRIMA -->
+                <div id="vista-notas-pedido" class="hidden space-y-6">
+                    <div class="flex items-center space-x-3"><button type="button" onclick="volverAlHistorialProduccion()" class="p-2 hover:bg-slate-200 rounded-lg text-slate-600 transition flex items-center justify-center"><i data-lucide="arrow-left" class="w-5 h-5"></i></button>
+                        <div><h2 class="text-2xl font-bold text-slate-900">Notas de Pedido de Materia Prima</h2><p class="text-sm text-slate-500">Una por orden de producción: lo requerido, lo disponible y lo reservado. Los faltantes inician el proceso de compras.</p></div></div>
+                    <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                        <div class="p-4 border-b border-slate-100 max-w-xs"><label class="block text-xs font-semibold text-slate-600 mb-1">Estado</label><select id="np-filtro-estado" onchange="renderizarNotasPedido()" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"><option value="">Todos</option><option>Con faltantes</option><option>Reservado</option><option>Consumido</option><option>Cancelado</option></select></div>
+                        <div class="overflow-x-auto"><table class="w-full text-sm text-left"><thead class="bg-slate-50 text-xs text-slate-500 border-b border-slate-200 uppercase"><tr><th class="px-5 py-3">N° Nota</th><th class="px-5 py-3">Orden</th><th class="px-5 py-3">Emisión</th><th class="px-5 py-3">Reservado / requerido</th><th class="px-5 py-3">Faltantes</th><th class="px-5 py-3 text-center">Estado</th><th class="px-5 py-3 text-center">Acciones</th></tr></thead><tbody id="tabla-notas-pedido" class="divide-y divide-slate-200"></tbody></table></div>
                     </div>
                 </div>
 
@@ -388,7 +277,7 @@
                         <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center space-x-3"><div class="p-2.5 bg-violet-100 text-violet-600 rounded-lg"><i data-lucide="book-open" class="w-5 h-5"></i></div><div><p id="kpi-recetas-total" class="text-xl font-bold text-slate-900">0</p><p class="text-xs text-slate-500">Total Recetas</p></div></div>
                         <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center space-x-3"><div class="p-2.5 bg-emerald-100 text-emerald-600 rounded-lg"><i data-lucide="circle-check" class="w-5 h-5"></i></div><div><p id="kpi-recetas-activas" class="text-xl font-bold text-slate-900">0</p><p class="text-xs text-slate-500">Activas</p></div></div>
                         <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center space-x-3"><div class="p-2.5 bg-slate-100 text-slate-500 rounded-lg"><i data-lucide="circle-x" class="w-5 h-5"></i></div><div><p id="kpi-recetas-inactivas" class="text-xl font-bold text-slate-900">0</p><p class="text-xs text-slate-500">Inactivas</p></div></div>
-                        <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center space-x-3"><div class="p-2.5 bg-amber-100 text-amber-600 rounded-lg"><i data-lucide="calendar-clock" class="w-5 h-5"></i></div><div><p id="kpi-recetas-por-vencer" class="text-xl font-bold text-slate-900">0</p><p class="text-xs text-slate-500">Por Vencer (15 días)</p></div></div>
+                        <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center space-x-3"><div class="p-2.5 bg-amber-100 text-amber-600 rounded-lg"><i data-lucide="calendar-clock" class="w-5 h-5"></i></div><div><p id="kpi-recetas-por-vencer" class="text-xl font-bold text-slate-900">0</p><p class="text-xs text-slate-500">Productos sin receta activa</p></div></div>
                     </div>
 
                     <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
@@ -401,10 +290,9 @@
                                         <th class="px-6 py-3"><div class="flex items-center gap-1.5 popover-trigger"><span>Nombre</span><button type="button" onclick="ordenarListadoRecetas('nombre_receta')" title="Ordenar" class="text-slate-400 hover:text-slate-700"><i data-lucide="arrow-up-down" class="w-3.5 h-3.5"></i></button><button type="button" onclick="togglePopoverColumna('pop-recetas-nombre')" title="Buscar nombre" class="text-slate-400 hover:text-slate-700"><i data-lucide="search" class="w-3.5 h-3.5"></i></button><div id="pop-recetas-nombre" class="popover-columna hidden z-20 bg-white border border-slate-200 rounded-lg shadow-lg p-2 normal-case"><input id="buscar-recetas-nombre" oninput="renderizarTablaRecetas()" class="w-36 border rounded px-2 py-1 text-xs" placeholder="Nombre"></div></div></th>
                                         <th class="px-6 py-3"><div class="flex items-center gap-1.5 popover-trigger"><span>Producto</span><button type="button" onclick="ordenarListadoRecetas('nombre_producto')" title="Ordenar" class="text-slate-400 hover:text-slate-700"><i data-lucide="arrow-up-down" class="w-3.5 h-3.5"></i></button><button type="button" onclick="togglePopoverColumna('pop-recetas-producto')" title="Buscar producto" class="text-slate-400 hover:text-slate-700"><i data-lucide="search" class="w-3.5 h-3.5"></i></button><div id="pop-recetas-producto" class="popover-columna hidden z-20 bg-white border border-slate-200 rounded-lg shadow-lg p-2 normal-case"><input id="buscar-recetas-producto" oninput="renderizarTablaRecetas()" class="w-36 border rounded px-2 py-1 text-xs" placeholder="Producto"></div></div></th>
                                         <th class="px-6 py-3 text-center"><div class="flex items-center justify-center gap-1.5 popover-trigger"><span>Versión</span><button type="button" onclick="ordenarListadoRecetas('version')" title="Ordenar" class="text-slate-400 hover:text-slate-700"><i data-lucide="arrow-up-down" class="w-3.5 h-3.5"></i></button></div></th>
-                                        <th class="px-6 py-3 text-right">Cant. a Producir</th>
-                                        <th class="px-6 py-3 text-right">Rendimiento (kg)</th>
+                                        <th class="px-6 py-3 text-right">Rendimiento base</th>
                                         <th class="px-6 py-3 text-center">Ingredientes</th>
-                                        <th class="px-6 py-3">Vencimiento</th>
+                                        <th class="px-6 py-3 text-center">Días de vencimiento</th>
                                         <th class="px-6 py-3 text-center"><div class="flex items-center justify-center gap-1.5 popover-trigger"><span>Estado</span><button type="button" onclick="togglePopoverColumna('pop-recetas-estado')" title="Filtrar por estado" class="text-slate-400 hover:text-slate-700"><i data-lucide="list-filter" class="w-3.5 h-3.5"></i></button><div id="pop-recetas-estado" class="popover-columna hidden z-20 bg-white border border-slate-200 rounded-lg shadow-lg p-1 normal-case"><button type="button" onclick="elegirFiltroEstadoReceta('')" class="block w-full text-left px-2 py-1 text-xs">Todas</button><button type="button" onclick="elegirFiltroEstadoReceta('activa')" class="block w-full text-left px-2 py-1 text-xs">Activa</button><button type="button" onclick="elegirFiltroEstadoReceta('inactiva')" class="block w-full text-left px-2 py-1 text-xs">Inactiva</button></div></div></th>
                                         <th class="px-6 py-3 text-center">Acciones</th>
                                     </tr>
@@ -437,7 +325,7 @@
                                 </div>
                                 <div>
                                     <label class="block text-xs font-semibold text-slate-600 mb-1">Versión *</label>
-                                    <input id="rec-version" type="number" min="1" step="1" value="1" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none">
+                                    <input id="rec-version" type="number" value="1" readonly class="w-full border border-slate-200 rounded-lg p-2.5 text-sm bg-slate-100 text-slate-600">
                                 </div>
                                 <div class="md:col-span-2">
                                     <label class="block text-xs font-semibold text-slate-600 mb-1">Producto *</label>
@@ -451,16 +339,14 @@
                                     </select>
                                 </div>
                                 <div>
-                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Cantidad a Producir * <span id="rec-unidad-producto" class="font-normal text-slate-400"></span></label>
-                                    <input id="rec-cantidad-a-producir" type="number" min="0" step="any" placeholder="0" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none">
-                                </div>
-                                <div>
-                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Rendimiento (kg) *</label>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Rendimiento base * <span id="rec-unidad-producto" class="font-normal text-slate-400"></span></label>
                                     <input id="rec-rendimiento" type="number" min="0" step="any" placeholder="0" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none">
+                                    <p class="text-[11px] text-slate-400 mt-1">Cantidad de producto que rinde la receta: la orden escala las materias primas sobre este valor.</p>
                                 </div>
                                 <div>
-                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Fecha de Vencimiento</label>
-                                    <input id="rec-vencimiento" type="date" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none">
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Días de vencimiento *</label>
+                                    <input id="rec-dias-vencimiento" type="number" min="1" step="1" placeholder="Ej: 15" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none">
+                                    <p class="text-[11px] text-slate-400 mt-1">El vencimiento del lote es la fecha de fin de la producción más estos días.</p>
                                 </div>
                                 <div class="md:col-span-3">
                                     <label class="block text-xs font-semibold text-slate-600 mb-1">Procedimiento *</label>
