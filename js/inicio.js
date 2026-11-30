@@ -29,7 +29,7 @@ const CATALOGO_ACCESOS_INICIO = [
     { id: 'proveedores-ver', modulo: 'proveedores', nombre: 'Ver Proveedores', descripcion: 'Listado completo de proveedores.', icono: 'warehouse', color: 'indigo', href: 'proveedores.html', porDefecto: false },
     { id: 'empleados-ver', modulo: 'empleados', nombre: 'Ver Empleados', descripcion: 'Nómina completa del personal.', icono: 'id-card', color: 'rose', href: 'empleados.html', porDefecto: false },
     { id: 'produccion-stock', modulo: 'compras', nombre: 'Stock de Materia Prima', descripcion: 'Ver existencias disponibles.', icono: 'boxes', color: 'blue', href: 'compras.html#materias-primas', porDefecto: false },
-    { id: 'mantenimiento-maquinaria', modulo: 'mantenimiento', nombre: 'Ver Maquinaria', descripcion: 'Estado de las máquinas de la fábrica.', icono: 'cog', color: 'violet', href: 'mantenimiento.html', porDefecto: false },
+    { id: 'mantenimiento-maquinaria', modulo: 'mantenimiento', nombre: 'Ver Maquinaria', descripcion: 'Máquinas de la fábrica y sus mantenimientos.', icono: 'cog', color: 'violet', href: 'mantenimiento.html#maquinaria', porDefecto: false },
     { id: 'compras-ver', modulo: 'compras', nombre: 'Ver Órdenes de Compra', descripcion: 'Historial de compras a proveedores.', icono: 'shopping-basket', color: 'emerald', href: 'compras.html#ordenes-compra', porDefecto: false },
     { id: 'tienda-online', modulo: null, nombre: 'Ir a la Tienda Online', descripcion: 'Abrir la tienda para clientes.', icono: 'external-link', color: 'slate', href: 'tienda-online.html', target: '_blank', porDefecto: false }
 ];

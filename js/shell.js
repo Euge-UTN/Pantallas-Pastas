@@ -62,10 +62,12 @@ const MODULOS = [
         { id: 'historial', nombre: 'Órdenes de Producción', icono: 'layout-dashboard' },
         { id: 'productos', nombre: 'Productos', icono: 'package' },
         { id: 'recetas', nombre: 'Recetas', icono: 'book-open' },
-        { id: 'maquinaria', nombre: 'Maquinarias', icono: 'cog' }
+        { id: 'notas-pedido', nombre: 'Notas de Pedido', icono: 'clipboard-list' }
     ] },
     { id: 'mantenimiento', nombre: 'Mantenimiento', icono: 'wrench', grupo: 'Módulo', submenu: [
-        { id: 'historial', nombre: 'Órdenes de Mantenimiento', icono: 'layout-dashboard' }
+        { id: 'historial', nombre: 'Órdenes de Mantenimiento', icono: 'layout-dashboard' },
+        { id: 'maquinaria', nombre: 'Maquinaria', icono: 'cog' },
+        { id: 'presupuestos-maquinaria', nombre: 'Reemplazo de Maquinaria', icono: 'file-text' }
     ] },
     { id: 'tablas', nombre: 'Tablas paramétricas', icono: 'building-2', grupo: 'Módulo' }
 ];
@@ -225,7 +227,7 @@ function togglePasswordInterno(btnEl) {
 function buscarUsuarioInterno(usuario, password) {
     const puestosConIngreso = ['Administrador', 'Vendedor', 'Encargado de producción'];
     let empleados = null;
-    try { empleados = (JSON.parse(sessionStorage.getItem('fabricaPastasDB_v5_3') || 'null') || {}).empleados; } catch (e) { empleados = null; }
+    try { empleados = (JSON.parse(sessionStorage.getItem('fabricaPastasDB_v5_4') || 'null') || {}).empleados; } catch (e) { empleados = null; }
     if (!Array.isArray(empleados)) return USUARIOS_INTERNOS.find(u => u.usuario === usuario && u.password === password) || null;
     const emp = empleados.find(e => (e.usuario || '') === usuario && e.contrasena === password && e.estado_activo !== false && puestosConIngreso.includes(e.cargo));
     return emp ? { usuario, rol: emp.cargo, nombre: `${emp.nombre} ${emp.apellido}`.trim(), inicial: (emp.nombre || '?')[0].toUpperCase() } : null;

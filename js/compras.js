@@ -6,7 +6,7 @@
 
 const SUBVISTAS_COMPRAS = ['presupuestos-proveedor', 'registrar-presupuesto-proveedor', 'presupuesto-proveedor-detalle',
     'ordenes-compra', 'registrar-orden-compra', 'detalle-orden-compra', 'remitos', 'registrar-remito', 'detalle-remito',
-    'comprobantes-compra', 'registrar-comprobante-compra-proveedor', 'comprobantes-pago', 'registrar-comprobante-pago-proveedor',
+    'comprobantes-compra', 'comprobantes-pago', 'registrar-comprobante-pago-proveedor',
     'comprobante-proveedor-detalle', 'materias-primas', 'registrar-materia-prima'];
 
 function mostrarSubvistaCompras(subvista) {
@@ -29,7 +29,6 @@ function irASubvistaDesdeHashCompras() {
         'remitos': () => { renderizarTablaRemitos(); return 'remitos'; },
         'registrar-remito': () => { prepararFormularioRemito(); return 'registrar-remito'; },
         'comprobantes-compra': () => { renderizarComprobantesCompra(); return 'comprobantes-compra'; },
-        'registrar-comprobante-compra': () => { prepararFormularioComprobanteMaquinaria(); return 'registrar-comprobante-compra-proveedor'; },
         'comprobantes-pago': () => { renderizarComprobantesPago(); return 'comprobantes-pago'; },
         'registrar-comprobante-pago': () => { prepararFormularioPagoProveedor(); return 'registrar-comprobante-pago-proveedor'; },
         'materias-primas': () => { renderizarTablaMateriasPrimas(); return 'materias-primas'; },
@@ -129,7 +128,7 @@ function guardarProveedorDesdeCompras() {
 }
 
 // ==========================================
-// PRESUPUESTOS DE PROVEEDOR (Factory Method: un mismo registro crea el de materia prima o el de maquinaria)
+// PRESUPUESTOS DE PROVEEDOR DE MATERIA PRIMA (el de maquinaria se registra en Mantenimiento; Factory Method)
 // ==========================================
 let volverAOrdenCompraTrasPresupuesto = false;
 
@@ -145,19 +144,14 @@ function prepararFormularioPresupuestoProveedor() {
     const notas = notasPedidoConFaltantes();
     document.getElementById('pp-form-nota').innerHTML = `<option value="">${notas.length ? 'Elegí la nota de pedido' : 'No hay notas de pedido con faltantes'}</option>` +
         notas.map(p => `<option value="${p.id_pedido_materia_prima}">${idNotaPedido(p.id_pedido_materia_prima)} · ${formatearIdentificador('OP', p.id_orden_produccion)} · ${fechaCompras(p.fecha_emision)}</option>`).join('');
-    document.getElementById('pp-form-orden-mant').innerHTML = '<option value="">Elegí la orden de mantenimiento</option>' +
-        listaOrdenesMantenimiento.map(o => `<option value="${o.id_orden_mantenimiento}">${formatearIdentificador('OM', o.id_orden_mantenimiento)} · ${(o.detalle || []).map(d => d.nombre_maquinaria).join(', ')}</option>`).join('');
     poblarProveedoresPresupuesto();
-    document.getElementById('pp-form-destino').value = 'Materia Prima';
     document.getElementById('pp-form-fecha-emision').value = hoyISO();
     document.getElementById('pp-form-hora-emision').value = horaAhora();
     ['pp-form-fecha-vencimiento', 'pp-form-condicion-entrega', 'pp-form-monto'].forEach(id => document.getElementById(id).value = '');
     limpiarArchivoCompras('pp-form');
-    // Contextos: nota de pedido generada en Producción u orden de mantenimiento con un equipo irreparable.
+    // Contexto: nota de pedido generada en Producción.
     const idNota = Number(sessionStorage.getItem('notaPedidoMPId')) || 0;
-    const idMant = Number(sessionStorage.getItem('presupuestoMaquinariaContexto')) || 0;
-    sessionStorage.removeItem('notaPedidoMPId'); sessionStorage.removeItem('presupuestoMaquinariaContexto');
-    if (idMant) { document.getElementById('pp-form-destino').value = 'Maquinaria'; document.getElementById('pp-form-orden-mant').value = idMant; }
+    sessionStorage.removeItem('notaPedidoMPId');
     if (idNota) document.getElementById('pp-form-nota').value = idNota;
     actualizarDestinoPresupuestoProveedor();
 }
@@ -170,12 +164,7 @@ function poblarProveedoresPresupuesto() {
     select.value = actual;
 }
 
-function actualizarDestinoPresupuestoProveedor() {
-    const esMP = valor('pp-form-destino') === 'Materia Prima';
-    document.getElementById('wrap-pp-nota').classList.toggle('hidden', !esMP);
-    document.getElementById('wrap-pp-orden-mant').classList.toggle('hidden', esMP);
-    mostrarFaltantesNotaPresupuesto();
-}
+function actualizarDestinoPresupuestoProveedor() { mostrarFaltantesNotaPresupuesto(); }
 
 // Muestra los faltantes de la nota y sugiere los proveedores de esas materias primas (MateriaPrimaProveedor).
 function mostrarFaltantesNotaPresupuesto() {
@@ -203,12 +192,11 @@ function guardarPresupuestoProveedor() {
     const destino = valor('pp-form-destino');
     const proveedor = listaProveedores.find(p => p.numero_documento === valor('pp-form-proveedor'));
     const idNota = Number(valor('pp-form-nota')) || null;
-    const idMant = Number(valor('pp-form-orden-mant')) || null;
+    const idMant = null;
     const fechaEmision = valor('pp-form-fecha-emision'), horaEmision = valor('pp-form-hora-emision'), fechaVencimiento = valor('pp-form-fecha-vencimiento');
     const condicion = valor('pp-form-condicion-entrega').trim();
     const monto = Number(valor('pp-form-monto'));
     if (destino === 'Materia Prima' && !idNota) return alert('Elegí la nota de pedido de materia prima.');
-    if (destino === 'Maquinaria' && !idMant) return alert('Elegí la orden de mantenimiento.');
     if (!proveedor) return alert('Elegí el proveedor.');
     if (!fechaEmision || !horaEmision) return alert('Completá la fecha y la hora de emisión del presupuesto.');
     if (!fechaVencimiento || fechaVencimiento < fechaEmision) return alert('La fecha de vencimiento debe ser igual o posterior a la de emisión.');
@@ -230,25 +218,24 @@ function guardarPresupuestoProveedor() {
 
 function renderizarTablaPresupuestosProveedor() {
     const tbody = document.getElementById('tabla-presupuestos-proveedor');
+    const presupuestosMP = listaPresupuestosProveedor.filter(p => p.destino === 'Materia Prima');
     const set = (id, n) => document.getElementById(id).textContent = n;
-    set('kpi-pp-pendientes', listaPresupuestosProveedor.filter(p => estadoPresupuestoProveedor(p) === 'Pendiente').length);
-    set('kpi-pp-seleccionados', listaPresupuestosProveedor.filter(p => p.estado === 'Seleccionado' && p.destino === 'Materia Prima' && !listaOrdenesCompra.some(o => o.id_presupuesto_proveedor === p.id_presupuesto_proveedor)).length);
-    set('kpi-pp-vencidos', listaPresupuestosProveedor.filter(p => estadoPresupuestoProveedor(p) === 'Vencido').length);
-    set('kpi-pp-total', listaPresupuestosProveedor.length);
-    const termino = textoBuscado('pp'), estado = valor('pp-estado'), destino = valor('pp-destino');
-    const filas = listaPresupuestosProveedor.filter(p =>
+    set('kpi-pp-pendientes', presupuestosMP.filter(p => estadoPresupuestoProveedor(p) === 'Pendiente').length);
+    set('kpi-pp-seleccionados', presupuestosMP.filter(p => p.estado === 'Seleccionado' && p.destino === 'Materia Prima' && !listaOrdenesCompra.some(o => o.id_presupuesto_proveedor === p.id_presupuesto_proveedor)).length);
+    set('kpi-pp-vencidos', presupuestosMP.filter(p => estadoPresupuestoProveedor(p) === 'Vencido').length);
+    set('kpi-pp-total', presupuestosMP.length);
+    const termino = textoBuscado('pp'), estado = valor('pp-estado');
+    const filas = presupuestosMP.filter(p =>
         (!termino || normalizarTexto(`${idPresupuestoProveedor(p.id_presupuesto_proveedor)} ${p.id_presupuesto_proveedor} ${p.proveedor} ${origenPresupuestoTexto(p)}`).includes(termino)) &&
-        (!estado || estadoPresupuestoProveedor(p) === estado) && (!destino || p.destino === destino) && enRango('pp', p.fecha_emision));
+        (!estado || estadoPresupuestoProveedor(p) === estado) && enRango('pp', p.fecha_emision));
     tbody.innerHTML = filas.length ? filas.map(p => {
         const estadoVisible = estadoPresupuestoProveedor(p);
         const tieneOC = listaOrdenesCompra.some(o => o.id_presupuesto_proveedor === p.id_presupuesto_proveedor);
-        const tieneCC = listaComprobantesCompraProveedor.some(c => c.id_presupuesto_proveedor === p.id_presupuesto_proveedor && !c.es_anulado);
         const acciones = [botonAccion(`verPresupuestoProveedor(${p.id_presupuesto_proveedor})`, 'eye', 'Ver presupuesto'),
             p.archivo ? botonAccion(`abrirArchivoAdjunto(listaPresupuestosProveedor.find(x => x.id_presupuesto_proveedor === ${p.id_presupuesto_proveedor}).archivo)`, 'paperclip', 'Ver archivo') : ''];
         if (estadoVisible === 'Pendiente') acciones.push(botonAccion(`seleccionarPresupuestoProveedor(${p.id_presupuesto_proveedor})`, 'check-circle', 'Seleccionar', 'text-emerald-600 hover:bg-emerald-50'));
         if (p.estado === 'Pendiente') acciones.push(botonAccion(`descartarPresupuestoProveedor(${p.id_presupuesto_proveedor})`, 'x-circle', 'Descartar', 'text-red-600 hover:bg-red-50'));
         if (p.estado === 'Seleccionado' && p.destino === 'Materia Prima' && !tieneOC) acciones.push(botonAccion(`irARegistrarOrdenCompra(${p.id_presupuesto_proveedor})`, 'shopping-basket', 'Registrar orden de compra', 'text-blue-600 hover:bg-blue-50'));
-        if (p.estado === 'Seleccionado' && p.destino === 'Maquinaria' && !tieneCC) acciones.push(botonAccion(`irARegistrarComprobanteCompraMaquinaria(${p.id_presupuesto_proveedor})`, 'receipt', 'Registrar comprobante de compra', 'text-blue-600 hover:bg-blue-50'));
         return `<tr class="hover:bg-slate-50">
             <td class="px-5 py-3 font-semibold text-slate-800 whitespace-nowrap">${idPresupuestoProveedor(p.id_presupuesto_proveedor)}</td>
             <td class="px-5 py-3 text-slate-600 whitespace-nowrap">${origenPresupuestoTexto(p)}</td>
@@ -659,56 +646,11 @@ function verDetalleRemito(id) {
 }
 
 // ==========================================
-// COMPROBANTES DE COMPRA (materia prima: con la recepción; maquinaria: del presupuesto elegido)
+// COMPROBANTES DE COMPRA DE MATERIA PRIMA (se cargan con la recepción)
 // ==========================================
-let presupuestoComprobantePrecargado = null;
 let origenDetalleComprobante = 'compra';
 
-function irARegistrarComprobanteCompraMaquinaria(idPresupuesto = null) { presupuestoComprobantePrecargado = idPresupuesto; irAHashCompras('registrar-comprobante-compra'); }
 function volverAComprobantes(tipo) { irAHashCompras(tipo === 'pago' ? 'comprobantes-pago' : 'comprobantes-compra'); }
-
-function presupuestosMaquinariaSinComprobante() {
-    return listaPresupuestosProveedor.filter(p => p.destino === 'Maquinaria' && p.estado === 'Seleccionado' && !listaComprobantesCompraProveedor.some(c => c.id_presupuesto_proveedor === p.id_presupuesto_proveedor && !c.es_anulado));
-}
-
-function prepararFormularioComprobanteMaquinaria() {
-    const disponibles = presupuestosMaquinariaSinComprobante();
-    document.getElementById('ccm-presupuesto').innerHTML = `<option value="">${disponibles.length ? 'Elegí el presupuesto' : 'No hay presupuestos de maquinaria seleccionados sin comprobante'}</option>` +
-        disponibles.map(p => `<option value="${p.id_presupuesto_proveedor}">${idPresupuestoProveedor(p.id_presupuesto_proveedor)} · ${p.proveedor} · ${pesos(p.monto_total)}</option>`).join('');
-    ['ccm-numero', 'ccm-subtotal', 'ccm-total'].forEach(id => document.getElementById(id).value = '');
-    document.getElementById('ccm-fecha').value = hoyISO();
-    document.getElementById('ccm-hora').value = horaAhora();
-    limpiarArchivoCompras('ccm');
-    document.getElementById('ccm-presupuesto').value = presupuestoComprobantePrecargado || '';
-    presupuestoComprobantePrecargado = null;
-    mostrarPresupuestoComprobanteMaquinaria();
-}
-
-function mostrarPresupuestoComprobanteMaquinaria() {
-    const p = listaPresupuestosProveedor.find(x => x.id_presupuesto_proveedor === Number(valor('ccm-presupuesto')));
-    const ficha = document.getElementById('ccm-ficha');
-    ficha.innerHTML = p ? `${fichaProveedorHTML(p.proveedorObj)}<p>${origenPresupuestoTexto(p)} · presupuestado ${pesos(p.monto_total)}</p>` : '';
-    ficha.classList.toggle('hidden', !p);
-    if (p) { document.getElementById('ccm-total').value = p.monto_total; document.getElementById('ccm-subtotal').value = Math.round(p.monto_total / 1.21); }
-}
-
-function guardarComprobanteCompraMaquinaria() {
-    const p = listaPresupuestosProveedor.find(x => x.id_presupuesto_proveedor === Number(valor('ccm-presupuesto')));
-    const subtotal = Number(valor('ccm-subtotal')), total = Number(valor('ccm-total'));
-    if (!p) return alert('Elegí el presupuesto de maquinaria seleccionado.');
-    if (!valor('ccm-numero').trim()) return alert('Ingresá el número de comprobante.');
-    if (!valor('ccm-fecha') || !valor('ccm-hora')) return alert('Completá la fecha y la hora de emisión.');
-    if (!(subtotal > 0) || !(total >= subtotal)) return alert('El total debe ser mayor o igual al subtotal.');
-    if (!archivosCompras['ccm']) return alert('Adjuntá el comprobante de compra.');
-    listaComprobantesCompraProveedor.unshift({
-        id: numComprobanteCompraProveedorContador++, destino: 'Maquinaria', id_orden_compra_proveedor: null, id_presupuesto_proveedor: p.id_presupuesto_proveedor,
-        numero_comprobante: valor('ccm-numero').trim(), fecha_emision: valor('ccm-fecha'), hora_emision: valor('ccm-hora'),
-        es_anulado: false, subtotal, total, archivo: archivosCompras['ccm']
-    });
-    guardarDatos();
-    alert('Comprobante de compra de maquinaria registrado.');
-    volverAComprobantes('compra');
-}
 
 function proveedorDeComprobanteCompra(c) {
     if (c.destino === 'Maquinaria') return listaPresupuestosProveedor.find(p => p.id_presupuesto_proveedor === c.id_presupuesto_proveedor)?.proveedor || '-';
@@ -718,7 +660,7 @@ const origenComprobanteCompra = c => c.destino === 'Maquinaria' ? `Maquinaria ·
 
 function renderizarComprobantesCompra() {
     const termino = textoBuscado('cc');
-    const filas = listaComprobantesCompraProveedor.filter(c => (!termino || normalizarTexto(`${c.numero_comprobante} ${proveedorDeComprobanteCompra(c)} ${origenComprobanteCompra(c)}`).includes(termino)) && enRango('cc', c.fecha_emision));
+    const filas = listaComprobantesCompraProveedor.filter(c => c.destino === 'Materia Prima' && (!termino || normalizarTexto(`${c.numero_comprobante} ${proveedorDeComprobanteCompra(c)} ${origenComprobanteCompra(c)}`).includes(termino)) && enRango('cc', c.fecha_emision));
     document.getElementById('tabla-comprobantes-compra').innerHTML = filas.length ? filas.map(c => `<tr class="hover:bg-slate-50">
         <td class="px-5 py-3 font-semibold text-slate-800 whitespace-nowrap">${c.numero_comprobante}</td>
         <td class="px-5 py-3 text-slate-600 whitespace-nowrap">${origenComprobanteCompra(c)}</td>

@@ -16,12 +16,12 @@
         <main id="contenido-modulo" class="flex-1 overflow-y-auto bg-slate-50 p-8">
             <section id="sec-compras" class="space-y-6">
 
-                <!-- VISTA: PRESUPUESTOS DE PROVEEDOR (materia prima o maquinaria; sin detalle: archivo, monto total y condición de entrega) -->
+                <!-- VISTA: PRESUPUESTOS DE PROVEEDOR DE MATERIA PRIMA (sin detalle: archivo, monto total y condición de entrega) -->
                 <div id="vista-presupuestos-proveedor" class="space-y-6 hidden">
                     <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
                         <div class="flex items-center space-x-3">
                             <div class="p-2.5 bg-blue-100 text-blue-600 rounded-xl"><i data-lucide="file-text" class="w-5 h-5"></i></div>
-                            <div><h2 class="text-2xl font-bold text-slate-900">Presupuestos de Proveedor</h2><p class="text-sm text-slate-500">Cotizaciones recibidas para una nota de pedido de materia prima o para reemplazar una máquina.</p></div>
+                            <div><h2 class="text-2xl font-bold text-slate-900">Presupuestos de Proveedor</h2><p class="text-sm text-slate-500">Cotizaciones de materia prima recibidas para una nota de pedido.</p></div>
                         </div>
                         <button onclick="irARegistrarPresupuestoProveedor()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center space-x-2 shadow-sm transition"><i data-lucide="plus" class="w-4 h-4"></i><span>Registrar Presupuesto</span></button>
                     </div>
@@ -38,7 +38,6 @@
                             <div><label class="block text-xs font-semibold text-slate-600 mb-1">Desde</label><input id="pp-desde" type="date" onchange="renderizarTablaPresupuestosProveedor()" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></div>
                             <div><label class="block text-xs font-semibold text-slate-600 mb-1">Hasta</label><input id="pp-hasta" type="date" onchange="renderizarTablaPresupuestosProveedor()" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></div>
                         </div>
-                        <div class="px-4 pb-3 flex gap-3"><select id="pp-destino" onchange="renderizarTablaPresupuestosProveedor()" class="border border-slate-300 rounded-lg p-2 text-sm"><option value="">Materia prima y maquinaria</option><option>Materia Prima</option><option>Maquinaria</option></select></div>
                         <div class="overflow-x-auto"><table class="w-full text-sm text-left"><thead class="bg-slate-50 text-xs text-slate-500 border-b border-slate-200 uppercase"><tr><th class="px-5 py-3">N°</th><th class="px-5 py-3">Origen</th><th class="px-5 py-3">Proveedor</th><th class="px-5 py-3">Emisión</th><th class="px-5 py-3">Vencimiento</th><th class="px-5 py-3">Condición de entrega</th><th class="px-5 py-3 text-right">Monto total</th><th class="px-5 py-3 text-center">Estado</th><th class="px-5 py-3 text-center">Acciones</th></tr></thead><tbody id="tabla-presupuestos-proveedor" class="divide-y divide-slate-200"></tbody></table></div>
                     </div>
                 </div>
@@ -52,11 +51,10 @@
                     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                         <div class="lg:col-span-2 space-y-6">
                             <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
-                                <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center space-x-2"><i data-lucide="git-branch" class="w-4 h-4"></i><span>Origen del presupuesto</span></h4>
+                                <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center space-x-2"><i data-lucide="git-branch" class="w-4 h-4"></i><span>Nota de pedido de materia prima</span></h4>
                                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Destino *</label><select id="pp-form-destino" onchange="actualizarDestinoPresupuestoProveedor()" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"><option value="Materia Prima">Materia prima (nota de pedido)</option><option value="Maquinaria">Maquinaria (orden de mantenimiento)</option></select></div>
+                                    <input id="pp-form-destino" type="hidden" value="Materia Prima">
                                     <div id="wrap-pp-nota"><label class="block text-xs font-semibold text-slate-600 mb-1">Nota de pedido de materia prima *</label><select id="pp-form-nota" onchange="mostrarFaltantesNotaPresupuesto()" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></select></div>
-                                    <div id="wrap-pp-orden-mant" class="hidden"><label class="block text-xs font-semibold text-slate-600 mb-1">Orden de mantenimiento *</label><select id="pp-form-orden-mant" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></select></div>
                                 </div>
                                 <div id="pp-form-faltantes" class="hidden bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs text-slate-600"></div>
                             </div>
@@ -259,9 +257,9 @@
                     <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
                         <div class="flex items-center space-x-3">
                             <div class="p-2.5 bg-blue-100 text-blue-600 rounded-xl"><i data-lucide="receipt" class="w-5 h-5"></i></div>
-                            <div><h2 class="text-2xl font-bold text-slate-900">Comprobantes de Compra</h2><p class="text-sm text-slate-500">Facturas de los proveedores: de materia prima (se cargan con la recepción) y de maquinaria (vinculadas al presupuesto elegido).</p></div>
+                            <div><h2 class="text-2xl font-bold text-slate-900">Comprobantes de Compra</h2><p class="text-sm text-slate-500">Facturas de materia prima de los proveedores: se cargan junto con la recepción.</p></div>
                         </div>
-                        <button onclick="irARegistrarComprobanteCompraMaquinaria()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center space-x-2 shadow-sm transition"><i data-lucide="plus" class="w-4 h-4"></i><span>Registrar Comprobante de Maquinaria</span></button>
+                        
                     </div>
                     <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
                         <div class="p-4 border-b border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
@@ -271,30 +269,6 @@
                             <div><label class="block text-xs font-semibold text-slate-600 mb-1">Hasta</label><input id="cc-hasta" type="date" onchange="renderizarComprobantesCompra()" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></div>
                         </div>
                         <div class="overflow-x-auto"><table class="w-full text-sm text-left"><thead class="bg-slate-50 text-xs text-slate-500 border-b border-slate-200 uppercase"><tr><th class="px-5 py-3">N° Comprobante</th><th class="px-5 py-3">Origen</th><th class="px-5 py-3">Proveedor</th><th class="px-5 py-3">Emisión</th><th class="px-5 py-3 text-right">Subtotal</th><th class="px-5 py-3 text-right">Total</th><th class="px-5 py-3 text-center">Estado</th><th class="px-5 py-3 text-center">Acciones</th></tr></thead><tbody id="tabla-comprobantes-compra" class="divide-y divide-slate-200"></tbody></table></div>
-                    </div>
-                </div>
-
-                <!-- VISTA: REGISTRAR COMPROBANTE DE COMPRA DE MAQUINARIA -->
-                <div id="vista-registrar-comprobante-compra-proveedor" class="space-y-6 hidden">
-                    <div class="flex items-center space-x-3">
-                        <button type="button" onclick="volverAComprobantes('compra')" class="p-2 hover:bg-slate-200 rounded-lg text-slate-600 transition flex items-center justify-center"><i data-lucide="arrow-left" class="w-5 h-5"></i></button>
-                        <div><h2 class="text-2xl font-bold text-slate-900">Registrar Comprobante de Compra de Maquinaria</h2><p class="text-sm text-slate-500">Factura del equipo nuevo, vinculada al presupuesto de maquinaria seleccionado.</p></div>
-                    </div>
-                    <div class="max-w-3xl bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
-                        <div><label class="block text-xs font-semibold text-slate-600 mb-1">Presupuesto de maquinaria seleccionado *</label><select id="ccm-presupuesto" onchange="mostrarPresupuestoComprobanteMaquinaria()" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></select></div>
-                        <div id="ccm-ficha" class="hidden bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs text-slate-600"></div>
-                        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
-                            <div class="md:col-span-2"><label class="block text-xs font-semibold text-slate-600 mb-1">N° de comprobante *</label><input id="ccm-numero" type="text" placeholder="Ej: A-0003-00000112" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></div>
-                            <div><label class="block text-xs font-semibold text-slate-600 mb-1">Fecha de emisión *</label><input id="ccm-fecha" type="date" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></div>
-                            <div><label class="block text-xs font-semibold text-slate-600 mb-1">Hora de emisión *</label><input id="ccm-hora" type="time" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></div>
-                            <div class="md:col-span-2"><label class="block text-xs font-semibold text-slate-600 mb-1">Subtotal *</label><input id="ccm-subtotal" type="number" min="0" step="any" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></div>
-                            <div class="md:col-span-2"><label class="block text-xs font-semibold text-slate-600 mb-1">Total *</label><input id="ccm-total" type="number" min="0" step="any" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></div>
-                        </div>
-                        <div><label class="block text-xs font-semibold text-slate-600 mb-1">Comprobante de compra (PDF) *</label><input id="ccm-archivo" type="file" accept="application/pdf,image/*" onchange="elegirArchivoCompras('ccm', this)" class="w-full text-sm text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-slate-100 file:text-slate-700 file:font-semibold"><p id="ccm-archivo-nombre" class="text-[11px] text-slate-400 mt-1">Ningún archivo seleccionado.</p></div>
-                        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
-                            <button type="button" onclick="volverAComprobantes('compra')" class="px-4 py-2.5 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-200">Cancelar</button>
-                            <button type="button" onclick="guardarComprobanteCompraMaquinaria()" class="bg-red-600 hover:bg-red-700 text-white px-5 py-2.5 rounded-lg text-sm font-semibold flex items-center gap-2"><i data-lucide="save" class="w-4 h-4"></i><span>Guardar</span></button>
-                        </div>
                     </div>
                 </div>
 

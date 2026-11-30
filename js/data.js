@@ -680,13 +680,16 @@ function nombreMarca(id_marca) {
     return m ? m.nombre : '-';
 }
 
+// Maquinaria: sin estado operativo ni unidad de tiempo; estado_activa es la baja lógica y marcas = MarcaMaquinaria.
 class Maquinaria {
-    constructor(id_maquinaria, nombre, descripcion, fecha_adquisicion, id_unidad_tiempo, estado, id_marca, modelo) {
-        this.id_maquinaria = id_maquinaria; this.nombre = nombre; this.descripcion = descripcion;
-        this.fecha_adquisicion = fecha_adquisicion; this.id_unidad_tiempo = id_unidad_tiempo; this.estado = estado || 'Operativa';
-        this.id_marca = id_marca || null; this.modelo = modelo || '';
+    constructor(id_maquinaria, nombre, descripcion, fecha_adquisicion, modelo, estado_activa, marcas) {
+        this.id_maquinaria = id_maquinaria; this.nombre = nombre; this.descripcion = descripcion || '';
+        this.fecha_adquisicion = fecha_adquisicion; this.modelo = modelo || '';
+        this.estado_activa = estado_activa === undefined ? true : !!estado_activa;
+        this.marcas = Array.isArray(marcas) ? marcas : (marcas ? [marcas] : []);
     }
 }
+const nombresMarcasMaquinaria = m => (m.marcas || []).map(nombreMarca).join(', ') || '-';
 
 // ---------- Producción: catálogos de Producto y Materia Prima (propios del módulo, independientes de los
 // catálogos simplificados que ya usan Ventas para vender y Compras/Producción para la lógica de stock) ----------
@@ -762,11 +765,6 @@ const COLOR_ESTADO_ORDEN_PRODUCCION = {
 };
 
 // ---------- Mantenimiento: estados de Orden de Mantenimiento (según diagrama de estados del TP) ----------
-const ESTADOS_ORDEN_MANTENIMIENTO = ['Pendiente', 'En proceso', 'Suspendida', 'Finalizada', 'Cancelada'];
-const COLOR_ESTADO_ORDEN_MANTENIMIENTO = {
-    'Pendiente': 'bg-amber-100 text-amber-800', 'En proceso': 'bg-blue-100 text-blue-800',
-    'Suspendida': 'bg-orange-100 text-orange-800', 'Finalizada': 'bg-emerald-100 text-emerald-800', 'Cancelada': 'bg-red-100 text-red-700'
-};
 
 // Badge de categoría de cliente: el pill principal lleva solo la categoría (Minorista/Mayorista);
 // Evento y Donación se muestran aparte como íconos chicos con tooltip, para que nunca desborden la columna.
@@ -1290,7 +1288,7 @@ function pedidosConSaldo(cliente = null) {
 // navegador. Al cerrar el navegador/pestaña los datos de prueba se
 // descartan y la próxima sesión vuelve a arrancar con los datos semilla.
 // ==========================================
-const CLAVE_ALMACENAMIENTO = 'fabricaPastasDB_v5_3';
+const CLAVE_ALMACENAMIENTO = 'fabricaPastasDB_v5_4';
 
 function crearPDFComprobanteEjemplo(nombre, proveedor, fecha, total) {
     const limpiar = texto => String(texto).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7E]/g, '?').replace(/[\\()]/g, '\\$&');
@@ -1337,10 +1335,11 @@ function crearDatosIniciales() {
         new Proveedor('Natalia', 'Pereyra', 'CUIT', '30778899001', dbCalles[2], '340', '0341-455-7788', 'ventas@lacteossanta.com', 'Responsable Inscripto', 'Lácteos y Quesos', 'Lácteos Santa Rosa S.R.L.', '2020-11-12', '3 días hábiles', true),
         new Proveedor('Diego', 'Ibarra', 'CUIT', '30445566778', dbCalles[0], '78', '02392-442211', 'contacto@embalajesnorte.com', 'Monotributo', 'Embalajes y Packaging', 'Embalajes del Norte', '2023-04-02', '7 días hábiles', true),
         new Proveedor('Sofía', 'Molina', 'CUIT', '30667788990', dbCalles[4], '910', '0351-478-2233', 'pedidos@condimentoscba.com', 'Responsable Inscripto', 'Condimentos y Especias', 'Condimentos Córdoba S.A.', '2019-08-25', '4 días hábiles', false),
-        new Proveedor('Ramiro', 'Suárez', 'CUIT', '30889900112', dbCalles[1], '560', '011-4890-3344', 'logistica@transpastas.com', 'Responsable Inscripto', 'Logística y Transporte', 'TransPastas Logística', '2022-06-30', '1 día hábil', true)
+        new Proveedor('Ramiro', 'Suárez', 'CUIT', '30889900112', dbCalles[1], '560', '011-4890-3344', 'logistica@transpastas.com', 'Responsable Inscripto', 'Logística y Transporte', 'TransPastas Logística', '2022-06-30', '1 día hábil', true),
+        new Proveedor('Hernán', 'Vidal', 'CUIT', '30712233445', dbCalles[2], '1500', '0341-462-9900', 'ventas@equipamientosur.com', 'Responsable Inscripto', 'Maquinaria para alimentos', 'Equipamientos Gastronómicos del Sur', '2023-09-12', '10 días hábiles', true)
     ];
     // Condición de pago y pago anticipado (Proveedor del diagrama de clases).
-    [['30 días', false], ['Contado', true], ['15 días', false], ['Contado', false], ['30 días', false], ['Contado', true]]
+    [['30 días', false], ['Contado', true], ['15 días', false], ['Contado', false], ['30 días', false], ['Contado', true], ['50% anticipo y saldo a 30 días', false]]
         .forEach(([condicion, anticipado], i) => Object.assign(proveedores[i], { condicion_pago: condicion, exige_pago_anticipado: anticipado }));
     const empleados = [
         new Empleado('Carlos', 'Gómez', 'CUIL', '20334455669', '1988-05-14', dbCalles[0], '1234', '(02392) 15-443322', 'cgomez@pastas.com', 'EMP-0001', 'Encargado de producción', '2021-03-15', 450000, '2021-03-10', 'Mañana'),
@@ -1357,10 +1356,10 @@ function crearDatosIniciales() {
     );
     [[0, 'produccion'], [6, 'admin'], [7, 'vendedor']].forEach(([i, usuario]) => Object.assign(empleados[i], { usuario, contrasena: '1234' }));
     const maquinaria = [
-        new Maquinaria(1, 'Sobadora Industrial', 'Laminadora de masa para pastas secas y rellenas', '2019-03-10', 'Horas', 'Operativa', 1, 'IM-450'),
-        new Maquinaria(2, 'Envasadora al Vacío', 'Envasado de productos frescos para conservación', '2021-07-22', 'Turnos', 'Operativa', 2, 'VMS-25'),
-        new Maquinaria(3, 'Amasadora Doble Brazo', 'Amasado de grandes volúmenes de masa', '2017-11-05', 'Horas', 'En reparación', 3, 'DB-120'),
-        new Maquinaria(4, 'Cortadora de Ravioles', 'Formado y corte de pastas rellenas', '2022-04-18', 'Turnos', 'Operativa', 4, 'RV-300')
+        new Maquinaria(1, 'Sobadora Industrial', 'Laminadora de masa para pastas secas y rellenas', '2019-03-10', 'IM-450', true, [1]),
+        new Maquinaria(2, 'Envasadora al Vacío', 'Envasado de productos frescos para conservación', '2021-07-22', 'VMS-25', true, [2]),
+        new Maquinaria(3, 'Amasadora Doble Brazo', 'Amasado de grandes volúmenes de masa', '2017-11-05', 'DB-120', true, [3]),
+        new Maquinaria(4, 'Cortadora de Ravioles', 'Formado y corte de pastas rellenas', '2022-04-18', 'RV-300', true, [4])
     ];
     const productos = [
         new Producto(1, 1, 1, 'Fideos Frescos al Huevo', 'Pasta fresca laminada, lista para cocinar.', 2600, 42, 15, true),
@@ -1774,27 +1773,34 @@ function crearDatosIniciales() {
     ];
 
     // Órdenes de Mantenimiento: datos de prueba cubriendo los 5 estados del diagrama de estados del TP.
+    // Órdenes de mantenimiento (sin estados): se registra el mantenimiento realizado, con cada máquina intervenida
+    // (DetalleOrdenMantenimiento) y, si es preventivo, la fecha del próximo mantenimiento.
+    const om = (id, tipo, empleado, emision, horaEmision, detalle, proximo = '', horaProximo = '', observaciones = '') => {
+        const d = detalle.map(([id_maquinaria, fi, hi, ff, hf, tareas]) => ({ id_maquinaria, fecha_inicio: fi, hora_inicio: hi, fecha_fin: ff, hora_fin: hf, tareas_realizadas: tareas }));
+        const inicio = d.map(x => `${x.fecha_inicio} ${x.hora_inicio}`).sort()[0].split(' ');
+        const fin = d.map(x => `${x.fecha_fin} ${x.hora_fin}`).sort().at(-1).split(' ');
+        return { id_orden_mantenimiento: id, id_tipo_mantenimiento: tipo, id_empleado: empleado, fecha_emision: emision, hora_emision: horaEmision,
+            fecha_inicio: inicio[0], hora_inicio: inicio[1], fecha_fin: fin[0], hora_fin: fin[1],
+            fecha_proximo_mantenimiento: proximo, hora_proximo_mantenimiento: horaProximo, observaciones, detalle: d };
+    };
     const ordenesMantenimiento = [
-        { id_orden_mantenimiento: 5, id_tipo_mantenimiento: 'Preventivo', id_empleado: 'Laura Rodríguez',
-          fecha_emision: '2026-09-15', estado: 'Cancelada', observaciones: 'Se canceló por falta de disponibilidad de la línea.',
-          detalle: [{ id_maquinaria: 1, nombre_maquinaria: 'Sobadora Industrial', fecha_inicio: '2026-09-15', hora_inicio: '08:00', fecha_fin: '', hora_fin: '', tareas_realizadas: 'Mantenimiento programado' }] },
-
-        { id_orden_mantenimiento: 4, id_tipo_mantenimiento: 'Correctivo', id_empleado: 'Carlos Gómez',
-          fecha_emision: '2026-09-20', estado: 'Suspendida', observaciones: 'Se espera repuesto importado.',
-          detalle: [{ id_maquinaria: 4, nombre_maquinaria: 'Cortadora de Ravioles', fecha_inicio: '2026-09-20', hora_inicio: '09:30', fecha_fin: '', hora_fin: '', tareas_realizadas: 'Cambio de cuchillas de corte' }] },
-
-        { id_orden_mantenimiento: 3, id_tipo_mantenimiento: 'Preventivo', id_empleado: 'Laura Rodríguez',
-          fecha_emision: '2026-10-05', estado: 'Pendiente', observaciones: '',
-          detalle: [{ id_maquinaria: 2, nombre_maquinaria: 'Envasadora al Vacío', fecha_inicio: '2026-10-09', hora_inicio: '08:00', fecha_fin: '', hora_fin: '', tareas_realizadas: 'Revisión de sellado y bomba de vacío' }] },
-
-        { id_orden_mantenimiento: 2, id_tipo_mantenimiento: 'Correctivo', id_empleado: 'Carlos Gómez',
-          fecha_emision: '2026-10-03', estado: 'En proceso', observaciones: 'La máquina quedó fuera de servicio hasta finalizar.',
-          detalle: [{ id_maquinaria: 3, nombre_maquinaria: 'Amasadora Doble Brazo', fecha_inicio: '2026-10-03', hora_inicio: '09:00', fecha_fin: '', hora_fin: '', tareas_realizadas: 'Reemplazo de motor reductor' }] },
-
-        { id_orden_mantenimiento: 1, id_tipo_mantenimiento: 'Preventivo', id_empleado: 'Carlos Gómez',
-          fecha_emision: '2026-10-01', estado: 'Finalizada', observaciones: '',
-          detalle: [{ id_maquinaria: 1, nombre_maquinaria: 'Sobadora Industrial', fecha_inicio: '2026-10-01', hora_inicio: '08:00', fecha_fin: '2026-10-01', hora_fin: '10:00', tareas_realizadas: 'Lubricación y ajuste de rodillos' }] }
+        om(5, 'Correctivo', 'Carlos Gómez', '2026-11-12', '14:00', [[3, '2026-11-12', '09:00', '2026-11-12', '13:30', 'Diagnóstico de falla del motor reductor: no tiene reparación. Se piden presupuestos de un equipo nuevo.']], '', '', 'Equipo irreparable.'),
+        om(4, 'Preventivo', 'Carlos Gómez', '2026-11-03', '12:00', [[2, '2026-11-03', '08:00', '2026-11-03', '11:00', 'Cambio de sellos y limpieza de la bomba de vacío'], [4, '2026-11-03', '09:00', '2026-11-03', '10:30', 'Afilado de cuchillas y ajuste de moldes']], '2027-02-03', '08:00'),
+        om(3, 'Correctivo', 'Laura Rodríguez', '2026-10-20', '16:00', [[4, '2026-10-20', '09:30', '2026-10-20', '15:00', 'Reemplazo del rodillo dentado']]),
+        om(2, 'Preventivo', 'Carlos Gómez', '2026-10-09', '11:00', [[2, '2026-10-09', '08:00', '2026-10-09', '10:30', 'Revisión general y lubricación']], '2027-01-09', '08:00'),
+        om(1, 'Preventivo', 'Carlos Gómez', '2026-10-01', '10:15', [[1, '2026-10-01', '08:00', '2026-10-01', '10:00', 'Lubricación y ajuste de rodillos']], '2026-12-10', '08:00')
     ];
+    // Presupuesto de maquinaria (equipo irreparable de la orden 5) y comprobante de compra del elegido.
+    presupuestosProveedor.push(
+        { id_presupuesto_proveedor: 9, destino: 'Maquinaria', id_pedido_materia_prima: null, id_orden_mantenimiento: 5, proveedorObj: proveedores[6], proveedor: proveedores[6].nombreMostrado, estado: 'Seleccionado',
+          fecha_emision: '2026-11-14', hora_emision: '10:00', fecha_vencimiento: '2026-12-14', condicion_entrega: 'Entrega e instalación en 10 días hábiles', monto_total: 4200000,
+          archivo: crearPDFComprobanteEjemplo('PRESUPUESTO-0009.pdf', proveedores[6].nombreMostrado, '2026-11-14', 4200000) },
+        { id_presupuesto_proveedor: 8, destino: 'Maquinaria', id_pedido_materia_prima: null, id_orden_mantenimiento: 5, proveedorObj: proveedores[6], proveedor: proveedores[6].nombreMostrado, estado: 'Descartado',
+          fecha_emision: '2026-11-13', hora_emision: '16:00', fecha_vencimiento: '2026-12-13', condicion_entrega: 'Entrega en 30 días', monto_total: 3650000,
+          archivo: crearPDFComprobanteEjemplo('PRESUPUESTO-0008.pdf', proveedores[6].nombreMostrado, '2026-11-13', 3650000) });
+    comprobantesCompraProveedor.push({ id: 4, destino: 'Maquinaria', id_orden_compra_proveedor: null, id_presupuesto_proveedor: 9, numero_comprobante: 'A-0005-00000318',
+        fecha_emision: '2026-11-25', hora_emision: '11:00', es_anulado: false, subtotal: Math.round(4200000 / 1.21), total: 4200000,
+        archivo: crearPDFComprobanteEjemplo('FACTURA-A-0005-00000318.pdf', proveedores[6].nombreMostrado, '2026-11-25', 4200000) });
 
     return {
         clientes, proveedores, empleados, maquinaria, productos, materiasPrimas, recetas, detallesReceta, pedidos, comprobantesVenta, comprobantesPago, comprobantesDevolucionCliente, ordenesReposicionCliente,
@@ -1803,8 +1809,8 @@ function crearDatosIniciales() {
         cajaDiaria: 0,
         contadores: {
             recibo: 1, ordenCompra: 106, lote: 8, pedido: 1053, empleado: 9, maquinaria: 5, ordenMant: 6, ordenProduccion: 9,
-            comprobanteVenta: contadorComprobanteVenta, comprobantePago: contadorComprobantePago, comprobanteDevolucionCliente: 2, ordenReposicionCliente: 2, presupuesto: 8, presupuestoProveedor: 8,
-            comprobanteCompraProveedor: 4, comprobantePagoProveedor: 3, pedidoMateriaPrima: 9, remito: 4, remitoCliente: contadorRemitoCliente,
+            comprobanteVenta: contadorComprobanteVenta, comprobantePago: contadorComprobantePago, comprobanteDevolucionCliente: 2, ordenReposicionCliente: 2, presupuesto: 8, presupuestoProveedor: 10,
+            comprobanteCompraProveedor: 5, comprobantePagoProveedor: 3, pedidoMateriaPrima: 9, remito: 4, remitoCliente: contadorRemitoCliente,
             producto: productos.length + 1, materiaPrima: materiasPrimas.length + 1, receta: recetas.length + 1
         }
     };
