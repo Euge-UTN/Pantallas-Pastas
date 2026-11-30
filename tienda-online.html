@@ -596,18 +596,19 @@ class Cliente extends Persona {
         this.id_cliente = id_cliente;
         this.usuario = usuario;
         this.password = password;
+        this.tipo_cliente = opts.tipo_cliente || 'Minorista';
+        this.razon_social = opts.razon_social || '';
         this.tiene_cuenta_corriente = opts.tiene_cuenta_corriente || false;
         this.limite_credito = opts.limite_credito || 0;
-        this.saldo_actual = opts.saldo_actual || 0;
-        this.tiene_deuda_vencida = opts.tiene_deuda_vencida || false;
         this.porcentaje_bonificacion = opts.porcentaje_bonificacion || 0;
     }
 }
 
 class Producto {
-    constructor(id_producto, nombre, tipo_producto, unidad_medida, precio_unitario, descripcion, icono){
+    constructor(id_producto, nombre, tipo_producto, unidad_medida, precio_unitario, descripcion, icono, stock_actual=50){
         this.id_producto=id_producto; this.nombre=nombre; this.tipo_producto=tipo_producto;
         this.unidad_medida=unidad_medida; this.precio_unitario=precio_unitario; this.descripcion=descripcion; this.icono=icono;
+        this.stock_actual=stock_actual;
     }
 }
 
@@ -623,7 +624,7 @@ const catalogo = [
     new Producto(1,'Ravioles de Ricotta y Verdura','Pastas Rellenas','kg',3500,'Ravioles caseros rellenos de ricotta fresca y espinaca.','imagenes/ravioles.jfif'),
     new Producto(2,'Sorrentinos de Jamón y Queso','Pastas Rellenas','kg',4200,'Sorrentinos rellenos de jamón cocido y queso cremoso.','imagenes/sorrentino.jfif'),
     new Producto(3,'Capeletis de Pollo y Verdura','Pastas Rellenas','kg',3900,'Capeletis rellenos de pollo braseado y verdura salteada.','imagenes/capeletti.jfif'),
-    new Producto(4,'Tallarines al Huevo','Pastas Secas','kg',2800,'Tallarines frescos elaborados con huevo de campo.','imagenes/tallarines.jfif'),
+    new Producto(4,'Tallarines al Huevo','Pastas Secas','kg',2800,'Tallarines secos elaborados con huevo de campo.','imagenes/tallarines.jfif'),
     new Producto(5,'Ñoquis de Papa','Pastas Secas','kg',3000,'Ñoquis caseros de papa, suaves y livianos.','imagenes/noquis.jfif'),
     new Producto(6,'Fideos Caseros Cortados','Pastas Secas','kg',2600,'Fideos cortados a mano, ideales para salsas espesas.','imagenes/fideos.jfif'),
     new Producto(7,'Salsa Fileto en Pote','Salsas','un (500g)',1200,'Salsa de tomate clásica a fuego lento.','imagenes/salsa.jfif'),
@@ -633,17 +634,40 @@ const catalogo = [
 
 const clientesRegistrados = [
     new Cliente(1,'Juan','Pérez','DNI','30123456','11-5555-1234','jperez@gmail.com','Consumidor Final',dbCalles[0],'450','jperez@gmail.com','1234',
-        { tiene_cuenta_corriente:false, limite_credito:0, saldo_actual:0, tiene_deuda_vencida:false, porcentaje_bonificacion:0 }),
+        { tipo_cliente:'Minorista', tiene_cuenta_corriente:false, limite_credito:0, porcentaje_bonificacion:0 }),
+    new Cliente(2,'Mónica','Sosa','CUIT','30712345678','02392-15-778899','compras@donmosa.com','Responsable Inscripto',dbCalles[1],'820','compras@donmosa.com','1234',
+        { tipo_cliente:'Mayorista', razon_social:'Restaurante Don Mosa', tiene_cuenta_corriente:true, limite_credito:200000, porcentaje_bonificacion:15 }),
 ];
+// Estados de la orden de pedido (diagrama de estados): Pendiente, Confirmada, En preparación, Despachado, Entregado, Cancelada.
+const ESTADOS_EDITABLES = ['Pendiente','Confirmada'];
 
 let clienteActual = null;
 let carrito = []; 
 let misPedidos = []; 
 let misComprobantesPago = [];
 
-let contadorCliente = 2;
+let contadorCliente = 3;
 let contadorPedido = 1043;
-let contadorPago = 1;
+let contadorPago = 2;
+let contadorComprobanteVenta = 1;
+let misComprobantesVenta = [];
+
+// Historial de ejemplo del cliente mayorista: un pedido a cuenta corriente ya entregado, con un pago parcial.
+misPedidos.push({ id_orden_pedido_cliente: 1042, id_cliente: 2, tipo_pedido: 'Venta mayorista', es_cuenta_corriente: true,
+    fecha_emision: '2026-11-10', hora_emision: '10:00', fecha_pedido: '2026-11-10', hora_pedido: '10:00', fecha_entrega: '2026-11-13',
+    modalidad_entrega: 'Envío a domicilio', direccion_entrega: 'Calle 9 de Julio 820', medio_pago: 'Cuenta Corriente', estado: 'Entregado',
+    detalle: [{ producto: catalogo[0], cantidad: 10, precio_unitario: 2975, subtotal: 29750 }], total: 29750 });
+misComprobantesPago.push({ id_comprobante_pago_cliente: 1, id_orden_pedido_cliente: 1042, id_cliente: 2, medio_pago: 'Transferencia Bancaria', importe: 10000, fecha_pago: '2026-11-20T12:00:00' });
+
+// Saldo y deuda: se calculan (no se guardan) con los pedidos a cuenta corriente y los pagos imputados a cada pedido.
+function pagadoPedido(p){ return misComprobantesPago.filter(c=>c.id_orden_pedido_cliente===p.id_orden_pedido_cliente).reduce((a,c)=>a+c.importe,0); }
+function saldoPedido(p){ return p.estado==='Cancelada' ? 0 : Math.max(0, p.total - pagadoPedido(p)); }
+function pedidosCuentaCorriente(c){ return misPedidos.filter(p=>p.id_cliente===c.id_cliente && p.es_cuenta_corriente && p.estado!=='Cancelada'); }
+function deudaCliente(c){ return pedidosCuentaCorriente(c).reduce((a,p)=>a+saldoPedido(p),0); }
+function tieneDeudaVencida(c){
+    const hace30 = new Date(Date.now() - 30*86400000).toISOString().slice(0,10);
+    return pedidosCuentaCorriente(c).some(p=>['Despachado','Entregado'].includes(p.estado) && p.fecha_entrega < hace30 && saldoPedido(p)>0);
+}
 
 let datosEntrega = {};
 let medioPagoSeleccionado = null;
@@ -896,6 +920,7 @@ function cerrarModalProducto(){
 function agregarAlCarritoDesdeModal(idProducto, cantidad){
     const producto = catalogo.find(p=>p.id_producto===idProducto);
     const existente = carrito.find(i=>i.producto.id_producto===idProducto);
+    if((existente?existente.cantidad:0) + cantidad > producto.stock_actual){ toast(`No hay stock suficiente de ${producto.nombre} (disponible: ${producto.stock_actual}).`,'error'); return; }
     if(existente) existente.cantidad += cantidad;
     else carrito.push({ producto, cantidad: cantidad });
     
@@ -910,6 +935,7 @@ function agregarAlCarritoDesdeModal(idProducto, cantidad){
 function agregarAlCarrito(idProducto){
     const producto = catalogo.find(p=>p.id_producto===idProducto);
     const existente = carrito.find(i=>i.producto.id_producto===idProducto);
+    if((existente?existente.cantidad:0) + 1 > producto.stock_actual){ toast(`No hay stock suficiente de ${producto.nombre} (disponible: ${producto.stock_actual}).`,'error'); return; }
     if(existente) existente.cantidad += 1;
     else carrito.push({ producto, cantidad:1 });
     renderCarrito();
@@ -919,6 +945,7 @@ function agregarAlCarrito(idProducto){
 function cambiarCantidadCarrito(idProducto, delta){
     const item = carrito.find(i=>i.producto.id_producto===idProducto);
     if(!item) return;
+    if(delta>0 && item.cantidad + delta > item.producto.stock_actual){ toast(`No hay stock suficiente de ${item.producto.nombre}.`,'error'); return; }
     item.cantidad += delta;
     if(item.cantidad<=0) carrito = carrito.filter(i=>i.producto.id_producto!==idProducto);
     renderCarrito();
@@ -1189,6 +1216,8 @@ function confirmarPasoEntrega(){
     const fecha = document.getElementById('fecha-entrega').value;
 
     if(!fecha){ toast('Indicá una fecha de entrega o retiro.','error'); return; }
+    if(fecha < new Date().toISOString().slice(0,10)){ toast('La fecha de entrega no puede ser anterior a hoy.','error'); return; }
+    if(clienteActual.tipo_cliente==='Mayorista' && (new Date(fecha+'T00:00:00') - new Date())/3600000 < 48){ toast('Los pedidos mayoristas se cargan con al menos 48 h de anticipación.','error'); return; }
 
     let direccionCalculada = 'Retiro en local';
     if(modalidad === 'Envío a domicilio'){
@@ -1250,8 +1279,14 @@ function seleccionarMedioPago(medio, btnEl){
 
 function confirmarPedido(){
     if(!clienteActual){ return; }
-    if(clienteActual.tiene_deuda_vencida){ toast('No se pueden generar nuevos pedidos con deuda vencida. Regularice en Mi Cuenta.','error'); return; }
+    if(tieneDeudaVencida(clienteActual)){ toast('No se pueden generar nuevos pedidos con deuda vencida. Regularizá en Mi Cuenta.','error'); return; }
     if(!medioPagoSeleccionado){ toast('Seleccioná un medio de pago.','error'); return; }
+    const total = calcularTotalesCarrito().total;
+    if(medioPagoSeleccionado==='Cuenta Corriente' && deudaCliente(clienteActual) + total > clienteActual.limite_credito){
+        toast(`El pedido supera el límite de crédito (deuda actual $ ${deudaCliente(clienteActual).toLocaleString()} de $ ${clienteActual.limite_credito.toLocaleString()}).`,'error'); return;
+    }
+    const sinStock = carrito.find(i=>i.cantidad > i.producto.stock_actual);
+    if(sinStock){ toast(`No hay stock suficiente de ${sinStock.producto.nombre}.`,'error'); return; }
     if(!document.getElementById('check-terminos').checked){ toast('Debés confirmar los datos del pedido.','error'); return; }
 
     abrirModalConfirmacion();
@@ -1297,10 +1332,14 @@ function finalizarOrdenPedido(){
 
     const totales = calcularTotalesCarrito();
     const idOrden = contadorPedido++;
+    const ahora = new Date();
     const orden = {
         id_orden_pedido_cliente: idOrden,
         id_cliente: clienteActual.id_cliente,
-        fecha_pedido: new Date().toISOString(),
+        tipo_pedido: clienteActual.tipo_cliente==='Mayorista' ? 'Venta mayorista' : 'Venta de mostrador',
+        es_cuenta_corriente: medioPagoSeleccionado==='Cuenta Corriente',
+        fecha_emision: ahora.toISOString().slice(0,10), hora_emision: ahora.toTimeString().slice(0,5),
+        fecha_pedido: ahora.toISOString().slice(0,10), hora_pedido: ahora.toTimeString().slice(0,5),
         fecha_entrega: datosEntrega.fecha,
         modalidad_entrega: datosEntrega.modalidad,
         direccion_entrega: datosEntrega.direccion,
@@ -1310,10 +1349,9 @@ function finalizarOrdenPedido(){
         total: totales.total
     };
     misPedidos.push(orden);
-
-    if(medioPagoSeleccionado==='Cuenta Corriente'){
-        clienteActual.saldo_actual += totales.total;
-    }
+    // Al confirmar el pedido se emite el comprobante de venta (Facade: confirmaPedido -> ComprobanteVentaCliente.emitir).
+    orden.id_comprobante_venta = contadorComprobanteVenta++;
+    misComprobantesVenta.push({ id_comprobante_venta_cliente: orden.id_comprobante_venta, id_orden_pedido_cliente: idOrden, fecha_emision: orden.fecha_emision, total: orden.total });
 
     mostrarConfirmacion(orden);
     carrito = []; renderCarrito();
@@ -1328,7 +1366,7 @@ function mostrarConfirmacion(doc){
     doc.detalle.forEach(d=>{
         tbody.innerHTML += `<tr class="border-b border-slate-100"><td class="py-2.5">${d.producto.nombre}</td><td class="py-2.5 text-center">${d.cantidad}</td><td class="py-2.5 text-right">$ ${d.precio_unitario.toLocaleString(undefined,{maximumFractionDigits:0})}</td><td class="py-2.5 text-right font-semibold">$ ${d.subtotal.toLocaleString(undefined,{maximumFractionDigits:0})}</td></tr>`;
     });
-    document.getElementById('confirm-totales').innerHTML = `<p>Modalidad de entrega: <b>${doc.modalidad_entrega}</b></p><p>Dirección: <b>${doc.direccion_entrega}</b></p><p>Fecha: <b>${doc.fecha_entrega}</b></p><p>Medio de pago: <b>${doc.medio_pago}</b></p><p class="text-lg font-bold text-slate-900 pt-1">Total: $ ${doc.total.toLocaleString(undefined,{maximumFractionDigits:0})}</p>`;
+    document.getElementById('confirm-totales').innerHTML = `<p>Tipo de pedido: <b>${doc.tipo_pedido}</b> · Estado: <b>${doc.estado}</b> · Comprobante de venta: <b>${formatearIdentificador('CV', doc.id_comprobante_venta)}</b></p><p>Modalidad de entrega: <b>${doc.modalidad_entrega}</b></p><p>Dirección: <b>${doc.direccion_entrega}</b></p><p>Fecha: <b>${doc.fecha_entrega}</b></p><p>Medio de pago: <b>${doc.medio_pago}</b></p><p class="text-lg font-bold text-slate-900 pt-1">Total: $ ${doc.total.toLocaleString(undefined,{maximumFractionDigits:0})}</p>`;
     irA('confirmacion');
 }
 
@@ -1336,8 +1374,8 @@ function mostrarConfirmacion(doc){
 // MIS PEDIDOS
 // ==========================================
 const COLOR_ESTADO = {
-    'Pendiente':'bg-amber-100 text-amber-800', 'En preparación':'bg-blue-100 text-blue-800',
-    'Listo':'bg-indigo-100 text-indigo-800', 'Entregado':'bg-emerald-100 text-emerald-800', 'Cancelado':'bg-slate-200 text-slate-600'
+    'Pendiente':'bg-amber-100 text-amber-800', 'Confirmada':'bg-sky-100 text-sky-800', 'En preparación':'bg-blue-100 text-blue-800',
+    'Despachado':'bg-indigo-100 text-indigo-800', 'Entregado':'bg-emerald-100 text-emerald-800', 'Cancelada':'bg-slate-200 text-slate-600'
 };
 
 function renderMisPedidos(){
@@ -1354,7 +1392,7 @@ function renderMisPedidos(){
         div.innerHTML = `
             <div>
                 <p class="font-bold text-slate-800">${formatearIdentificador("PED", p.id_orden_pedido_cliente)}</p>
-                <p class="text-xs text-slate-500 mt-0.5">Entrega: ${p.fecha_entrega} · ${p.modalidad_entrega}</p>
+                <p class="text-xs text-slate-500 mt-0.5">${p.tipo_pedido} · Entrega: ${p.fecha_entrega} · ${p.modalidad_entrega}</p>
             </div>
             <div class="text-right">
                 <p class="font-bold text-slate-900">$ ${p.total.toLocaleString(undefined,{maximumFractionDigits:0})}</p>
@@ -1383,7 +1421,8 @@ function verDetallePedido(id){
     const fechaEntrega = new Date(pedido.fecha_entrega + 'T00:00:00');
     const ahora = new Date();
     const horasDiferencia = (fechaEntrega - ahora) / (1000 * 60 * 60);
-    const puedeCancelar = pedido.estado === 'Pendiente' && horasDiferencia >= 48;
+    // Se puede cancelar mientras esté Pendiente o Confirmada; los pedidos mayoristas, con 48 h de anticipación.
+    const puedeCancelar = ESTADOS_EDITABLES.includes(pedido.estado) && (pedido.tipo_pedido!=='Venta mayorista' || horasDiferencia >= 48);
 
     cont.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1394,7 +1433,7 @@ function verDetallePedido(id){
             <div><p class="font-bold text-slate-700">Entrega</p>${pedido.modalidad_entrega}</div>
             <div><p class="font-bold text-slate-700">Dirección</p>${pedido.direccion_entrega}</div>
             <div><p class="font-bold text-slate-700">Fecha</p>${pedido.fecha_entrega}</div>
-            <div><p class="font-bold text-slate-700">Pago</p>${pedido.medio_pago}</div>
+            <div><p class="font-bold text-slate-700">Pago</p>${pedido.medio_pago}${pedido.es_cuenta_corriente ? ` · saldo $ ${saldoPedido(pedido).toLocaleString()}` : ''}</div>
         </div>
         <table class="w-full text-sm text-left mt-4">
             <thead class="border-b border-slate-200 text-xs uppercase text-slate-500 font-bold"><tr><th class="py-2">Producto</th><th class="py-2 text-center">Cant.</th><th class="py-2 text-right">P. Unit.</th><th class="py-2 text-right">Subtotal</th></tr></thead>
@@ -1403,7 +1442,7 @@ function verDetallePedido(id){
         <div class="text-right font-bold text-lg text-slate-900 pt-3 border-t border-slate-200">Total: $ ${pedido.total.toLocaleString(undefined,{maximumFractionDigits:0})}</div>
         
         <div class="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3">
-            <p class="text-xs text-slate-500">Los pedidos pueden cancelarse con al menos 48hs de anticipación a la fecha de entrega.</p>
+            <p class="text-xs text-slate-500">Podés cancelar el pedido mientras esté Pendiente o Confirmada (los mayoristas, con al menos 48 h de anticipación a la entrega).</p>
             ${puedeCancelar ? `<button onclick="cancelarPedido(${pedido.id_orden_pedido_cliente})" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-xl text-xs font-bold transition active:scale-95">Cancelar pedido</button>` : ''}
         </div>
     `;
@@ -1413,7 +1452,10 @@ function verDetallePedido(id){
 function cancelarPedido(idPedido){
     const pedido = misPedidos.find(p=>p.id_orden_pedido_cliente===idPedido);
     if(!pedido) return;
-    pedido.estado = 'Cancelado';
+    const motivo = (prompt('Motivo de la cancelación:')||'').trim();
+    if(!motivo){ toast('Ingresá el motivo de la cancelación.','error'); return; }
+    pedido.estado = 'Cancelada';
+    pedido.observaciones = `Cancelada: ${motivo}`;
     toast('El pedido fue cancelado correctamente.','info');
     renderMisPedidos();
 }
@@ -1439,12 +1481,14 @@ function renderMiCuenta(){
 
     let bloqueCC = '';
     if(c.tiene_cuenta_corriente){
-        const pct = Math.min(100, Math.round((c.saldo_actual / c.limite_credito)*100));
+        const deuda = deudaCliente(c);
+        const pct = Math.min(100, Math.round((deuda / c.limite_credito)*100));
         bloqueCC = `
         <div class="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-sm space-y-3">
             <h3 class="font-bold text-slate-800 flex items-center space-x-2"><i data-lucide="wallet" class="w-5 h-5 text-red-600"></i><span>Cuenta Corriente</span></h3>
-            ${c.tiene_deuda_vencida ? `<div class="bg-red-50 border border-red-200 rounded-xl p-3 text-xs text-red-700 font-medium flex items-center space-x-2"><i data-lucide="alert-triangle" class="w-4 h-4"></i><span>Tenés facturas vencidas. Las entregas se encuentran suspendidas.</span></div>` : ''}
-            <div class="flex justify-between text-sm"><span class="text-slate-500">Saldo adeudado</span><span class="font-bold text-slate-900">$ ${c.saldo_actual.toLocaleString()}</span></div>
+            ${tieneDeudaVencida(c) ? `<div class="bg-red-50 border border-red-200 rounded-xl p-3 text-xs text-red-700 font-medium flex items-center space-x-2"><i data-lucide="alert-triangle" class="w-4 h-4"></i><span>Tenés facturas vencidas. Las entregas se encuentran suspendidas.</span></div>` : ''}
+            <div class="flex justify-between text-sm"><span class="text-slate-500">Saldo adeudado</span><span class="font-bold text-slate-900">$ ${deuda.toLocaleString()}</span></div>
+            <div class="flex justify-between text-sm"><span class="text-slate-500">Crédito disponible</span><span class="font-medium text-slate-800">$ ${Math.max(0, c.limite_credito - deuda).toLocaleString()}</span></div>
             <div class="flex justify-between text-sm"><span class="text-slate-500">Límite de crédito</span><span class="font-medium text-slate-800">$ ${c.limite_credito.toLocaleString()}</span></div>
             <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden"><div class="h-2 rounded-full ${pct>=100?'bg-red-600':'bg-red-500'}" style="width:${pct}%"></div></div>
             <button onclick="abrirRegistrarPago()" class="w-full bg-red-600 hover:bg-red-700 text-white py-2.5 rounded-xl text-sm font-bold shadow-sm transition active:scale-[0.99] mt-2">Registrar un pago</button>
@@ -1452,7 +1496,7 @@ function renderMiCuenta(){
     }
 
     const historial = misComprobantesPago.filter(p=>p.id_cliente===c.id_cliente).sort((a,b)=>b.id_comprobante_pago_cliente-a.id_comprobante_pago_cliente);
-    let filasHistorial = historial.map(p=>`<tr class="border-b border-slate-100"><td class="py-2.5 font-medium">${formatearIdentificador("REC", String(p.id_comprobante_pago_cliente).padStart(4,'0'))}</td><td class="py-2.5">${new Date(p.fecha_pago).toLocaleDateString('es-AR')}</td><td class="py-2.5">${p.medio_pago}</td><td class="py-2.5 text-right font-bold text-slate-900">$ ${p.importe.toLocaleString()}</td></tr>`).join('');
+    let filasHistorial = historial.map(p=>`<tr class="border-b border-slate-100"><td class="py-2.5 font-medium">${formatearIdentificador("REC", String(p.id_comprobante_pago_cliente).padStart(4,'0'))}</td><td class="py-2.5">${new Date(p.fecha_pago).toLocaleDateString('es-AR')}</td><td class="py-2.5">${formatearIdentificador('PED', p.id_orden_pedido_cliente)}</td><td class="py-2.5">${p.medio_pago}</td><td class="py-2.5 text-right font-bold text-slate-900">$ ${p.importe.toLocaleString()}</td></tr>`).join('');
 
     cont.innerHTML = `
         ${mensajeBienvenida}
@@ -1473,14 +1517,20 @@ function renderMiCuenta(){
         ${bloqueCC}
         <div class="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-sm">
             <h3 class="font-bold text-slate-900 mb-3">Historial de pagos</h3>
-            ${historial.length===0 ? `<p class="text-sm text-slate-400">Todavía no registraste pagos.</p>` : `<table class="w-full text-sm text-left"><thead class="text-xs uppercase text-slate-500 font-bold border-b border-slate-200"><tr><th class="py-2">N° Recibo</th><th class="py-2">Fecha</th><th class="py-2">Medio</th><th class="py-2 text-right">Importe</th></tr></thead><tbody>${filasHistorial}</tbody></table>`}
+            ${historial.length===0 ? `<p class="text-sm text-slate-400">Todavía no registraste pagos.</p>` : `<table class="w-full text-sm text-left"><thead class="text-xs uppercase text-slate-500 font-bold border-b border-slate-200"><tr><th class="py-2">N° Recibo</th><th class="py-2">Fecha</th><th class="py-2">Pedido</th><th class="py-2">Medio</th><th class="py-2 text-right">Importe</th></tr></thead><tbody>${filasHistorial}</tbody></table>`}
         </div>
         <div id="modal-registrar-pago" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
             <div class="bg-white rounded-2xl p-6 w-full max-w-sm space-y-4 shadow-2xl">
                 <h3 class="font-bold text-slate-900">Registrar pago</h3>
                 <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Pedido al que se imputa el pago</label>
+                    <select id="pago-pedido" onchange="const p=misPedidos.find(x=>x.id_orden_pedido_cliente===Number(this.value)); document.getElementById('pago-monto').value = p ? saldoPedido(p) : ''" class="w-full border border-slate-300 rounded-xl p-2.5 text-sm outline-none bg-white">
+                        ${pedidosCuentaCorriente(c).filter(p=>saldoPedido(p)>0).map(p=>`<option value="${p.id_orden_pedido_cliente}">${formatearIdentificador('PED', p.id_orden_pedido_cliente)} · saldo $ ${saldoPedido(p).toLocaleString()}</option>`).join('') || '<option value="">No hay pedidos con saldo pendiente</option>'}
+                    </select>
+                </div>
+                <div>
                     <label class="block text-xs font-semibold text-slate-600 mb-1">Monto a pagar ($)</label>
-                    <input id="pago-monto" type="number" value="${c.saldo_actual}" max="${c.saldo_actual}" class="w-full border border-slate-300 rounded-xl p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500 transition">
+                    <input id="pago-monto" type="number" value="${(pedidosCuentaCorriente(c).find(p=>saldoPedido(p)>0) ? saldoPedido(pedidosCuentaCorriente(c).find(p=>saldoPedido(p)>0)) : '')}" class="w-full border border-slate-300 rounded-xl p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500 transition">
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-600 mb-1">Medio de pago</label>
@@ -1503,12 +1553,13 @@ function abrirRegistrarPago(){ document.getElementById('modal-registrar-pago').c
 function confirmarRegistrarPago(){
     const monto = parseFloat(document.getElementById('pago-monto').value);
     const medio = document.getElementById('pago-medio').value;
+    const pedido = misPedidos.find(p=>p.id_orden_pedido_cliente===Number(document.getElementById('pago-pedido').value));
+    if(!pedido){ toast('No hay pedidos con saldo pendiente.','error'); return; }
     if(!monto || monto<=0){ toast('Ingresá un monto válido.','error'); return; }
-    if(monto > clienteActual.saldo_actual){ toast('El monto supera el saldo adeudado.','error'); return; }
+    if(monto > saldoPedido(pedido)){ toast('El monto supera el saldo pendiente del pedido.','error'); return; }
 
     const idPago = contadorPago++;
-    misComprobantesPago.push({ id_comprobante_pago_cliente:idPago, id_cliente:clienteActual.id_cliente, medio_pago:medio, importe:monto, fecha_pago:new Date().toISOString() });
-    clienteActual.saldo_actual -= monto;
+    misComprobantesPago.push({ id_comprobante_pago_cliente:idPago, id_orden_pedido_cliente:pedido.id_orden_pedido_cliente, id_cliente:clienteActual.id_cliente, medio_pago:medio, importe:monto, fecha_pago:new Date().toISOString() });
     document.getElementById('modal-registrar-pago').classList.add('hidden');
     renderMiCuenta();
 }
