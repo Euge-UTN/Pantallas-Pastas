@@ -221,7 +221,7 @@ function renderizarTablaPresupuestosProveedor() {
     const presupuestosMP = listaPresupuestosProveedor.filter(p => p.destino === 'Materia Prima');
     const set = (id, n) => document.getElementById(id).textContent = n;
     set('kpi-pp-pendientes', presupuestosMP.filter(p => estadoPresupuestoProveedor(p) === 'Pendiente').length);
-    set('kpi-pp-seleccionados', presupuestosMP.filter(p => p.estado === 'Seleccionado' && p.destino === 'Materia Prima' && !listaOrdenesCompra.some(o => o.id_presupuesto_proveedor === p.id_presupuesto_proveedor)).length);
+    set('kpi-pp-seleccionados', presupuestosMP.filter(p => p.estado === 'Seleccionado').length);
     set('kpi-pp-vencidos', presupuestosMP.filter(p => estadoPresupuestoProveedor(p) === 'Vencido').length);
     set('kpi-pp-total', presupuestosMP.length);
     const termino = textoBuscado('pp'), estado = valor('pp-estado');
@@ -230,12 +230,10 @@ function renderizarTablaPresupuestosProveedor() {
         (!estado || estadoPresupuestoProveedor(p) === estado) && enRango('pp', p.fecha_emision));
     tbody.innerHTML = filas.length ? filas.map(p => {
         const estadoVisible = estadoPresupuestoProveedor(p);
-        const tieneOC = listaOrdenesCompra.some(o => o.id_presupuesto_proveedor === p.id_presupuesto_proveedor);
         const acciones = [botonAccion(`verPresupuestoProveedor(${p.id_presupuesto_proveedor})`, 'eye', 'Ver presupuesto'),
             p.archivo ? botonAccion(`abrirArchivoAdjunto(listaPresupuestosProveedor.find(x => x.id_presupuesto_proveedor === ${p.id_presupuesto_proveedor}).archivo)`, 'paperclip', 'Ver archivo') : ''];
-        if (estadoVisible === 'Pendiente') acciones.push(botonAccion(`seleccionarPresupuestoProveedor(${p.id_presupuesto_proveedor})`, 'check-circle', 'Seleccionar', 'text-emerald-600 hover:bg-emerald-50'));
-        if (p.estado === 'Pendiente') acciones.push(botonAccion(`descartarPresupuestoProveedor(${p.id_presupuesto_proveedor})`, 'x-circle', 'Descartar', 'text-red-600 hover:bg-red-50'));
-        if (p.estado === 'Seleccionado' && p.destino === 'Materia Prima' && !tieneOC) acciones.push(botonAccion(`irARegistrarOrdenCompra(${p.id_presupuesto_proveedor})`, 'shopping-basket', 'Registrar orden de compra', 'text-blue-600 hover:bg-blue-50'));
+        // La selección se hace al registrar la orden de compra (pasos 3 a 5 del caso de uso).
+        if (presupuestoElegibleOC(p)) acciones.push(botonAccion(`irARegistrarOrdenCompra(${p.id_presupuesto_proveedor})`, 'shopping-basket', 'Registrar orden de compra con este presupuesto', 'text-blue-600 hover:bg-blue-50'));
         return `<tr class="hover:bg-slate-50">
             <td class="px-5 py-3 font-semibold text-slate-800 whitespace-nowrap">${idPresupuestoProveedor(p.id_presupuesto_proveedor)}</td>
             <td class="px-5 py-3 text-slate-600 whitespace-nowrap">${origenPresupuestoTexto(p)}</td>
@@ -248,28 +246,6 @@ function renderizarTablaPresupuestosProveedor() {
             <td class="px-5 py-3 text-center whitespace-nowrap">${acciones.join('')}</td></tr>`;
     }).join('') : filaVacia(9, 'No hay presupuestos para los filtros aplicados.');
     if (typeof lucide !== 'undefined') lucide.createIcons();
-}
-
-// Seleccionar: no se puede elegir un presupuesto vencido. Los demás presupuestos pendientes del mismo origen se descartan.
-function seleccionarPresupuestoProveedor(id) {
-    const p = listaPresupuestosProveedor.find(x => x.id_presupuesto_proveedor === id);
-    if (!p || p.estado !== 'Pendiente') return;
-    if (estadoPresupuestoProveedor(p) === 'Vencido') return alert('El presupuesto está vencido: no se puede seleccionar.');
-    const mismoOrigen = x => x !== p && x.estado === 'Pendiente' && x.destino === p.destino &&
-        (p.destino === 'Maquinaria' ? x.id_orden_mantenimiento === p.id_orden_mantenimiento : x.id_pedido_materia_prima === p.id_pedido_materia_prima);
-    const otros = listaPresupuestosProveedor.filter(mismoOrigen);
-    if (!confirm(`¿Seleccionar el presupuesto ${idPresupuestoProveedor(id)} de ${p.proveedor}?${otros.length ? `\nSe descartarán ${otros.length} presupuesto(s) pendiente(s) del mismo origen.` : ''}`)) return;
-    p.estado = 'Seleccionado';
-    otros.forEach(x => { x.estado = 'Descartado'; });
-    guardarDatos();
-    renderizarTablaPresupuestosProveedor();
-}
-function descartarPresupuestoProveedor(id) {
-    const p = listaPresupuestosProveedor.find(x => x.id_presupuesto_proveedor === id);
-    if (!p || p.estado !== 'Pendiente' || !confirm(`¿Descartar el presupuesto ${idPresupuestoProveedor(id)}?`)) return;
-    p.estado = 'Descartado';
-    guardarDatos();
-    renderizarTablaPresupuestosProveedor();
 }
 
 function verPresupuestoProveedor(id) {
@@ -303,6 +279,7 @@ function verPresupuestoProveedor(id) {
 let itemsOC = [];
 let presupuestoOCPrecargado = null;
 
+// Desde el listado de presupuestos se puede abrir la orden con la nota y el presupuesto ya elegidos.
 function irARegistrarOrdenCompra(idPresupuesto = null) {
     presupuestoOCPrecargado = idPresupuesto;
     irAHashCompras('registrar-orden-compra');
@@ -313,31 +290,69 @@ function irARegistrarPresupuestoDesdeOC() {
     irAHashCompras('registrar-presupuesto');
 }
 
-function presupuestosDisponiblesOC() {
-    return listaPresupuestosProveedor.filter(p => p.destino === 'Materia Prima' && p.estado === 'Seleccionado' && !listaOrdenesCompra.some(o => o.id_presupuesto_proveedor === p.id_presupuesto_proveedor));
+// CU "Registrar orden de compra a proveedor", pasos 3 a 5: se muestran los presupuestos pendientes de la nota de pedido
+// para compararlos y el actor elige el más conveniente. Precondición: nota "Con faltantes" con al menos un presupuesto
+// "Pendiente" y vigente.
+function presupuestosPendientesNota(idNota) {
+    return listaPresupuestosProveedor.filter(p => p.destino === 'Materia Prima' && p.estado === 'Pendiente' && p.id_pedido_materia_prima === idNota);
+}
+function presupuestoElegibleOC(p) {
+    return !!p && p.destino === 'Materia Prima' && p.estado === 'Pendiente' && estadoPresupuestoProveedor(p) !== 'Vencido' &&
+        pedidoMateriaPrimaPorId(p.id_pedido_materia_prima)?.estado === 'Con faltantes';
+}
+function notasParaOrdenCompra() {
+    return notasPedidoConFaltantes().filter(n => presupuestosPendientesNota(n.id_pedido_materia_prima).some(presupuestoElegibleOC));
 }
 
 function prepararFormularioOrdenCompra() {
     itemsOC = [];
-    const disponibles = presupuestosDisponiblesOC();
-    document.getElementById('oc-presupuesto').innerHTML = `<option value="">${disponibles.length ? 'Elegí el presupuesto' : 'No hay presupuestos seleccionados sin orden'}</option>` +
-        disponibles.map(p => `<option value="${p.id_presupuesto_proveedor}">${idPresupuestoProveedor(p.id_presupuesto_proveedor)} · ${p.proveedor} · ${pesos(p.monto_total)}</option>`).join('');
+    const notas = notasParaOrdenCompra();
+    document.getElementById('oc-nota').innerHTML = `<option value="">${notas.length ? 'Elegí la nota de pedido' : 'No hay notas con faltantes y presupuestos pendientes vigentes'}</option>` +
+        notas.map(n => `<option value="${n.id_pedido_materia_prima}">${idNotaPedido(n.id_pedido_materia_prima)} · ${formatearIdentificador('OP', n.id_orden_produccion)} · ${presupuestosPendientesNota(n.id_pedido_materia_prima).filter(presupuestoElegibleOC).length} presupuesto(s) vigente(s)</option>`).join('');
     ['oc-condicion-pago', 'oc-fecha-recepcion', 'oc-hora-recepcion', 'oc-observaciones', 'oc-mp-precio'].forEach(id => document.getElementById(id).value = '');
     document.getElementById('oc-bonificacion').value = 0;
     document.getElementById('oc-mp-cantidad').value = 1;
-    const idPre = presupuestoOCPrecargado || (disponibles.length === 1 ? disponibles[0].id_presupuesto_proveedor : null);
+    const precargado = listaPresupuestosProveedor.find(x => x.id_presupuesto_proveedor === presupuestoOCPrecargado);
     presupuestoOCPrecargado = null;
-    document.getElementById('oc-presupuesto').value = idPre || '';
-    elegirPresupuestoOC();
+    const idNota = presupuestoElegibleOC(precargado) ? precargado.id_pedido_materia_prima : (notas.length === 1 ? notas[0].id_pedido_materia_prima : null);
+    document.getElementById('oc-nota').value = idNota || '';
+    elegirNotaOC(presupuestoElegibleOC(precargado) ? precargado.id_presupuesto_proveedor : null);
 }
 
-// El presupuesto define el proveedor; se proponen las materias primas faltantes de su nota de pedido
+function elegirNotaOC(idPresupuesto = null) {
+    const idNota = Number(valor('oc-nota'));
+    const wrap = document.getElementById('wrap-oc-comparacion');
+    document.getElementById('oc-presupuesto').value = '';
+    if (!idNota) { wrap.classList.add('hidden'); elegirPresupuestoOC(); return; }
+    const presupuestos = presupuestosPendientesNota(idNota).sort((a, b) => a.monto_total - b.monto_total);
+    document.getElementById('tabla-oc-presupuestos').innerHTML = presupuestos.map(p => {
+        const estadoVisible = estadoPresupuestoProveedor(p);
+        const elegible = presupuestoElegibleOC(p);
+        return `<tr class="${elegible ? 'hover:bg-slate-50 cursor-pointer' : 'opacity-60'}" ${elegible ? `onclick="elegirPresupuestoOC(${p.id_presupuesto_proveedor})"` : ''}>
+            <td class="p-2 text-center"><input type="radio" name="oc-presupuesto-radio" value="${p.id_presupuesto_proveedor}" ${elegible ? '' : 'disabled'} class="w-4 h-4 accent-red-600"></td>
+            <td class="p-2 font-semibold whitespace-nowrap">${idPresupuestoProveedor(p.id_presupuesto_proveedor)}</td>
+            <td class="p-2">${p.proveedor}</td>
+            <td class="p-2 whitespace-nowrap">${fechaCompras(p.fecha_vencimiento)}${estadoVisible === 'Vencido' ? '<span class="block text-[10px] font-semibold text-red-600">Vencido</span>' : ''}</td>
+            <td class="p-2 text-slate-600">${p.condicion_entrega}</td>
+            <td class="p-2 text-right font-semibold whitespace-nowrap">${pesos(p.monto_total)}</td>
+            <td class="p-2 text-center" onclick="event.stopPropagation()">${p.archivo ? botonAccion(`abrirArchivoAdjunto(listaPresupuestosProveedor.find(x => x.id_presupuesto_proveedor === ${p.id_presupuesto_proveedor}).archivo)`, 'paperclip', 'Ver archivo') : '-'}</td></tr>`;
+    }).join('');
+    wrap.classList.remove('hidden');
+    const elegibles = presupuestos.filter(presupuestoElegibleOC);
+    elegirPresupuestoOC(idPresupuesto || (elegibles.length === 1 ? elegibles[0].id_presupuesto_proveedor : null));
+}
+
+// El presupuesto elegido define el proveedor; se proponen las materias primas faltantes de su nota de pedido
 // (en unidades de compra: faltante / factor de conversión, redondeado hacia arriba).
-function elegirPresupuestoOC() {
-    const p = listaPresupuestosProveedor.find(x => x.id_presupuesto_proveedor === Number(valor('oc-presupuesto')));
+function elegirPresupuestoOC(idPresupuesto = null) {
+    const p = listaPresupuestosProveedor.find(x => x.id_presupuesto_proveedor === idPresupuesto);
+    // (E-2) Presupuesto vencido: no se puede elegir.
+    if (p && estadoPresupuestoProveedor(p) === 'Vencido') { alert('El presupuesto está vencido: no se puede seleccionar.'); return; }
+    document.getElementById('oc-presupuesto').value = presupuestoElegibleOC(p) ? p.id_presupuesto_proveedor : '';
+    document.querySelectorAll('input[name="oc-presupuesto-radio"]').forEach(r => { r.checked = Number(r.value) === idPresupuesto; });
     const ficha = document.getElementById('oc-ficha-presupuesto');
     itemsOC = [];
-    if (!p) {
+    if (!presupuestoElegibleOC(p)) {
         ficha.classList.add('hidden');
         document.getElementById('oc-mp').innerHTML = '<option value="">Elegí primero el presupuesto</option>';
         renderizarTablaItemsOC();
@@ -420,7 +435,8 @@ function renderizarTablaItemsOC() {
 function confirmarOrdenCompra() {
     const p = listaPresupuestosProveedor.find(x => x.id_presupuesto_proveedor === Number(valor('oc-presupuesto')));
     const bonificacion = Number(valor('oc-bonificacion')) || 0;
-    if (!p) return alert('Elegí el presupuesto seleccionado que origina la orden.');
+    if (!valor('oc-nota')) return alert('Elegí la nota de pedido de materia prima.');
+    if (!presupuestoElegibleOC(p)) return alert('Elegí el presupuesto más conveniente entre los pendientes y vigentes de la nota.');
     if (!valor('oc-condicion-pago').trim()) return alert('Completá la condición de pago.');
     if (bonificacion < 0 || bonificacion > 100) return alert('La bonificación debe estar entre 0 y 100 %.');
     if (!valor('oc-fecha-recepcion') || !valor('oc-hora-recepcion')) return alert('Completá la fecha y la hora de recepción estimada.');
@@ -435,6 +451,11 @@ function confirmarOrdenCompra() {
         detalle: itemsOC.map(i => ({ ...i }))
     };
     if (Math.round(totalOrdenCompra(orden)) !== Math.round(p.monto_total) && !confirm('El total de la orden no coincide con el monto presupuestado. ¿Emitir igual?')) return;
+    // Paso 5: el presupuesto elegido pasa a "Seleccionado" y los demás pendientes de la nota de pedido, a "Descartado".
+    const otros = presupuestosPendientesNota(p.id_pedido_materia_prima).filter(x => x !== p);
+    if (otros.length && !confirm(`Se seleccionará el presupuesto ${idPresupuestoProveedor(p.id_presupuesto_proveedor)} de ${p.proveedor} y se descartarán ${otros.length} presupuesto(s) pendiente(s) de la nota ${idNotaPedido(p.id_pedido_materia_prima)}. ¿Emitir la orden de compra?`)) return;
+    p.estado = 'Seleccionado';
+    otros.forEach(x => { x.estado = 'Descartado'; });
     listaOrdenesCompra.unshift(orden);
     guardarDatos();
     alert(`Orden de compra ${idOC(orden.id)} emitida.${exigePagoAnticipadoOrden(orden) ? ' El proveedor exige pago anticipado: registrá el pago antes de la recepción.' : ''}`);

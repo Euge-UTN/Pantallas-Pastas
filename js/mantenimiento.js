@@ -9,7 +9,6 @@ const SUBVISTAS_MANTENIMIENTO = ['historial', 'registrar', 'orden-mantenimiento'
 let itemsMantenimientoActual = [];
 let maquinariaEnEdicionId = null;
 let ordenPresupuestoPrecargada = null;
-let presupuestoComprobanteActual = null;
 
 const idOM = id => formatearIdentificador('OM', id);
 const idMaq = id => formatearIdentificador('MAQ', id);
@@ -45,7 +44,15 @@ function irASubvistaDesdeHashMantenimiento() {
         'maquinaria': () => { renderizarTablaMaquinaria(); return 'maquinaria'; },
         'registrar-maquinaria': () => { prepararFormularioMaquinaria(); return 'registrar-maquinaria'; },
         'presupuestos-maquinaria': () => { renderizarPresupuestosMaquinaria(); return 'presupuestos-maquinaria'; },
-        'registrar-presupuesto-maquinaria': () => { prepararFormularioPresupuestoMaquinaria(); return 'registrar-presupuesto-maquinaria'; }
+        'registrar-presupuesto-maquinaria': () => { prepararFormularioPresupuestoMaquinaria(); return 'registrar-presupuesto-maquinaria'; },
+        'registrar-comprobante-maquinaria': () => {
+            if (!puedeRegistrarComprobanteMaquinaria()) {
+                alert(MENSAJE_SOLO_ADMIN_COMPROBANTE_MAQ);
+                history.replaceState(null, '', '#presupuestos-maquinaria');
+                renderizarPresupuestosMaquinaria(); return 'presupuestos-maquinaria';
+            }
+            prepararFormularioComprobanteMaquinaria(); return 'registrar-comprobante-maquinaria';
+        }
     };
     mostrarSubvistaMantenimiento((rutas[hash] || (() => { renderizarHistorialMantenimiento(); return 'historial'; }))());
 }
@@ -81,8 +88,25 @@ function resetFormularioMantenimiento() {
     ['mant-det-fi', 'mant-det-ff'].forEach(id => document.getElementById(id).value = hoyMant());
     document.getElementById('mant-det-hi').value = '08:00';
     document.getElementById('mant-det-hf').value = horaMant();
+    fechasOrdenMantEditadas = false;
+    CAMPOS_FECHAS_ORDEN_MANT.forEach(id => document.getElementById(id).value = '');
     actualizarTipoMantenimiento();
     renderizarTablaDetalleMantenimiento();
+}
+
+// CU "Registrar orden de mantenimiento", paso 5: el actor ingresa la fecha y hora de inicio y de fin del mantenimiento.
+// Se proponen la primera y la última intervención de las máquinas mientras el actor no las cambie.
+const CAMPOS_FECHAS_ORDEN_MANT = ['mant-fecha-inicio', 'mant-hora-inicio', 'mant-fecha-fin', 'mant-hora-fin'];
+let fechasOrdenMantEditadas = false;
+function marcarFechasOrdenEditadas() { fechasOrdenMantEditadas = true; }
+function proponerFechasOrdenMantenimiento() {
+    if (fechasOrdenMantEditadas) return;
+    const set = (id, valor) => document.getElementById(id).value = valor;
+    if (!itemsMantenimientoActual.length) return CAMPOS_FECHAS_ORDEN_MANT.forEach(id => set(id, ''));
+    const inicio = itemsMantenimientoActual.map(i => `${i.fecha_inicio} ${i.hora_inicio}`).sort()[0].split(' ');
+    const fin = itemsMantenimientoActual.map(i => `${i.fecha_fin} ${i.hora_fin}`).sort().at(-1).split(' ');
+    set('mant-fecha-inicio', inicio[0]); set('mant-hora-inicio', inicio[1]);
+    set('mant-fecha-fin', fin[0]); set('mant-hora-fin', fin[1]);
 }
 
 // El próximo mantenimiento solo corresponde a un mantenimiento preventivo.
@@ -114,6 +138,7 @@ function renderizarTablaDetalleMantenimiento() {
         <td class="p-3 text-slate-500 whitespace-nowrap">${formatearFechaLatina(i.fecha_fin)} ${i.hora_fin}</td><td class="p-3 text-slate-600">${i.tareas_realizadas}</td>
         <td class="p-3 text-center">${botonMant(`eliminarDetalleMantenimiento(${idx})`, 'trash-2', 'Quitar', 'text-red-600 hover:bg-red-50')}</td></tr>`).join('')
         : '<tr><td colspan="5" class="p-4 text-center text-slate-400 text-xs">Agregá las máquinas intervenidas.</td></tr>';
+    proponerFechasOrdenMantenimiento();
     if (typeof lucide !== 'undefined') lucide.createIcons();
 }
 
@@ -124,12 +149,14 @@ function registrarOrdenMantenimiento() {
     if (!itemsMantenimientoActual.length) return alert('Agregá al menos una máquina intervenida.');
     if (proximo && proximo <= hoyMant()) return alert('El próximo mantenimiento debe ser una fecha futura.');
     if (proximo && !horaProximo) return alert('Completá la hora del próximo mantenimiento.');
-    const inicios = itemsMantenimientoActual.map(i => `${i.fecha_inicio} ${i.hora_inicio}`).sort();
-    const fines = itemsMantenimientoActual.map(i => `${i.fecha_fin} ${i.hora_fin}`).sort();
+    const [fechaInicio, horaInicio, fechaFin, horaFin] = CAMPOS_FECHAS_ORDEN_MANT.map(id => document.getElementById(id).value);
+    // (E-1) Datos incompletos o inválidos: fechas de la orden faltantes o fin anterior al inicio.
+    if (!fechaInicio || !horaInicio || !fechaFin || !horaFin) return alert('Completá la fecha y hora de inicio y de fin del mantenimiento.');
+    if (`${fechaFin} ${horaFin}` < `${fechaInicio} ${horaInicio}`) return alert('La fecha de fin del mantenimiento no puede ser anterior a la de inicio.');
     const orden = {
         id_orden_mantenimiento: numOrdenMantContador++, id_tipo_mantenimiento: tipo, id_empleado: document.getElementById('mant-empleado').value,
         fecha_emision: hoyMant(), hora_emision: horaMant(),
-        fecha_inicio: inicios[0].split(' ')[0], hora_inicio: inicios[0].split(' ')[1], fecha_fin: fines.at(-1).split(' ')[0], hora_fin: fines.at(-1).split(' ')[1],
+        fecha_inicio: fechaInicio, hora_inicio: horaInicio, fecha_fin: fechaFin, hora_fin: horaFin,
         fecha_proximo_mantenimiento: tipo === 'Preventivo' ? proximo : '', hora_proximo_mantenimiento: tipo === 'Preventivo' ? horaProximo : '',
         observaciones: document.getElementById('mant-observaciones').value.trim(),
         detalle: itemsMantenimientoActual.map(i => ({ ...i }))
@@ -325,13 +352,13 @@ const presupuestosMaquinaria = () => listaPresupuestosProveedor.filter(p => p.de
 const comprobanteDePresupuesto = p => listaComprobantesCompraProveedor.find(c => c.id_presupuesto_proveedor === p.id_presupuesto_proveedor && !c.es_anulado) || null;
 
 function renderizarPresupuestosMaquinaria() {
+    document.getElementById('btn-registrar-comprobante-maquinaria').classList.toggle('hidden', !puedeRegistrarComprobanteMaquinaria());
     const filas = presupuestosMaquinaria();
     document.getElementById('tabla-presupuestos-maquinaria').innerHTML = filas.length ? filas.map(p => {
         const estado = estadoPresupuestoProveedor(p), cc = comprobanteDePresupuesto(p);
         const acciones = [p.archivo ? botonMant(`abrirArchivoAdjunto(listaPresupuestosProveedor.find(x => x.id_presupuesto_proveedor === ${p.id_presupuesto_proveedor}).archivo)`, 'paperclip', 'Ver archivo') : ''];
-        if (estado === 'Pendiente') acciones.push(botonMant(`seleccionarPresupuestoMaquinaria(${p.id_presupuesto_proveedor})`, 'check-circle', 'Seleccionar', 'text-emerald-600 hover:bg-emerald-50'));
-        if (p.estado === 'Pendiente') acciones.push(botonMant(`descartarPresupuestoMaquinaria(${p.id_presupuesto_proveedor})`, 'x-circle', 'Descartar', 'text-red-600 hover:bg-red-50'));
-        if (p.estado === 'Seleccionado' && !cc) acciones.push(botonMant(`irARegistrarComprobanteMaquinaria(${p.id_presupuesto_proveedor})`, 'receipt', 'Registrar comprobante de compra', 'text-blue-600 hover:bg-blue-50'));
+        // La selección se hace al registrar el comprobante de compra (pasos 2, 3 y 7 del caso de uso).
+        if (presupuestoMaquinariaElegible(p) && puedeRegistrarComprobanteMaquinaria()) acciones.push(botonMant(`irARegistrarComprobanteMaquinaria(${p.id_presupuesto_proveedor})`, 'receipt', 'Registrar comprobante de compra con este presupuesto', 'text-blue-600 hover:bg-blue-50'));
         return `<tr class="hover:bg-slate-50">
             <td class="px-5 py-3 font-semibold text-slate-800 whitespace-nowrap">${idPP(p.id_presupuesto_proveedor)}</td>
             <td class="px-5 py-3 whitespace-nowrap"><button type="button" onclick="verOrdenMantenimiento(${p.id_orden_mantenimiento})" class="text-red-600 hover:underline">${idOM(p.id_orden_mantenimiento)}</button></td>
@@ -347,54 +374,91 @@ function renderizarPresupuestosMaquinaria() {
     if (typeof lucide !== 'undefined') lucide.createIcons();
 }
 
-// No se puede elegir un presupuesto vencido; al seleccionar, los demás pendientes de la misma orden se descartan.
-function seleccionarPresupuestoMaquinaria(id) {
-    const p = listaPresupuestosProveedor.find(x => x.id_presupuesto_proveedor === id);
-    if (!p || p.estado !== 'Pendiente') return;
-    if (estadoPresupuestoProveedor(p) === 'Vencido') return alert('El presupuesto está vencido: no se puede seleccionar.');
-    const otros = presupuestosMaquinaria().filter(x => x !== p && x.estado === 'Pendiente' && x.id_orden_mantenimiento === p.id_orden_mantenimiento);
-    if (!confirm(`¿Seleccionar el presupuesto ${idPP(id)} de ${p.proveedor}?${otros.length ? `\nSe descartarán ${otros.length} presupuesto(s) pendiente(s) de la misma orden.` : ''}`)) return;
-    p.estado = 'Seleccionado';
-    otros.forEach(x => { x.estado = 'Descartado'; });
-    guardarDatos();
-    renderizarPresupuestosMaquinaria();
-}
-function descartarPresupuestoMaquinaria(id) {
-    const p = listaPresupuestosProveedor.find(x => x.id_presupuesto_proveedor === id);
-    if (!p || p.estado !== 'Pendiente' || !confirm(`¿Descartar el presupuesto ${idPP(id)}?`)) return;
-    p.estado = 'Descartado';
-    guardarDatos();
-    renderizarPresupuestosMaquinaria();
+// CU "Registrar comprobante de compra de maquinaria": se muestran los presupuestos pendientes y vigentes de la orden de
+// mantenimiento, el actor elige el de la compra realizada y, al guardar, ese pasa a "Seleccionado" y los demás
+// pendientes de la orden a "Descartado" (paso 7).
+let presupuestoComprobantePrecargado = null;
+// Actor del caso de uso: solo el Administrador (el Encargado de producción ve el módulo, pero no registra la factura).
+const puedeRegistrarComprobanteMaquinaria = () => typeof usuarioInternoActual !== 'undefined' && usuarioInternoActual?.rol === 'Administrador';
+const MENSAJE_SOLO_ADMIN_COMPROBANTE_MAQ = 'Solo el Administrador puede registrar el comprobante de compra de maquinaria.';
+const presupuestosPendientesOrdenMant = idOrden => presupuestosMaquinaria().filter(p => p.estado === 'Pendiente' && p.id_orden_mantenimiento === idOrden);
+// (E-1) Presupuesto no apto: vencido o con comprobante de compra.
+const presupuestoMaquinariaElegible = p => !!p && p.destino === 'Maquinaria' && p.estado === 'Pendiente' && estadoPresupuestoProveedor(p) !== 'Vencido' && !comprobanteDePresupuesto(p);
+const ordenesParaComprobanteMaquinaria = () => listaOrdenesMantenimiento.filter(o => presupuestosPendientesOrdenMant(o.id_orden_mantenimiento).some(presupuestoMaquinariaElegible));
+
+function irARegistrarComprobanteMaquinaria(idPresupuesto = null) {
+    presupuestoComprobantePrecargado = idPresupuesto;
+    irAHashMantenimiento('registrar-comprobante-maquinaria');
 }
 
-function irARegistrarComprobanteMaquinaria(id) {
-    const p = listaPresupuestosProveedor.find(x => x.id_presupuesto_proveedor === id);
-    if (!p) return;
-    presupuestoComprobanteActual = p;
-    document.getElementById('ccm-presupuesto-info').innerHTML = `<b>${idPP(p.id_presupuesto_proveedor)}</b> · ${p.proveedor} · ${idOM(p.id_orden_mantenimiento)} · presupuestado ${pesosMant(p.monto_total)}`;
+function prepararFormularioComprobanteMaquinaria() {
+    const ordenes = ordenesParaComprobanteMaquinaria();
+    document.getElementById('ccm-orden').innerHTML = `<option value="">${ordenes.length ? 'Elegí la orden de mantenimiento' : 'No hay órdenes con presupuestos pendientes y vigentes'}</option>` +
+        ordenes.map(o => `<option value="${o.id_orden_mantenimiento}">${idOM(o.id_orden_mantenimiento)} · ${o.id_tipo_mantenimiento} · ${o.detalle.map(d => nombreMaquina(d.id_maquinaria)).join(', ')}</option>`).join('');
     document.getElementById('ccm-numero').value = '';
     document.getElementById('ccm-fecha').value = hoyMant();
     document.getElementById('ccm-hora').value = horaMant();
-    document.getElementById('ccm-total').value = p.monto_total;
-    document.getElementById('ccm-subtotal').value = Math.round(p.monto_total / 1.21);
     limpiarArchivoMantenimiento('ccm');
-    mostrarSubvistaMantenimiento('registrar-comprobante-maquinaria');
+    const precargado = listaPresupuestosProveedor.find(x => x.id_presupuesto_proveedor === presupuestoComprobantePrecargado);
+    presupuestoComprobantePrecargado = null;
+    const elegible = presupuestoMaquinariaElegible(precargado);
+    const idOrden = elegible ? precargado.id_orden_mantenimiento : (ordenes.length === 1 ? ordenes[0].id_orden_mantenimiento : null);
+    document.getElementById('ccm-orden').value = idOrden || '';
+    elegirOrdenComprobanteMaquinaria(elegible ? precargado.id_presupuesto_proveedor : null);
+}
+
+function elegirOrdenComprobanteMaquinaria(idPresupuesto = null) {
+    const idOrden = Number(document.getElementById('ccm-orden').value);
+    const wrap = document.getElementById('wrap-ccm-presupuestos');
+    if (!idOrden) { wrap.classList.add('hidden'); elegirPresupuestoComprobanteMaquinaria(null); return; }
+    const presupuestos = presupuestosPendientesOrdenMant(idOrden).sort((a, b) => a.monto_total - b.monto_total);
+    document.getElementById('tabla-ccm-presupuestos').innerHTML = presupuestos.map(p => {
+        const elegible = presupuestoMaquinariaElegible(p);
+        const vencido = estadoPresupuestoProveedor(p) === 'Vencido';
+        return `<tr class="${elegible ? 'hover:bg-slate-50 cursor-pointer' : 'opacity-60'}" ${elegible ? `onclick="elegirPresupuestoComprobanteMaquinaria(${p.id_presupuesto_proveedor})"` : ''}>
+            <td class="p-2 text-center"><input type="radio" name="ccm-presupuesto-radio" value="${p.id_presupuesto_proveedor}" ${elegible ? '' : 'disabled'} class="w-4 h-4 accent-red-600"></td>
+            <td class="p-2 font-semibold whitespace-nowrap">${idPP(p.id_presupuesto_proveedor)}</td>
+            <td class="p-2">${p.proveedor}</td>
+            <td class="p-2 whitespace-nowrap">${formatearFechaLatina(p.fecha_vencimiento)}${vencido ? '<span class="block text-[10px] font-semibold text-red-600">Vencido</span>' : ''}</td>
+            <td class="p-2 text-slate-600">${p.condicion_entrega}</td>
+            <td class="p-2 text-right font-semibold whitespace-nowrap">${pesosMant(p.monto_total)}</td>
+            <td class="p-2 text-center" onclick="event.stopPropagation()">${p.archivo ? botonMant(`abrirArchivoAdjunto(listaPresupuestosProveedor.find(x => x.id_presupuesto_proveedor === ${p.id_presupuesto_proveedor}).archivo)`, 'paperclip', 'Ver archivo') : '-'}</td></tr>`;
+    }).join('');
+    wrap.classList.remove('hidden');
+    const elegibles = presupuestos.filter(presupuestoMaquinariaElegible);
+    elegirPresupuestoComprobanteMaquinaria(idPresupuesto || (elegibles.length === 1 ? elegibles[0].id_presupuesto_proveedor : null));
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+}
+
+function elegirPresupuestoComprobanteMaquinaria(idPresupuesto) {
+    const p = listaPresupuestosProveedor.find(x => x.id_presupuesto_proveedor === idPresupuesto);
+    if (p && !presupuestoMaquinariaElegible(p)) { alert(estadoPresupuestoProveedor(p) === 'Vencido' ? 'El presupuesto está vencido: no se puede seleccionar.' : 'El presupuesto ya tiene un comprobante de compra.'); return; }
+    document.getElementById('ccm-presupuesto').value = p ? p.id_presupuesto_proveedor : '';
+    document.querySelectorAll('input[name="ccm-presupuesto-radio"]').forEach(r => { r.checked = Number(r.value) === idPresupuesto; });
+    // Se proponen los importes del presupuesto elegido; el actor los corrige con los de la factura.
+    document.getElementById('ccm-total').value = p ? p.monto_total : '';
+    document.getElementById('ccm-subtotal').value = p ? Math.round(p.monto_total / 1.21) : '';
 }
 
 function guardarComprobanteMaquinaria() {
-    const p = presupuestoComprobanteActual;
+    const p = listaPresupuestosProveedor.find(x => x.id_presupuesto_proveedor === Number(document.getElementById('ccm-presupuesto').value));
     const v = id => document.getElementById(id).value.trim();
     const subtotal = Number(v('ccm-subtotal')), total = Number(v('ccm-total'));
-    if (!p || p.estado !== 'Seleccionado') return alert('El comprobante se vincula a un presupuesto seleccionado.');
-    if (comprobanteDePresupuesto(p)) return alert('El presupuesto ya tiene su comprobante de compra.');
+    if (!puedeRegistrarComprobanteMaquinaria()) return alert(MENSAJE_SOLO_ADMIN_COMPROBANTE_MAQ);
+    if (!v('ccm-orden')) return alert('Elegí la orden de mantenimiento.');
+    if (!presupuestoMaquinariaElegible(p)) return alert('Elegí el presupuesto de la compra realizada entre los pendientes y vigentes de la orden.');
     if (!v('ccm-numero')) return alert('Ingresá el número de comprobante.');
     if (!v('ccm-fecha') || !v('ccm-hora')) return alert('Completá la fecha y la hora de emisión.');
     if (!(subtotal > 0) || !(total >= subtotal)) return alert('El total debe ser mayor o igual al subtotal.');
     if (!archivosMantenimiento['ccm']) return alert('Adjuntá el comprobante de compra.');
+    const otros = presupuestosPendientesOrdenMant(p.id_orden_mantenimiento).filter(x => x !== p);
+    if (otros.length && !confirm(`Se seleccionará el presupuesto ${idPP(p.id_presupuesto_proveedor)} de ${p.proveedor} y se descartarán ${otros.length} presupuesto(s) pendiente(s) de la orden ${idOM(p.id_orden_mantenimiento)}. ¿Guardar el comprobante?`)) return;
     listaComprobantesCompraProveedor.unshift({
         id: numComprobanteCompraProveedorContador++, destino: 'Maquinaria', id_orden_compra_proveedor: null, id_presupuesto_proveedor: p.id_presupuesto_proveedor,
         numero_comprobante: v('ccm-numero'), fecha_emision: v('ccm-fecha'), hora_emision: v('ccm-hora'), es_anulado: false, subtotal, total, archivo: archivosMantenimiento['ccm']
     });
+    p.estado = 'Seleccionado';
+    otros.forEach(x => { x.estado = 'Descartado'; });
     guardarDatos();
     alert('Comprobante de compra de maquinaria registrado.');
     irAHashMantenimiento('presupuestos-maquinaria');

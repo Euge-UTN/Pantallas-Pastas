@@ -839,13 +839,14 @@ function pedidosCuentaCorrienteCliente(cliente) {
 function deudaCuentaCorrienteCliente(cliente) {
     return pedidosCuentaCorrienteCliente(cliente).reduce((acc, p) => acc + saldoPedido(p), 0);
 }
-// Deuda vencida: saldo de pedidos en cuenta corriente despachados o entregados hace más de 30 días.
-const DIAS_VENCIMIENTO_CUENTA_CORRIENTE = 30;
+// Deuda vencida (dominio v5: cuenta corriente mensual, el resumen se salda en la primera entrega del mes siguiente):
+// saldo de los pedidos en cuenta corriente despachados o entregados en un mes anterior al actual.
 function deudaVencidaCliente(cliente, hoy = new Date()) {
+    const mesActual = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}`;
     return pedidosCuentaCorrienteCliente(cliente).filter(p => {
         if (!['Despachado', 'Entregado'].includes(p.estado)) return false;
         const fecha = p.fechaEntrega || p.fechaEntregaEstimada || p.fecha;
-        return fecha && (hoy - new Date(fecha + 'T00:00:00')) / 86400000 > DIAS_VENCIMIENTO_CUENTA_CORRIENTE;
+        return fecha && fecha.slice(0, 7) < mesActual;
     }).reduce((acc, p) => acc + saldoPedido(p), 0);
 }
 
@@ -868,10 +869,12 @@ function reincorporarStockPedido(pedido) {
 // Tipo de Materia Prima: entidad propia (Tipo_Materia_Prima del diagrama), referenciada por id desde el catálogo.
 // modalidad_compra: cómo se le compra al proveedor (por bulto, por unidad, a granel...).
 class TipoMateriaPrima { constructor(id_tipo_materia_prima, nombre, modalidad_compra) { this.id_tipo_materia_prima = id_tipo_materia_prima; this.nombre = nombre; this.modalidad_compra = modalidad_compra; } }
-const MODALIDADES_COMPRA = ['Por bulto', 'Por unidad', 'Por peso', 'A granel'];
+const MODALIDADES_COMPRA = ['Semestral (marzo y diciembre)', 'Según necesidad'];
 const dbTiposMateriaPrima = [
-    { id_tipo_materia_prima: 1, nombre: 'Harina', modalidad_compra: 'Por bulto' }, { id_tipo_materia_prima: 2, nombre: 'Huevos', modalidad_compra: 'Por bulto' },
-    { id_tipo_materia_prima: 3, nombre: 'Lácteos', modalidad_compra: 'Por peso' }, { id_tipo_materia_prima: 4, nombre: 'Envases', modalidad_compra: 'Por unidad' }
+    // modalidad_compra (dominio v5): las materias primas principales se compran dos veces al año (marzo y diciembre);
+    // los insumos de vencimiento corto, a proveedores locales según se necesitan.
+    { id_tipo_materia_prima: 1, nombre: 'Harina', modalidad_compra: 'Semestral (marzo y diciembre)' }, { id_tipo_materia_prima: 2, nombre: 'Huevos', modalidad_compra: 'Según necesidad' },
+    { id_tipo_materia_prima: 3, nombre: 'Lácteos', modalidad_compra: 'Según necesidad' }, { id_tipo_materia_prima: 4, nombre: 'Envases', modalidad_compra: 'Semestral (marzo y diciembre)' }
 ];
 function nombreTipoMateriaPrima(id_tipo_materia_prima) {
     const t = dbTiposMateriaPrima.find(x => x.id_tipo_materia_prima === id_tipo_materia_prima);
@@ -1288,7 +1291,7 @@ function pedidosConSaldo(cliente = null) {
 // navegador. Al cerrar el navegador/pestaña los datos de prueba se
 // descartan y la próxima sesión vuelve a arrancar con los datos semilla.
 // ==========================================
-const CLAVE_ALMACENAMIENTO = 'fabricaPastasDB_v5_4';
+const CLAVE_ALMACENAMIENTO = 'fabricaPastasDB_v5_5';
 
 function crearPDFComprobanteEjemplo(nombre, proveedor, fecha, total) {
     const limpiar = texto => String(texto).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7E]/g, '?').replace(/[\\()]/g, '\\$&');
@@ -1692,7 +1695,7 @@ function crearDatosIniciales() {
     });
     const presupuestosProveedor = [
         presupuesto(7, 0, 4, 'Seleccionado', '2026-11-21', '11:00', '2026-11-30', 'Entrega en fábrica en 7 días hábiles', 56000),
-        presupuesto(6, 3, 4, 'Pendiente', '2026-10-05', '15:30', '2026-10-20', 'Retiro en el depósito del proveedor', 90000),
+        presupuesto(6, 3, 4, 'Pendiente', '2026-11-26', '15:30', '2026-11-28', 'Retiro en el depósito del proveedor', 90000),
         presupuesto(5, 3, 4, 'Pendiente', '2026-11-27', '10:20', '2026-12-15', 'Entrega en fábrica en 5 días hábiles', 85000),
         presupuesto(4, 2, 3, 'Seleccionado', '2026-11-24', '16:00', '2026-12-08', 'Entrega en fábrica en 72 h', 67500),
         presupuesto(3, 0, 4, 'Seleccionado', '2026-11-24', '09:40', '2026-12-10', 'Entrega en fábrica en 7 días hábiles', 52000),

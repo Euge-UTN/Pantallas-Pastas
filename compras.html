@@ -27,7 +27,7 @@
                     </div>
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
                         <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center space-x-3"><div class="p-2.5 bg-amber-100 text-amber-600 rounded-lg"><i data-lucide="clock" class="w-5 h-5"></i></div><div><p id="kpi-pp-pendientes" class="text-xl font-bold text-slate-900">0</p><p class="text-xs text-slate-500">Pendientes vigentes</p></div></div>
-                        <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center space-x-3"><div class="p-2.5 bg-emerald-100 text-emerald-600 rounded-lg"><i data-lucide="check-circle" class="w-5 h-5"></i></div><div><p id="kpi-pp-seleccionados" class="text-xl font-bold text-slate-900">0</p><p class="text-xs text-slate-500">Seleccionados sin orden</p></div></div>
+                        <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center space-x-3"><div class="p-2.5 bg-emerald-100 text-emerald-600 rounded-lg"><i data-lucide="check-circle" class="w-5 h-5"></i></div><div><p id="kpi-pp-seleccionados" class="text-xl font-bold text-slate-900">0</p><p class="text-xs text-slate-500">Seleccionados</p></div></div>
                         <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center space-x-3"><div class="p-2.5 bg-red-100 text-red-600 rounded-lg"><i data-lucide="calendar-x" class="w-5 h-5"></i></div><div><p id="kpi-pp-vencidos" class="text-xl font-bold text-slate-900">0</p><p class="text-xs text-slate-500">Vencidos</p></div></div>
                         <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center space-x-3"><div class="p-2.5 bg-blue-100 text-blue-600 rounded-lg"><i data-lucide="clipboard-list" class="w-5 h-5"></i></div><div><p id="kpi-pp-total" class="text-xl font-bold text-slate-900">0</p><p class="text-xs text-slate-500">Total de presupuestos</p></div></div>
                     </div>
@@ -81,7 +81,7 @@
                         </div>
                         <div><div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-3 sticky top-6">
                             <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider">Registrar</h4>
-                            <p class="text-xs text-slate-500">El presupuesto queda <b>Pendiente</b> hasta que se seleccione (para emitir la orden de compra o la compra de la máquina) o se descarte.</p>
+                            <p class="text-xs text-slate-500">El presupuesto queda <b>Pendiente</b> hasta que se elija al registrar la orden de compra (pasa a Seleccionado) o se elija otro de la misma nota (pasa a Descartado).</p>
                             <button type="button" onclick="guardarPresupuestoProveedor()" class="w-full bg-red-600 text-white py-3 rounded-lg text-sm font-semibold hover:bg-red-700 flex items-center justify-center space-x-2"><i data-lucide="save" class="w-4 h-4"></i><span>Guardar Presupuesto</span></button>
                             <button type="button" onclick="volverAPresupuestosProveedor()" class="w-full bg-slate-100 text-slate-600 py-2.5 rounded-lg text-sm font-semibold hover:bg-slate-200">Cancelar</button>
                         </div></div>
@@ -93,7 +93,7 @@
                     <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
                         <div class="flex items-center space-x-3">
                             <div class="p-2.5 bg-blue-100 text-blue-600 rounded-xl"><i data-lucide="shopping-basket" class="w-5 h-5"></i></div>
-                            <div><h2 class="text-2xl font-bold text-slate-900">Órdenes de Compra</h2><p class="text-sm text-slate-500">Cada orden nace de un presupuesto de materia prima seleccionado. Un solo remito, un solo comprobante de compra y un solo pago por orden.</p></div>
+                            <div><h2 class="text-2xl font-bold text-slate-900">Órdenes de Compra</h2><p class="text-sm text-slate-500">Cada orden nace del presupuesto de materia prima que se elige al registrarla. Un solo remito, un solo comprobante de compra y un solo pago por orden.</p></div>
                         </div>
                         <button onclick="irARegistrarOrdenCompra()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center space-x-2 shadow-sm transition"><i data-lucide="plus" class="w-4 h-4"></i><span>Registrar Orden de Compra</span></button>
                     </div>
@@ -119,15 +119,21 @@
                 <div id="vista-registrar-orden-compra" class="space-y-6 hidden">
                     <div class="flex items-center space-x-3">
                         <button type="button" onclick="volverAlListadoCompras()" class="p-2 hover:bg-slate-200 rounded-lg text-slate-600 transition flex items-center justify-center"><i data-lucide="arrow-left" class="w-5 h-5"></i></button>
-                        <div><h2 class="text-2xl font-bold text-slate-900">Registrar Orden de Compra a Proveedor</h2><p class="text-sm text-slate-500">Elegí el presupuesto seleccionado (define el proveedor) y cargá las materias primas a comprar.</p></div>
+                        <div><h2 class="text-2xl font-bold text-slate-900">Registrar Orden de Compra a Proveedor</h2><p class="text-sm text-slate-500">Elegí la nota de pedido, compará sus presupuestos pendientes y elegí el más conveniente (define el proveedor); después cargá las materias primas a comprar.</p></div>
                     </div>
                     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                         <div class="lg:col-span-2 space-y-6">
                             <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
                                 <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center space-x-2"><i data-lucide="file-text" class="w-4 h-4"></i><span>Presupuesto de proveedor</span></h4>
-                                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Presupuesto seleccionado *</label><select id="oc-presupuesto" onchange="elegirPresupuestoOC()" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></select>
-                                <p class="text-[11px] text-slate-400 mt-1">Se listan los presupuestos de materia prima en estado Seleccionado que todavía no tienen orden de compra.</p></div>
+                                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Nota de pedido de materia prima *</label><select id="oc-nota" onchange="elegirNotaOC()" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></select>
+                                <p class="text-[11px] text-slate-400 mt-1">Se listan las notas de pedido con faltantes que tienen presupuestos pendientes y vigentes.</p></div>
                                 <button type="button" onclick="irARegistrarPresupuestoDesdeOC()" class="text-sm font-semibold text-red-600 hover:text-red-700">Registrar presupuesto de proveedor</button>
+                                <input id="oc-presupuesto" type="hidden" value="">
+                                <div id="wrap-oc-comparacion" class="hidden">
+                                    <p class="text-xs font-semibold text-slate-600 mb-1">Presupuestos pendientes de la nota: elegí el más conveniente *</p>
+                                    <div class="overflow-x-auto"><table class="w-full text-xs text-left border border-slate-200 rounded-lg overflow-hidden"><thead class="bg-slate-100 text-[11px] text-slate-600 uppercase"><tr><th class="p-2"></th><th class="p-2">N°</th><th class="p-2">Proveedor</th><th class="p-2">Vence</th><th class="p-2">Condición de entrega</th><th class="p-2 text-right">Monto</th><th class="p-2 text-center">PDF</th></tr></thead><tbody id="tabla-oc-presupuestos" class="divide-y divide-slate-100"></tbody></table></div>
+                                    <p class="text-[11px] text-slate-400 mt-1">Al emitir la orden, el presupuesto elegido pasa a Seleccionado y los demás pendientes de la nota a Descartado. Un presupuesto vencido no puede elegirse.</p>
+                                </div>
                                 <div id="oc-ficha-presupuesto" class="hidden bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs text-slate-600 space-y-1"></div>
                             </div>
                             <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">

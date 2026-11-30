@@ -664,9 +664,11 @@ function pagadoPedido(p){ return misComprobantesPago.filter(c=>c.id_orden_pedido
 function saldoPedido(p){ return p.estado==='Cancelada' ? 0 : Math.max(0, p.total - pagadoPedido(p)); }
 function pedidosCuentaCorriente(c){ return misPedidos.filter(p=>p.id_cliente===c.id_cliente && p.es_cuenta_corriente && p.estado!=='Cancelada'); }
 function deudaCliente(c){ return pedidosCuentaCorriente(c).reduce((a,p)=>a+saldoPedido(p),0); }
+// Deuda vencida (cuenta corriente mensual): saldo de pedidos despachados o entregados en un mes anterior al actual.
 function tieneDeudaVencida(c){
-    const hace30 = new Date(Date.now() - 30*86400000).toISOString().slice(0,10);
-    return pedidosCuentaCorriente(c).some(p=>['Despachado','Entregado'].includes(p.estado) && p.fecha_entrega < hace30 && saldoPedido(p)>0);
+    const hoy = new Date();
+    const mesActual = `${hoy.getFullYear()}-${String(hoy.getMonth()+1).padStart(2,'0')}`;
+    return pedidosCuentaCorriente(c).some(p=>['Despachado','Entregado'].includes(p.estado) && p.fecha_entrega && p.fecha_entrega.slice(0,7) < mesActual && saldoPedido(p)>0);
 }
 
 let datosEntrega = {};

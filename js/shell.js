@@ -227,7 +227,7 @@ function togglePasswordInterno(btnEl) {
 function buscarUsuarioInterno(usuario, password) {
     const puestosConIngreso = ['Administrador', 'Vendedor', 'Encargado de producción'];
     let empleados = null;
-    try { empleados = (JSON.parse(sessionStorage.getItem('fabricaPastasDB_v5_4') || 'null') || {}).empleados; } catch (e) { empleados = null; }
+    try { empleados = (JSON.parse(sessionStorage.getItem('fabricaPastasDB_v5_5') || 'null') || {}).empleados; } catch (e) { empleados = null; }
     if (!Array.isArray(empleados)) return USUARIOS_INTERNOS.find(u => u.usuario === usuario && u.password === password) || null;
     const emp = empleados.find(e => (e.usuario || '') === usuario && e.contrasena === password && e.estado_activo !== false && puestosConIngreso.includes(e.cargo));
     return emp ? { usuario, rol: emp.cargo, nombre: `${emp.nombre} ${emp.apellido}`.trim(), inicial: (emp.nombre || '?')[0].toUpperCase() } : null;
