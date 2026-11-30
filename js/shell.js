@@ -44,7 +44,10 @@ const MODULOS = [
         { id: 'historial', nombre: 'Clientes', icono: 'users-round', pagina: 'clientes' }
     ] },
     { id: 'cobranzas', nombre: 'Cobranzas', icono: 'hand-coins', grupo: 'Módulo', submenu: [
-        { id: 'pagos', nombre: 'Comprobantes de Pago', icono: 'wallet' }
+        { id: 'pagos', nombre: 'Comprobantes de Pago', icono: 'wallet' },
+        { id: 'cuenta-corriente', nombre: 'Cuenta Corriente', icono: 'book-open-check' },
+        { id: 'reporte-caja', nombre: 'Cierre de Caja', icono: 'calculator' },
+        { id: 'medios-pago', nombre: 'Medios de Pago', icono: 'credit-card' }
     ] },
     { id: 'compras', nombre: 'Compras', icono: 'shopping-basket', grupo: 'Módulo', submenu: [
         { id: 'presupuestos', nombre: 'Presupuestos', icono: 'file-text' },

@@ -85,12 +85,6 @@ const TABLAS_SISTEMA = [
         renombrar: (viejo, nuevo) => renombrarEnRegistros([listaPresupuestos], 'tipo_presupuesto', viejo, nuevo)
     },
     {
-        clave: 'mediosPago', slug: 'medios-pago', grupo: 'Ventas y Cobranzas', titulo: 'Medios de Pago', singular: 'Medio de Pago', entidad: 'Medio_Pago', icono: 'wallet',
-        filas: () => MEDIOS_PAGO, id: 'id', nombre: f => f.nombre,
-        campos: [{ k: 'nombre', label: 'Nombre', tipo: 'texto' }, { k: 'estado_activo', label: 'Activo', tipo: 'booleano' }],
-        usos: f => contar(listaComprobantesPago, cp => cp.id_medio_pago === f.id)
-    },
-    {
         clave: 'tiposComprobanteVenta', slug: 'tipos-comprobante-venta', grupo: 'Ventas y Cobranzas', titulo: 'Tipos de Comprobante de Venta', singular: 'Tipo de Comprobante de Venta', entidad: 'Tipo_Comprobante_Venta', icono: 'file-stack',
         filas: () => TIPOS_COMPROBANTE_VENTA, id: 'id', nombre: f => f.nombre,
         campos: [{ k: 'nombre', label: 'Nombre', tipo: 'texto' }, { k: 'letra', label: 'Letra', tipo: 'texto', max: 1 }, { k: 'codigoAfip', label: 'Código AFIP', tipo: 'texto', max: 3 }],

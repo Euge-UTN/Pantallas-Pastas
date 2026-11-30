@@ -5,7 +5,7 @@
 // "Registrar cobro" llega hasta acá pasando el id elegido por sessionStorage (ver irASubvistaDesdeHashCobranzas).
 // ==========================================
 
-const SUBVISTAS_COBRANZAS = ['registrar-cobro', 'pagos', 'comprobante-pago', 'reporte-caja'];
+const SUBVISTAS_COBRANZAS = ['registrar-cobro', 'pagos', 'comprobante-pago', 'reporte-caja', 'cuenta-corriente', 'resumen-deuda', 'medios-pago'];
 function mostrarSubvistaCobranzas(subvista) {
     SUBVISTAS_COBRANZAS.forEach(v => document.getElementById(`vista-${v}`).classList.add('hidden'));
     const vistaDestino = document.getElementById(`vista-${subvista}`);
@@ -16,14 +16,22 @@ function mostrarSubvistaCobranzas(subvista) {
 function irASubvistaDesdeHashCobranzas() {
     const hash = (window.location.hash || '').replace('#', '') || 'pagos';
     if (hash === 'registrar-cobro') {
-        const idPrefill = sessionStorage.getItem('cobro_prefill_cv');
+        const idPrefill = sessionStorage.getItem('cobro_prefill_pedido');
         if (idPrefill) {
-            sessionStorage.removeItem('cobro_prefill_cv');
-            registrarCobroDesdeComprobanteVenta(parseInt(idPrefill));
+            sessionStorage.removeItem('cobro_prefill_pedido');
+            registrarCobroDesdePedido(parseInt(idPrefill));
         } else if (!comprobanteVentaSeleccionadoCobro) {
             resetFormularioCobro();
         }
         mostrarSubvistaCobranzas('registrar-cobro');
+    } else if (hash === 'cuenta-corriente') {
+        prepararCuentaCorriente();
+        mostrarSubvistaCobranzas('cuenta-corriente');
+    } else if (hash === 'reporte-caja') {
+        irAReporteCaja();
+    } else if (hash === 'medios-pago') {
+        renderizarTablaMediosPago();
+        mostrarSubvistaCobranzas('medios-pago');
     } else {
         renderizarTablaPagos();
         mostrarSubvistaCobranzas('pagos');
@@ -117,14 +125,16 @@ function elegirClienteCobro(idx) {
     document.getElementById('select-cobro-cliente').value = idx;
     document.getElementById('cobro-cliente-autocompletar-opciones').classList.add('hidden');
 
-    comprobantesClienteCobroActual = listaComprobantesVenta.filter(cv => cv.clienteObj === clienteSeleccionadoCobro && comprobanteVentaEsCobrable(cv));
+    // (E-2) El cliente debe tener órdenes de pedido con saldo pendiente.
+    comprobantesClienteCobroActual = pedidosConSaldo(clienteSeleccionadoCobro);
     const selectComprobante = document.getElementById('cobro-comprobante-venta');
-    selectComprobante.innerHTML = `<option value="" disabled selected>${comprobantesClienteCobroActual.length ? 'Elegí un comprobante' : 'Este cliente no tiene comprobantes pendientes'}</option>` +
-        comprobantesClienteCobroActual.map(cv => `<option value="${cv.id_comprobante_venta_cliente}">${formatearIdentificador("CV", String(cv.id_comprobante_venta_cliente).padStart(4, '0'))} - $ ${cv.total.toLocaleString()}</option>`).join('');
+    const textoVacio = 'Este cliente no tiene órdenes de pedido con saldo pendiente';
+    selectComprobante.innerHTML = `<option value="" disabled selected>${comprobantesClienteCobroActual.length ? 'Elegí la orden de pedido' : textoVacio}</option>` +
+        comprobantesClienteCobroActual.map(p => `<option value="${p.id}">${formatearIdentificador("PED", p.id)} - saldo $ ${saldoPedido(p).toLocaleString()}</option>`).join('');
 
     const btn = document.getElementById('btn-elegir-comprobante-cobro');
     btn.disabled = !comprobantesClienteCobroActual.length;
-    document.getElementById('btn-elegir-comprobante-cobro-texto').textContent = comprobantesClienteCobroActual.length ? 'Elegí un comprobante' : 'Este cliente no tiene comprobantes pendientes';
+    document.getElementById('btn-elegir-comprobante-cobro-texto').textContent = comprobantesClienteCobroActual.length ? 'Elegí la orden de pedido' : textoVacio;
 
     aplicarRestriccionCondicionPagoCobro();
 
@@ -149,19 +159,20 @@ function aplicarRestriccionCondicionPagoCobro() {
 // Abre el modal con la previsualización de cada comprobante cobrable del cliente elegido - muestra cliente,
 // fecha, pedido asociado y detalle de productos, para distinguir comprobantes con el mismo monto sin
 // depender de memorizar el N° de comprobante.
+// Abre el modal con las órdenes de pedido del cliente con saldo pendiente (fecha, tipo, detalle y saldo).
 function abrirModalComprobantesCobro() {
     if (!comprobantesClienteCobroActual.length) return;
     const cont = document.getElementById('lista-comprobantes-cobro-modal');
-    cont.innerHTML = comprobantesClienteCobroActual.map(cv => {
-        const fechaFormateada = cv.fecha_emision ? new Date(cv.fecha_emision + 'T00:00:00').toLocaleDateString('es-AR') : '-';
-        const detalle = (cv.detalle || []).map(i => `${i.cantidad} × ${i.nombre}`).join(', ');
+    cont.innerHTML = comprobantesClienteCobroActual.map(p => {
+        const fechaFormateada = p.fechaPedido || p.fecha ? new Date((p.fechaPedido || p.fecha) + 'T00:00:00').toLocaleDateString('es-AR') : '-';
+        const detalle = (p.detalle || []).map(i => `${i.cantidad} × ${i.nombre}`).join(', ');
         return `
-        <button type="button" onclick="elegirComprobanteCobroDesdeModal(${cv.id_comprobante_venta_cliente})" class="block w-full text-left border border-slate-200 rounded-lg p-3 hover:border-red-400 hover:bg-red-50/40 transition">
+        <button type="button" onclick="elegirComprobanteCobroDesdeModal(${p.id})" class="block w-full text-left border border-slate-200 rounded-lg p-3 hover:border-red-400 hover:bg-red-50/40 transition">
             <div class="flex items-center justify-between">
-                <span class="font-semibold text-slate-900 text-sm">${formatearIdentificador("CV", String(cv.id_comprobante_venta_cliente).padStart(4, '0'))}</span>
-                <span class="font-bold text-slate-900 text-sm">$ ${cv.total.toLocaleString()}</span>
+                <span class="font-semibold text-slate-900 text-sm">${formatearIdentificador("PED", p.id)}</span>
+                <span class="font-bold text-slate-900 text-sm">Saldo $ ${saldoPedido(p).toLocaleString()}</span>
             </div>
-            <p class="text-xs text-slate-500 mt-1">Pedido ${formatearIdentificador("PED", cv.id_orden_pedido_cliente)} · ${fechaFormateada} · ${cv.condicion_venta}</p>
+            <p class="text-xs text-slate-500 mt-1">${fechaFormateada} · ${tipoPedidoTexto(p)} · ${p.estado} · total $ ${calcularTotalOrdenPedido(p).toLocaleString()}</p>
             ${detalle ? `<p class="text-xs text-slate-400 mt-1">${detalle}</p>` : ''}
         </button>`;
     }).join('');
@@ -179,54 +190,56 @@ function elegirComprobanteCobroDesdeModal(idComprobante) {
     cerrarModalComprobantesCobro();
 }
 
+// La orden de pedido elegida: el pago se imputa a ella (puede ser total o parcial, como la seña del pedido especial).
 function seleccionarComprobanteVentaCobro() {
-    const idComprobante = parseInt(document.getElementById('cobro-comprobante-venta').value);
+    const idPedido = parseInt(document.getElementById('cobro-comprobante-venta').value);
     const ficha = document.getElementById('ficha-cv-cobro');
     const inputMonto = document.getElementById('cobro-monto');
     const textoBoton = document.getElementById('btn-elegir-comprobante-cobro-texto');
-
     const notaSaldo = document.getElementById('nota-saldo-cobro');
-    if (isNaN(idComprobante)) {
+    if (isNaN(idPedido)) {
         ficha.classList.add('hidden'); inputMonto.value = ''; inputMonto.disabled = true; comprobanteVentaSeleccionadoCobro = null;
         notaSaldo.classList.add('hidden');
-        if (textoBoton) textoBoton.textContent = comprobantesClienteCobroActual.length ? 'Elegí un comprobante' : 'Elegí primero el cliente';
+        if (textoBoton) textoBoton.textContent = comprobantesClienteCobroActual.length ? 'Elegí la orden de pedido' : 'Elegí primero el cliente';
         return;
     }
-
-    const cv = listaComprobantesVenta.find(c => c.id_comprobante_venta_cliente === idComprobante);
-    comprobanteVentaSeleccionadoCobro = cv;
-    const fechaFormateada = cv.fecha_emision ? new Date(cv.fecha_emision + 'T00:00:00').toLocaleDateString('es-AR') : '-';
-    const yaCobrado = totalCobradoComprobanteVenta(cv.id_comprobante_venta_cliente);
-    const saldoPendiente = cv.total - yaCobrado;
-
-    if (textoBoton) textoBoton.textContent = `${formatearIdentificador("CV", String(cv.id_comprobante_venta_cliente).padStart(4, '0'))} - $ ${cv.total.toLocaleString()}`;
-
+    const p = listaPedidos.find(x => x.id === idPedido);
+    comprobanteVentaSeleccionadoCobro = p;
+    const total = calcularTotalOrdenPedido(p);
+    const yaCobrado = totalCobradoPedido(p.id);
+    const saldoPendiente = saldoPedido(p);
+    const especial = tipoPedidoTexto(p) === 'Pedido especial';
+    const sena = especial && yaCobrado < total * 0.5 ? Math.round(total * 0.5 - yaCobrado) : 0;
+    if (textoBoton) textoBoton.textContent = `${formatearIdentificador("PED", p.id)} - saldo $ ${saldoPendiente.toLocaleString()}`;
+    const cv = obtenerComprobanteVentaPorPedido(p.id);
     ficha.innerHTML = `
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1">
-            <p><b class="text-slate-700">Fecha de Emisión:</b> ${fechaFormateada}</p>
-            <p><b class="text-slate-700">Condición de Venta:</b> ${cv.condicion_venta}</p>
-            <p><b class="text-slate-700">Pedido Asociado:</b> ${formatearIdentificador("PED", cv.id_orden_pedido_cliente)}</p>
-            <p><b class="text-slate-700">Total del Comprobante:</b> $ ${cv.total.toLocaleString()}</p>
-            ${yaCobrado > 0 ? `<p class="sm:col-span-2"><b class="text-slate-700">Ya cobrado (seña/pagos parciales):</b> $ ${yaCobrado.toLocaleString()}</p>` : ''}
+            <p><b class="text-slate-700">Fecha del pedido:</b> ${new Date((p.fechaPedido || p.fecha) + 'T00:00:00').toLocaleDateString('es-AR')}</p>
+            <p><b class="text-slate-700">Tipo de pedido:</b> ${tipoPedidoTexto(p)} · ${p.estado}</p>
+            <p><b class="text-slate-700">Cuenta corriente:</b> ${p.esCuentaCorriente ? 'Sí' : 'No'}</p>
+            <p><b class="text-slate-700">Comprobante de venta:</b> ${cv && !cv.es_anulado ? formatearIdentificador("CV", String(cv.id_comprobante_venta_cliente).padStart(4, '0')) : '-'}</p>
+            <p><b class="text-slate-700">Total de la orden:</b> $ ${total.toLocaleString()}</p>
+            <p><b class="text-slate-700">Ya cobrado:</b> $ ${yaCobrado.toLocaleString()}</p>
         </div>`;
     ficha.classList.remove('hidden');
     inputMonto.disabled = false;
     inputMonto.max = saldoPendiente;
-    inputMonto.value = saldoPendiente;
-    notaSaldo.textContent = `Saldo pendiente: $ ${saldoPendiente.toLocaleString()}. Podés cobrar un monto parcial (ej. una seña) si no se paga el total.`;
+    inputMonto.value = sena || saldoPendiente;
+    document.getElementById('cobro-condicion').value = sena ? 'Seña' : (p.esCuentaCorriente ? 'Cuenta Corriente' : 'Contado');
+    notaSaldo.textContent = sena
+        ? `Pedido especial: seña del 50% pendiente ($ ${sena.toLocaleString()}). Al cobrarla, la orden pasa a "Confirmada". Saldo total: $ ${saldoPendiente.toLocaleString()}.`
+        : `Saldo pendiente: $ ${saldoPendiente.toLocaleString()}. Podés registrar un pago parcial.`;
     notaSaldo.classList.remove('hidden');
 }
 
-// Precarga cliente + comprobante de venta cuando se llega desde el ícono "Registrar cobro" de la fila de Comprobantes de Venta.
-function registrarCobroDesdeComprobanteVenta(idComprobanteVenta) {
-    const cv = listaComprobantesVenta.find(c => c.id_comprobante_venta_cliente === idComprobanteVenta);
-    if (!cv || !comprobanteVentaEsCobrable(cv)) return;
-
+// Precarga cliente y orden de pedido cuando se llega desde Ventas (listado de pedidos o de comprobantes de venta).
+function registrarCobroDesdePedido(idPedido) {
+    const p = listaPedidos.find(x => x.id === idPedido);
+    if (!p || saldoPedido(p) <= 0) return;
     resetFormularioCobro();
-    elegirClienteCobro(listaClientes.indexOf(cv.clienteObj));
-    document.getElementById('cobro-comprobante-venta').value = idComprobanteVenta;
+    elegirClienteCobro(listaClientes.indexOf(p.clienteObj));
+    document.getElementById('cobro-comprobante-venta').value = idPedido;
     seleccionarComprobanteVentaCobro();
-
     mostrarSubvistaCobranzas('registrar-cobro');
     if (window.location.hash !== '#registrar-cobro') window.location.hash = 'registrar-cobro';
 }
@@ -243,20 +256,22 @@ function procesarCobroYComprobante() {
     const observaciones = document.getElementById('cobro-observaciones').value.trim();
 
     if (!clienteSeleccionadoCobro) return alert('Buscá y seleccioná el cliente.');
-    if (!comprobanteVentaSeleccionadoCobro) return alert('Seleccioná el comprobante de venta a cobrar.');
+    if (!comprobanteVentaSeleccionadoCobro) return alert('Seleccioná la orden de pedido a la que se imputa el pago.');
     if (!idMedioPago) return alert('Seleccioná el medio de pago.');
     if (!condicionPago) return alert('Seleccioná la condición de pago.');
     if (!fechaPago) return alert('Seleccioná la Fecha de Pago.');
     if (!horaPago) return alert('Seleccioná la Hora de Pago.');
-    const saldoPendiente = comprobanteVentaSeleccionadoCobro.total - totalCobradoComprobanteVenta(comprobanteVentaSeleccionadoCobro.id_comprobante_venta_cliente);
-    if (monto <= 0) return alert('Ingresá el monto a cobrar.');
-    if (monto > saldoPendiente) return alert(`El monto no puede superar el saldo pendiente ($ ${saldoPendiente.toLocaleString()}).`);
+    // (E-1) Importe inválido: mayor a cero y sin superar el saldo pendiente de la orden.
+    const saldoPendiente = saldoPedido(comprobanteVentaSeleccionadoCobro);
+    if (monto <= 0) return alert('Ingresá un importe mayor a cero.');
+    if (monto > saldoPendiente) return alert(`El importe no puede superar el saldo pendiente de la orden ($ ${saldoPendiente.toLocaleString()}).`);
 
-    cobroPendienteDeConfirmar = { comprobanteVenta: comprobanteVentaSeleccionadoCobro, idMedioPago, condicionPago, importe: monto, observaciones, fechaPago, horaPago, empleado: usuarioInternoActual.nombre };
+    cobroPendienteDeConfirmar = { pedido: comprobanteVentaSeleccionadoCobro, idMedioPago, condicionPago, importe: monto, observaciones, fechaPago, horaPago, empleado: usuarioInternoActual.nombre };
     const fila = (etiqueta, valor) => `<p class="flex justify-between gap-3"><span class="text-slate-500">${etiqueta}</span><span class="font-medium text-slate-800 text-right">${valor}</span></p>`;
     document.getElementById('resumen-confirmar-cobro').innerHTML = [
         fila('Cliente', clienteSeleccionadoCobro.nombreMostrado),
-        fila('Comprobante de venta', formatearIdentificador("CV", String(comprobanteVentaSeleccionadoCobro.id_comprobante_venta_cliente).padStart(4, '0'))),
+        fila('Orden de pedido', formatearIdentificador("PED", comprobanteVentaSeleccionadoCobro.id)),
+        fila('Condición de pago', condicionPago),
         fila('Medio de pago', nombreMedioPago(idMedioPago)),
         fila('Fecha', `${new Date(fechaPago + 'T00:00:00').toLocaleDateString('es-AR')} ${horaPago}`),
         `<div class="flex justify-between gap-3 pt-2 border-t border-slate-200"><span class="text-slate-500">Monto</span><span class="text-lg font-bold text-slate-900">$ ${monto.toLocaleString()}</span></div>`
@@ -272,11 +287,19 @@ function cerrarModalConfirmarCobro() {
 
 function confirmarRegistroCobro() {
     if (!cobroPendienteDeConfirmar) return;
+    const pedido = cobroPendienteDeConfirmar.pedido;
     const comprobantePago = registrarComprobantePago(cobroPendienteDeConfirmar);
     cerrarModalConfirmarCobro();
     guardarDatos();
-    origenComprobantePago = 'registrar-cobro';
-    mostrarComprobantePago(comprobantePago.id_comprobante_pago_cliente);
+    // Emitir comprobante de pago (extensión): siempre a mayoristas y en pedidos especiales; a particulares, si lo piden.
+    const emiteSiempre = pedido.clienteObj?.tipo_cliente === 'Mayorista' || tipoPedidoTexto(pedido) === 'Pedido especial';
+    if (emiteSiempre || confirm('Pago registrado. ¿El cliente solicita el comprobante de pago?')) {
+        origenComprobantePago = 'registrar-cobro';
+        mostrarComprobantePago(comprobantePago.id_comprobante_pago_cliente);
+    } else {
+        resetFormularioCobro();
+        volverAPagos();
+    }
 }
 
 // ==========================================
@@ -315,7 +338,7 @@ function renderizarTablaPagos() {
         const tipoCliente = cp.clienteObj ? cp.clienteObj.tipo_cliente : '';
         const estado = cp.es_anulado ? 'Anulado' : 'Vigente';
         return (!terminoNum || String(cp.id_comprobante_pago_cliente).includes(terminoNum)) &&
-            (!terminoVenta || String(cp.id_comprobante_venta_cliente).includes(terminoVenta)) &&
+            (!terminoVenta || String(cp.id_orden_pedido_cliente).includes(terminoVenta)) &&
             (!terminoCliente || normalizarTexto(cliente).includes(terminoCliente)) &&
             (!terminoDocumento || normalizarTexto(documento).includes(terminoDocumento)) &&
             (!filtroPagosTipoDocSeleccionado || tipoDocumento === filtroPagosTipoDocSeleccionado) &&
@@ -353,7 +376,7 @@ function renderizarTablaPagos() {
         tr.className = 'hover:bg-slate-50';
         tr.innerHTML = `
             <td class="px-6 py-4 font-semibold text-slate-900">${formatearIdentificador("CP", String(cp.id_comprobante_pago_cliente).padStart(4, '0'))}</td>
-            <td class="px-6 py-4 text-slate-500 whitespace-nowrap">${formatearIdentificador("CV", String(cp.id_comprobante_venta_cliente).padStart(4, '0'))}</td>
+            <td class="px-6 py-4 text-slate-500 whitespace-nowrap">${formatearIdentificador("PED", cp.id_orden_pedido_cliente)}</td>
             <td class="px-6 py-4">${cp.clienteObj ? cp.clienteObj.nombreMostrado : (cp.cliente || '-')}</td>
             <td class="px-6 py-4 text-slate-500">${cp.clienteObj ? cp.clienteObj.tipo_documento : '-'}</td>
             <td class="px-6 py-4 text-slate-500">${cp.clienteObj ? cp.clienteObj.numero_documento : '-'}</td>
@@ -447,8 +470,12 @@ function actualizarIconoFiltroTipoPedidoPagos() {
 function anularComprobantePagoListado(idComprobantePago) {
     const cp = listaComprobantesPago.find(c => c.id_comprobante_pago_cliente === idComprobantePago);
     if (!cp || cp.es_anulado) return;
-    if (!confirm(`¿Anular el comprobante ${formatearIdentificador("CP", String(idComprobantePago).padStart(4, '0'))}?`)) return;
+    // Anular comprobante de pago de cliente: se registran la fecha y el motivo (E-2: el motivo es obligatorio).
+    const motivo = (prompt(`Motivo de la anulación del comprobante ${formatearIdentificador("CP", String(idComprobantePago).padStart(4, '0'))}:`) || '').trim();
+    if (!motivo) return alert('Ingresá el motivo de la anulación.');
     cp.es_anulado = true;
+    cp.fecha_anulacion = new Date().toISOString().slice(0, 10);
+    cp.motivo_anulacion = motivo;
     guardarDatos();
     renderizarTablaPagos();
 }
@@ -520,8 +547,8 @@ function verComprobantePago(id) {
 function mostrarComprobantePago(idComprobantePago) {
     const cp = listaComprobantesPago.find(c => c.id_comprobante_pago_cliente === idComprobantePago);
     if (!cp) return;
-    const cv = listaComprobantesVenta.find(c => c.id_comprobante_venta_cliente === cp.id_comprobante_venta_cliente);
-    const fechaEmisionCV = cv && cv.fecha_emision ? new Date(cv.fecha_emision + 'T00:00:00').toLocaleDateString('es-AR') : '-';
+    // (E-1) Un pago anulado no se emite como comprobante: se muestra marcado como anulado, con la fecha y el motivo.
+    const fechaEmisionCP = cp.fecha_emision ? new Date(cp.fecha_emision + 'T00:00:00').toLocaleDateString('es-AR') : '-';
     const fechaPagoFormateada = cp.fecha_pago ? new Date(cp.fecha_pago + 'T00:00:00').toLocaleDateString('es-AR') : '-';
 
     document.getElementById('area-comprobante-pago').innerHTML = `
@@ -535,7 +562,7 @@ function mostrarComprobantePago(idComprobantePago) {
             </div>
             <div class="text-xs text-slate-600 text-right space-y-0.5">
                 <p class="text-sm font-bold text-slate-900">${formatearIdentificador("CP", String(cp.id_comprobante_pago_cliente).padStart(4, '0'))}</p>
-                <p>Fecha de Emisión: ${fechaEmisionCV}${cv && cv.hora_emision ? ` - ${cv.hora_emision}` : ''}</p>
+                <p>Fecha de Emisión: ${fechaEmisionCP}${cp.hora_emision ? ` - ${cp.hora_emision}` : ''}</p>
                 <p>Fecha Pago: ${fechaPagoFormateada} - ${cp.hora_pago || '-'}</p>
                 <p>Responsable: ${cp.empleado || '-'}</p>
             </div>
@@ -544,9 +571,9 @@ function mostrarComprobantePago(idComprobantePago) {
             `<b class="text-slate-700">Condición Pago:</b> ${cp.condicion_pago}`,
             `<b class="text-slate-700">Medio Pago:</b> ${nombreMedioPago(cp.id_medio_pago)}`
         ])}
-        ${cp.es_anulado ? `<span class="inline-block px-2.5 py-1 bg-slate-200 text-slate-600 text-xs font-semibold rounded-full">Anulado</span>` : ''}
-        <div class="no-print text-xs text-slate-400">
-            Comprobante de Venta Asociado: ${cv ? `${formatearIdentificador("CV", String(cv.id_comprobante_venta_cliente).padStart(4, '0'))} (${formatearIdentificador("PED", cv.id_orden_pedido_cliente)})` : '-'}
+        ${cp.es_anulado ? `<p class="text-xs"><span class="inline-block px-2.5 py-1 bg-slate-200 text-slate-600 font-semibold rounded-full">Anulado</span> ${cp.fecha_anulacion ? new Date(cp.fecha_anulacion + 'T00:00:00').toLocaleDateString('es-AR') : ''}${cp.motivo_anulacion ? ` · Motivo: ${cp.motivo_anulacion}` : ''}</p>` : ''}
+        <div class="text-xs text-slate-500">
+            Orden de Pedido: ${formatearIdentificador("PED", cp.id_orden_pedido_cliente)}
         </div>
         ${cp.observaciones ? `<p class="text-xs text-slate-500"><b class="text-slate-700">Observaciones:</b> ${cp.observaciones}</p>` : ''}
         <div class="border-t border-slate-200 pt-4 text-right">
@@ -569,20 +596,167 @@ function volverDesdeComprobantePago() {
 // ==========================================
 // REPORTE DE CAJA (reemplaza al antiguo "Cierre de Caja" - se recalcula en vivo, sin resetear nada)
 // ==========================================
+// ==========================================
+// REALIZAR CIERRE DE CAJA (se calcula y se muestra; no se guarda)
+// ==========================================
 function irAReporteCaja() {
-    const hoy = new Date().toISOString().slice(0, 10);
-    const totales = totalesCobradosPorMedio(hoy);
-    const totalGeneral = totales.reduce((acc, t) => acc + t.total, 0);
+    const input = document.getElementById('cierre-caja-fecha');
+    if (!input.value) input.value = new Date().toISOString().slice(0, 10);
+    renderizarCierreCaja();
+    mostrarSubvistaCobranzas('reporte-caja');
+    if (window.location.hash !== '#reporte-caja') history.replaceState(null, '', '#reporte-caja');
+}
 
-    document.getElementById('reporte-caja-fecha').innerText = `Fecha: ${new Date(hoy + 'T00:00:00').toLocaleDateString('es-AR')}`;
+function renderizarCierreCaja() {
+    const fecha = document.getElementById('cierre-caja-fecha').value || new Date().toISOString().slice(0, 10);
+    const totales = totalesCobradosPorMedio(fecha);
+    const totalGeneral = totales.reduce((acc, t) => acc + t.total, 0);
+    document.getElementById('reporte-caja-fecha').innerText = `Fecha: ${new Date(fecha + 'T00:00:00').toLocaleDateString('es-AR')}`;
     document.getElementById('reporte-caja-body').innerHTML = totales.map(t => `
         <tr><td class="py-2">${t.medio}</td><td class="py-2 text-right">$ ${t.total.toLocaleString()}</td></tr>
     `).join('');
     document.getElementById('reporte-caja-total').innerText = `$ ${totalGeneral.toLocaleString()}`;
-    mostrarSubvistaCobranzas('reporte-caja');
+    // (E-1) Sin cobros en la fecha.
+    document.getElementById('cierre-caja-sin-cobros').classList.toggle('hidden', totalGeneral > 0);
+    // Comparación con las órdenes de pedido registradas en la fecha.
+    const cobrosDelDia = listaComprobantesPago.filter(cp => !cp.es_anulado && cp.fecha_pago === fecha);
+    const pedidosDelDia = listaPedidos.filter(p => p.fecha === fecha && p.estado !== 'Cancelada' && !p.esDonacion);
+    document.getElementById('cierre-caja-pedidos').innerHTML = pedidosDelDia.length ? pedidosDelDia.map(p => {
+        const total = calcularTotalOrdenPedido(p);
+        const cobrado = cobrosDelDia.filter(cp => Number(cp.id_orden_pedido_cliente) === p.id).reduce((a, cp) => a + cp.importe, 0);
+        const diferencia = total - cobrado;
+        return `<tr><td class="py-2">${formatearIdentificador('PED', p.id)}</td><td class="py-2">${p.clienteObj ? p.clienteObj.nombreMostrado : p.cliente}${p.esCuentaCorriente ? ' <span class="text-slate-400">(cta. cte.)</span>' : ''}</td><td class="py-2 text-right">$ ${total.toLocaleString()}</td><td class="py-2 text-right">$ ${cobrado.toLocaleString()}</td><td class="py-2 text-right ${diferencia && !p.esCuentaCorriente ? 'text-red-600 font-semibold' : 'text-slate-500'}">$ ${diferencia.toLocaleString()}</td></tr>`;
+    }).join('') : '<tr><td colspan="5" class="py-3 text-center text-slate-400">No hay órdenes de pedido registradas en la fecha.</td></tr>';
+    const totalPedidos = pedidosDelDia.reduce((a, p) => a + calcularTotalOrdenPedido(p), 0);
+    const contadoSinCobrar = pedidosDelDia.filter(p => !p.esCuentaCorriente).reduce((a, p) => a + Math.max(0, calcularTotalOrdenPedido(p) - cobrosDelDia.filter(cp => Number(cp.id_orden_pedido_cliente) === p.id).reduce((x, cp) => x + cp.importe, 0)), 0);
+    document.getElementById('cierre-caja-resumen').innerHTML = `Registrado en órdenes del día: <b>$ ${totalPedidos.toLocaleString()}</b> · Recaudado: <b>$ ${totalGeneral.toLocaleString()}</b> · Diferencia en ventas de contado sin cobrar: <b class="${contadoSinCobrar ? 'text-red-600' : ''}">$ ${contadoSinCobrar.toLocaleString()}</b>. Si se detecta un error de cobro, anulá el pago y registrá el cobro correcto.`;
+}
+
+// ==========================================
+// CONSULTAR CUENTA CORRIENTE DE CLIENTE y EMITIR RESUMEN DE DEUDA
+// ==========================================
+function prepararCuentaCorriente() {
+    const select = document.getElementById('cc-cliente');
+    const valor = select.value;
+    select.innerHTML = '<option value="">Elegí el cliente</option>' + listaClientes.map((c, i) => `<option value="${i}">${c.nombreMostrado}${c.tiene_cuenta_corriente ? '' : ' (sin cuenta corriente)'}</option>`).join('');
+    select.value = valor;
+    if (!document.getElementById('cc-mes-resumen').value) document.getElementById('cc-mes-resumen').value = new Date().toISOString().slice(0, 7);
+    renderizarCuentaCorriente();
+}
+
+function renderizarCuentaCorriente() {
+    const cliente = listaClientes[Number(document.getElementById('cc-cliente').value)];
+    const resumen = document.getElementById('cc-resumen'), tbody = document.getElementById('cc-tabla'), aviso = document.getElementById('cc-aviso');
+    if (!cliente || document.getElementById('cc-cliente').value === '') { resumen.innerHTML = ''; tbody.innerHTML = '<tr><td colspan="7" class="px-5 py-8 text-center text-slate-400">Elegí un cliente.</td></tr>'; aviso.textContent = ''; return; }
+    const desde = document.getElementById('cc-desde').value, hasta = document.getElementById('cc-hasta').value, filtro = document.getElementById('cc-filtro').value;
+    // (E-1) Cliente sin cuenta corriente: se muestra solo el historial de sus pedidos y pagos.
+    const pedidos = listaPedidos.filter(p => mismoCliente(p.clienteObj, cliente) && !p.esDonacion && (cliente.tiene_cuenta_corriente ? p.esCuentaCorriente : true))
+        .filter(p => coincideRangoFecha(desde, hasta, p.fecha))
+        .filter(p => filtro === 'todos' || (filtro === 'pendientes' ? saldoPedido(p) > 0 : (saldoPedido(p) <= 0 && p.estado !== 'Cancelada')))
+        .sort((a, b) => (a.fecha || '').localeCompare(b.fecha || ''));
+    aviso.textContent = cliente.tiene_cuenta_corriente ? '' : 'El cliente no tiene cuenta corriente habilitada: se muestra el historial de sus pedidos y pagos.';
+    const deuda = deudaCuentaCorrienteCliente(cliente);
+    const credito = Math.max(0, Number(cliente.limite_credito || 0) - deuda);
+    const tarjeta = (t, v, extra = '') => `<div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm"><p class="text-xs text-slate-500">${t}</p><p class="text-xl font-bold text-slate-900 ${extra}">${v}</p></div>`;
+    resumen.innerHTML = tarjeta('Límite de crédito', cliente.tiene_cuenta_corriente ? `$ ${Number(cliente.limite_credito || 0).toLocaleString()}` : 'No aplica')
+        + tarjeta('Saldo total adeudado', `$ ${deuda.toLocaleString()}`, deuda ? 'text-red-600' : '')
+        + tarjeta('Crédito disponible', cliente.tiene_cuenta_corriente ? `$ ${credito.toLocaleString()}` : 'No aplica');
+    const fecha = f => f ? new Date(f + 'T00:00:00').toLocaleDateString('es-AR') : '-';
+    // (E-2) Sin movimientos.
+    tbody.innerHTML = pedidos.length ? pedidos.map(p => {
+        const pagos = listaComprobantesPago.filter(cp => Number(cp.id_orden_pedido_cliente) === p.id);
+        const pagado = totalCobradoPedido(p.id);
+        return `<tr class="hover:bg-slate-50 align-top"><td class="px-5 py-3 font-semibold">${formatearIdentificador('PED', p.id)}</td><td class="px-5 py-3 text-slate-500">${fecha(p.fecha)}</td><td class="px-5 py-3"><span class="px-2 py-0.5 rounded-full text-xs ${COLOR_ESTADO_PEDIDO[p.estado] || ''}">${p.estado}</span></td>
+            <td class="px-5 py-3 text-right">$ ${calcularTotalOrdenPedido(p).toLocaleString()}</td><td class="px-5 py-3 text-right">$ ${pagado.toLocaleString()}</td><td class="px-5 py-3 text-right font-semibold ${saldoPedido(p) ? 'text-red-600' : 'text-emerald-700'}">$ ${saldoPedido(p).toLocaleString()}</td>
+            <td class="px-5 py-3 text-xs text-slate-600">${pagos.length ? pagos.map(cp => `<div class="${cp.es_anulado ? 'line-through text-slate-400' : ''}">${formatearIdentificador('CP', String(cp.id_comprobante_pago_cliente).padStart(4, '0'))} · ${fecha(cp.fecha_pago)} · ${nombreMedioPago(cp.id_medio_pago)} · $ ${cp.importe.toLocaleString()}${cp.es_anulado ? ' (anulado)' : ''}</div>`).join('') : '-'}</td></tr>`;
+    }).join('') : '<tr><td colspan="7" class="px-5 py-8 text-center text-slate-400">No hay pedidos ni pagos para los filtros aplicados.</td></tr>';
+    lucide.createIcons();
+}
+
+// Emitir resumen de deuda de cliente: pedidos del mes a cuenta corriente con saldo pendiente (se emite, no se guarda).
+function emitirResumenDeuda() {
+    const cliente = listaClientes[Number(document.getElementById('cc-cliente').value)];
+    if (!cliente || document.getElementById('cc-cliente').value === '') return alert('Elegí el cliente.');
+    if (!cliente.tiene_cuenta_corriente) return alert('El cliente no tiene cuenta corriente habilitada: no corresponde emitir el resumen.');
+    const mes = document.getElementById('cc-mes-resumen').value;
+    if (!mes) return alert('Elegí el mes del resumen.');
+    const pedidos = pedidosCuentaCorrienteCliente(cliente).filter(p => (p.fecha || '').startsWith(mes) && saldoPedido(p) > 0);
+    if (!pedidos.length) return alert('El cliente no tiene saldos pendientes en ese mes: la cuenta está al día.');
+    const fecha = f => f ? new Date(f + 'T00:00:00').toLocaleDateString('es-AR') : '-';
+    const total = pedidos.reduce((a, p) => a + saldoPedido(p), 0);
+    document.getElementById('area-resumen-deuda').innerHTML = `
+        <div class="flex justify-between items-start border-b border-slate-200 pb-4"><div><h1 class="text-2xl font-bold text-red-600">FÁBRICA DE PASTAS</h1><p class="text-xs text-slate-500">Resumen de deuda en cuenta corriente</p></div>
+        <div class="text-right text-xs text-slate-500"><p><b class="text-slate-700">Cliente:</b> ${cliente.nombreMostrado}</p><p><b class="text-slate-700">Mes:</b> ${mes.split('-').reverse().join('/')}</p><p><b class="text-slate-700">Emitido:</b> ${new Date().toLocaleDateString('es-AR')}</p></div></div>
+        ${pedidos.map(p => {
+            const pagos = pagosVigentesDePedido(p.id);
+            return `<div class="border border-slate-200 rounded-lg p-3 text-xs space-y-1"><p class="font-semibold text-slate-800">${formatearIdentificador('PED', p.id)} · ${fecha(p.fecha)} · total $ ${calcularTotalOrdenPedido(p).toLocaleString()}</p>
+            <p class="text-slate-500">${p.detalle.map(i => `${i.cantidad} × ${i.nombre}`).join(', ')}</p>
+            ${pagos.map(cp => `<p class="text-slate-600">Pago ${fecha(cp.fecha_pago)} · ${nombreMedioPago(cp.id_medio_pago)}: $ ${cp.importe.toLocaleString()}</p>`).join('')}
+            <p class="text-right font-semibold">Saldo: $ ${saldoPedido(p).toLocaleString()}</p></div>`;
+        }).join('')}
+        <div class="border-t border-slate-200 pt-4 flex items-baseline gap-2"><span class="text-sm font-semibold text-slate-500">Deuda total:</span><span class="text-lg font-bold text-slate-900">$ ${total.toLocaleString()}</span></div>
+        <p class="text-xs text-slate-400">Se adjunta en la última entrega del mes para saldarlo en la primera entrega del mes siguiente.</p>`;
+    mostrarSubvistaCobranzas('resumen-deuda');
+    lucide.createIcons();
+}
+
+// ==========================================
+// ADMINISTRAR MEDIO DE PAGO (alta, modificación y baja lógica)
+// ==========================================
+let medioPagoEnEdicionId = null;
+function resetFormularioMedioPago() {
+    medioPagoEnEdicionId = null;
+    document.getElementById('mp-nombre').value = '';
+    document.getElementById('mp-activo').checked = true;
+    document.getElementById('mp-titulo').textContent = 'Nuevo medio de pago';
+}
+function editarMedioPago(id) {
+    const m = MEDIOS_PAGO.find(x => x.id === id);
+    if (!m) return;
+    medioPagoEnEdicionId = id;
+    document.getElementById('mp-nombre').value = m.nombre;
+    document.getElementById('mp-activo').checked = m.estado_activo !== false;
+    document.getElementById('mp-titulo').textContent = `Modificar "${m.nombre}"`;
+}
+function guardarMedioPago() {
+    const nombre = document.getElementById('mp-nombre').value.trim();
+    const activo = document.getElementById('mp-activo').checked;
+    if (!nombre) return alert('El nombre del medio de pago no puede estar vacío.');
+    if (MEDIOS_PAGO.some(m => m.id !== medioPagoEnEdicionId && normalizarTexto(m.nombre) === normalizarTexto(nombre))) return alert('Ya existe un medio de pago con ese nombre.');
+    if (medioPagoEnEdicionId) Object.assign(MEDIOS_PAGO.find(m => m.id === medioPagoEnEdicionId), { nombre, estado_activo: activo });
+    else MEDIOS_PAGO.push({ id: Math.max(0, ...MEDIOS_PAGO.map(m => m.id)) + 1, nombre, estado_activo: activo });
+    guardarDatos();
+    resetFormularioMedioPago();
+    renderizarTablaMediosPago();
+    poblarMediosPagoCobro();
+}
+function cambiarEstadoMedioPago(id) {
+    const m = MEDIOS_PAGO.find(x => x.id === id);
+    if (!m) return;
+    m.estado_activo = m.estado_activo === false;
+    guardarDatos();
+    renderizarTablaMediosPago();
+    poblarMediosPagoCobro();
+}
+function renderizarTablaMediosPago() {
+    document.getElementById('tabla-medios-pago').innerHTML = MEDIOS_PAGO.map(m => {
+        const activo = m.estado_activo !== false;
+        return `<tr class="hover:bg-slate-50"><td class="px-5 py-3 font-medium">${m.nombre}</td><td class="px-5 py-3"><span class="px-2 py-0.5 rounded-full text-xs ${activo ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}">${activo ? 'Activo' : 'Inactivo'}</span></td><td class="px-5 py-3 text-slate-500">${listaComprobantesPago.filter(cp => cp.id_medio_pago === m.id).length}</td>
+        <td class="px-4 py-3 text-center whitespace-nowrap"><button onclick="editarMedioPago(${m.id})" title="Modificar" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100"><i data-lucide="pencil" class="w-4 h-4"></i></button><button onclick="cambiarEstadoMedioPago(${m.id})" title="${activo ? 'Marcar como inactivo' : 'Activar'}" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100"><i data-lucide="${activo ? 'power-off' : 'power'}" class="w-4 h-4"></i></button></td></tr>`;
+    }).join('');
+    lucide.createIcons();
+}
+// Solo los medios de pago activos se ofrecen al registrar un pago.
+function poblarMediosPagoCobro() {
+    const select = document.getElementById('cobro-medio');
+    if (!select) return;
+    const valor = select.value;
+    select.innerHTML = '<option value="" disabled selected>Elegí un medio de pago</option>' + MEDIOS_PAGO.filter(m => m.estado_activo !== false).map(m => `<option value="${m.id}">${m.nombre}</option>`).join('');
+    if ([...select.options].some(o => o.value === valor)) select.value = valor;
 }
 
 function initPaginaCobranzas() {
+    poblarMediosPagoCobro();
     irASubvistaDesdeHashCobranzas();
     window.addEventListener('hashchange', irASubvistaDesdeHashCobranzas);
 }

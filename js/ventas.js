@@ -311,7 +311,9 @@ function volverAComprobantesVenta() {
 // Handoff a Cobranzas > Registrar Cobro: pasa el id elegido por sessionStorage porque es una navegación
 // entre páginas distintas (ventas.html -> cobranzas.html), no un cambio de subvista dentro de la misma página.
 function irARegistrarCobroDesdeVentas(idComprobanteVenta) {
-    sessionStorage.setItem('cobro_prefill_cv', idComprobanteVenta);
+    const cv = listaComprobantesVenta.find(c => c.id_comprobante_venta_cliente === idComprobanteVenta);
+    if (!cv) return;
+    sessionStorage.setItem('cobro_prefill_pedido', cv.id_orden_pedido_cliente);
     window.location.href = 'cobranzas.html#registrar-cobro';
 }
 

@@ -1195,7 +1195,8 @@ function estadoComprobanteVenta(cv) {
 // Comprobante de venta "cobrable": no anulado, con saldo (las donaciones emiten un comprobante de $0) y
 // todavía no cobrado. Usado tanto por el listado de Ventas (ícono "Registrar cobro") como por Cobranzas > Registrar Cobro.
 function comprobanteVentaEsCobrable(cv) {
-    return !cv.es_anulado && cv.total > 0 && !comprobanteVentaEstaCobrado(cv.id_comprobante_venta_cliente);
+    const pedido = listaPedidos.find(p => p.id === cv.id_orden_pedido_cliente);
+    return !cv.es_anulado && !!pedido && saldoPedido(pedido) > 0;
 }
 
 // Total cobrado en una fecha dada (YYYY-MM-DD), agrupado por medio de pago. Reemplaza al antiguo
@@ -1209,28 +1210,43 @@ function totalesCobradosPorMedio(fecha) {
     }));
 }
 
-function registrarComprobantePago({ comprobanteVenta, idMedioPago, condicionPago, importe, observaciones, fechaPago, horaPago, empleado }) {
+// ComprobantePagoCliente: el pago se imputa a la orden de pedido (idOrdenPedidoCliente), con fecha y hora de emisión
+// (cuándo se registró) y de pago, el medio de pago, la condición de pago y el importe.
+function registrarComprobantePago({ pedido, idMedioPago, condicionPago, importe, observaciones, fechaPago, horaPago, empleado }) {
     const ahora = new Date();
+    const cv = obtenerComprobanteVentaPorPedido(pedido.id);
     const comprobantePago = {
         id_comprobante_pago_cliente: numComprobantePagoContador++,
-        id_comprobante_venta_cliente: comprobanteVenta.id_comprobante_venta_cliente,
-        id_cliente: comprobanteVenta.id_cliente,
-        clienteObj: comprobanteVenta.clienteObj,
-        cliente: comprobanteVenta.cliente,
-        esEvento: !!comprobanteVenta.esEvento,
-        esDonacion: !!comprobanteVenta.esDonacion,
-        esWeb: !!comprobanteVenta.esWeb,
+        id_orden_pedido_cliente: pedido.id,
+        id_comprobante_venta_cliente: cv ? cv.id_comprobante_venta_cliente : null,
+        id_cliente: pedido.clienteObj ? pedido.clienteObj.numero_documento : null,
+        clienteObj: pedido.clienteObj,
+        cliente: pedido.clienteObj ? pedido.clienteObj.nombreMostrado : pedido.cliente,
+        esEvento: tipoPedidoTexto(pedido) === 'Pedido especial',
+        esDonacion: !!pedido.esDonacion,
+        esWeb: !!pedido.esWeb,
         id_medio_pago: idMedioPago,
+        fecha_emision: ahora.toISOString().slice(0, 10),
+        hora_emision: ahora.toTimeString().slice(0, 5),
         fecha_pago: fechaPago || ahora.toISOString().slice(0, 10),
         hora_pago: horaPago || ahora.toTimeString().slice(0, 5),
         condicion_pago: condicionPago,
         empleado: empleado || '',
         importe,
         observaciones: observaciones || '',
-        es_anulado: false
+        es_anulado: false, fecha_anulacion: '', motivo_anulacion: ''
     };
     listaComprobantesPago.unshift(comprobantePago);
+    // (S-1) Seña de un pedido especial: con el 50% cobrado, la orden pasa de "Pendiente" a "Confirmada".
+    if (tipoPedidoTexto(pedido) === 'Pedido especial' && pedido.estado === 'Pendiente' && totalCobradoPedido(pedido.id) >= calcularTotalOrdenPedido(pedido) * 0.5) {
+        pedido.estado = 'Confirmada';
+    }
     return comprobantePago;
+}
+
+// Órdenes de pedido con saldo pendiente (no canceladas ni donaciones), las que pueden recibir un pago.
+function pedidosConSaldo(cliente = null) {
+    return listaPedidos.filter(p => p.estado !== 'Cancelada' && !p.esDonacion && saldoPedido(p) > 0 && (!cliente || mismoCliente(p.clienteObj, cliente)));
 }
 
 // ==========================================

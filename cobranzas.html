@@ -24,7 +24,7 @@
                         </button>
                         <div>
                             <h2 class="text-2xl font-bold text-slate-900">Registrar Cobro</h2>
-                            <p class="text-sm text-slate-500">Buscá el cliente y registrá el cobro de un comprobante de venta pendiente.</p>
+                            <p class="text-sm text-slate-500">Buscá el cliente y registrá el pago total o parcial de una orden de pedido con saldo pendiente.</p>
                         </div>
                     </div>
 
@@ -43,9 +43,9 @@
                             </div>
 
                             <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
-                                <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center space-x-2"><i data-lucide="receipt-text" class="w-4 h-4"></i><span>Cobro de Comprobante de Venta</span></h4>
+                                <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center space-x-2"><i data-lucide="receipt-text" class="w-4 h-4"></i><span>Pago de la Orden de Pedido</span></h4>
                                 <div>
-                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Comprobante de Venta *</label>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Orden de Pedido *</label>
                                     <button type="button" id="btn-elegir-comprobante-cobro" onclick="abrirModalComprobantesCobro()" disabled class="w-full flex items-center justify-between border border-slate-300 rounded-lg p-2.5 text-sm text-left outline-none focus:ring-2 focus:ring-red-500 disabled:bg-slate-100 disabled:text-slate-400 hover:border-red-400 transition">
                                         <span id="btn-elegir-comprobante-cobro-texto">Elegí primero el cliente</span>
                                         <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 shrink-0"></i>
@@ -84,6 +84,8 @@
                                             <option value="" disabled selected>Elegí una opción</option>
                                             <option value="Contado">Contado</option>
                                             <option id="cobro-condicion-cuenta-corriente" value="Cuenta Corriente">Cuenta Corriente</option>
+                                            <option value="Seña">Seña (pedido especial)</option>
+                                            <option value="Saldo">Saldo (pedido especial)</option>
                                         </select>
                                         <p id="nota-condicion-pago-mostrador" class="hidden text-[11px] text-slate-400 mt-1">Clientes minoristas solo pueden pagar al Contado.</p>
                                     </div>
@@ -203,10 +205,10 @@
                                     </th>
                                     <th class="px-6 py-3">
                                         <div class="flex items-center gap-1.5 popover-trigger">
-                                            <span>N° Venta</span>
+                                            <span>N° Pedido</span>
                                             <button type="button" onclick="togglePopoverColumna('pop-venta-pago')" title="Buscar N° de venta" class="text-slate-400 hover:text-slate-700 normal-case"><i data-lucide="search" class="w-3.5 h-3.5"></i></button>
                                             <div id="pop-venta-pago" class="popover-columna hidden z-20 bg-white border border-slate-200 rounded-lg shadow-lg p-2 normal-case">
-                                                <input type="text" id="buscar-venta-pago" oninput="renderizarTablaPagos()" placeholder="Buscar N° de venta..." class="w-40 border border-slate-300 rounded-md px-2 py-1.5 text-xs outline-none focus:ring-2 focus:ring-red-500">
+                                                <input type="text" id="buscar-venta-pago" oninput="renderizarTablaPagos()" placeholder="Buscar N° de pedido..." class="w-40 border border-slate-300 rounded-md px-2 py-1.5 text-xs outline-none focus:ring-2 focus:ring-red-500">
                                             </div>
                                         </div>
                                     </th>
@@ -353,7 +355,7 @@
                             <button type="button" onclick="volverAPagos()" class="p-2 hover:bg-slate-200 rounded-lg text-slate-600 transition flex items-center justify-center">
                                 <i data-lucide="arrow-left" class="w-5 h-5"></i>
                             </button>
-                            <h2 class="text-2xl font-bold text-slate-900">Reporte de Caja</h2>
+                            <h2 class="text-2xl font-bold text-slate-900">Cierre de Caja</h2>
                         </div>
                         <button onclick="window.print()" class="bg-slate-900 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-slate-800 flex items-center space-x-2">
                             <i data-lucide="printer" class="w-4 h-4"></i><span>Imprimir</span>
@@ -362,9 +364,11 @@
                     <div class="max-w-2xl mx-auto bg-white border border-slate-200 p-10 rounded-xl shadow-lg space-y-6">
                         <div class="border-b border-slate-200 pb-4">
                             <h1 class="text-2xl font-bold text-red-600">FÁBRICA DE PASTAS</h1>
-                            <p class="text-xs text-slate-500">Total vendido por medio de pago</p>
+                            <p class="text-xs text-slate-500">Cierre diario: total recaudado por medio de pago y comparación con las órdenes de pedido del día</p>
                             <p id="reporte-caja-fecha" class="text-xs text-slate-400 mt-1"></p>
+                            <div class="no-print mt-3 flex items-center gap-2"><label class="text-xs font-semibold text-slate-600">Fecha del cierre</label><input id="cierre-caja-fecha" type="date" onchange="renderizarCierreCaja()" class="border border-slate-300 rounded-lg px-2 py-1.5 text-sm"></div>
                         </div>
+                        <p id="cierre-caja-sin-cobros" class="hidden text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-3">No hay cobros registrados en la fecha para cerrar.</p>
                         <table class="w-full text-sm text-left">
                             <thead class="border-b border-slate-300 uppercase text-slate-500 text-xs">
                                 <tr><th class="py-2">Medio Pago</th><th class="py-2 text-right">Total Cobrado</th></tr>
@@ -375,7 +379,45 @@
                             <span class="text-sm font-semibold text-slate-500">Total:</span>
                             <span id="reporte-caja-total" class="text-lg font-bold text-slate-900">$ 0</span>
                         </div>
+                        <div class="space-y-2">
+                            <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider">Órdenes de pedido registradas en el día</h3>
+                            <table class="w-full text-xs text-left"><thead class="border-b border-slate-300 uppercase text-slate-500"><tr><th class="py-2">Pedido</th><th class="py-2">Cliente</th><th class="py-2 text-right">Total</th><th class="py-2 text-right">Cobrado en el día</th><th class="py-2 text-right">Diferencia</th></tr></thead><tbody id="cierre-caja-pedidos" class="divide-y divide-slate-100"></tbody></table>
+                            <p id="cierre-caja-resumen" class="text-xs text-slate-600"></p>
+                        </div>
                     </div>
+                </div>
+
+                <!-- VISTA: CUENTA CORRIENTE DEL CLIENTE (se calcula: pedidos a cuenta corriente y pagos imputados) -->
+                <div id="vista-cuenta-corriente" class="space-y-6 hidden">
+                    <div class="flex items-center space-x-3"><div class="p-2.5 bg-blue-100 text-blue-600 rounded-xl"><i data-lucide="book-open-check" class="w-5 h-5"></i></div><div><h2 class="text-2xl font-bold text-slate-900">Cuenta Corriente de Cliente</h2><p class="text-sm text-slate-500">Pedidos a cuenta corriente, pagos imputados, saldo adeudado y crédito disponible.</p></div></div>
+                    <div class="bg-white border border-slate-200 rounded-xl shadow-sm p-5 grid grid-cols-1 sm:grid-cols-4 gap-4">
+                        <div class="sm:col-span-2"><label class="block text-xs font-semibold text-slate-600 mb-1">Cliente *</label><select id="cc-cliente" onchange="renderizarCuentaCorriente()" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm"></select></div>
+                        <div><label class="block text-xs font-semibold text-slate-600 mb-1">Desde</label><input id="cc-desde" type="date" onchange="renderizarCuentaCorriente()" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm"></div>
+                        <div><label class="block text-xs font-semibold text-slate-600 mb-1">Hasta</label><input id="cc-hasta" type="date" onchange="renderizarCuentaCorriente()" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm"></div>
+                        <div><label class="block text-xs font-semibold text-slate-600 mb-1">Mostrar</label><select id="cc-filtro" onchange="renderizarCuentaCorriente()" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm"><option value="todos">Todos</option><option value="pendientes">Pendientes de pago</option><option value="saldados">Saldados</option></select></div>
+                        <div class="sm:col-span-3 flex items-end justify-end gap-2"><input id="cc-mes-resumen" type="month" class="border border-slate-300 rounded-lg p-2 text-sm"><button type="button" onclick="emitirResumenDeuda()" class="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center gap-2"><i data-lucide="file-text" class="w-4 h-4"></i><span>Emitir resumen de deuda</span></button></div>
+                    </div>
+                    <div id="cc-resumen" class="grid grid-cols-1 sm:grid-cols-3 gap-4"></div>
+                    <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                        <div class="p-4 border-b border-slate-100"><h3 class="font-semibold text-slate-800">Pedidos y pagos</h3><p id="cc-aviso" class="text-xs text-slate-500"></p></div>
+                        <div class="overflow-x-auto"><table class="w-full text-sm text-left"><thead class="bg-slate-50 text-xs text-slate-500 border-b border-slate-200 uppercase"><tr><th class="px-5 py-3">Pedido</th><th class="px-5 py-3">Fecha</th><th class="px-5 py-3">Estado</th><th class="px-5 py-3 text-right">Total</th><th class="px-5 py-3 text-right">Pagado</th><th class="px-5 py-3 text-right">Saldo</th><th class="px-5 py-3">Pagos imputados</th></tr></thead><tbody id="cc-tabla" class="divide-y divide-slate-200"></tbody></table></div>
+                    </div>
+                </div>
+
+                <div id="vista-resumen-deuda" class="space-y-6 hidden">
+                    <div class="flex items-center justify-between no-print"><div class="flex items-center gap-3"><button type="button" onclick="window.location.hash='cuenta-corriente'" class="p-2 hover:bg-slate-200 rounded-lg text-slate-600 transition"><i data-lucide="arrow-left" class="w-5 h-5"></i></button><h2 class="text-2xl font-bold text-slate-900">Resumen de Deuda</h2></div><button type="button" onclick="window.print()" class="bg-slate-900 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-slate-800 flex items-center gap-2"><i data-lucide="printer" class="w-4 h-4"></i><span>Imprimir</span></button></div>
+                    <div id="area-resumen-deuda" class="max-w-3xl mx-auto bg-white border border-slate-200 p-8 sm:p-10 rounded-xl shadow-lg space-y-6"></div>
+                </div>
+
+                <!-- VISTA: ADMINISTRAR MEDIO DE PAGO (alta, modificación y baja lógica) -->
+                <div id="vista-medios-pago" class="space-y-6 hidden">
+                    <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4"><div class="flex items-center space-x-3"><div class="p-2.5 bg-blue-100 text-blue-600 rounded-xl"><i data-lucide="wallet" class="w-5 h-5"></i></div><div><h2 class="text-2xl font-bold text-slate-900">Medios de Pago</h2><p class="text-sm text-slate-500">Los inactivos ya no se ofrecen en nuevos pagos, pero se conservan en los anteriores.</p></div></div></div>
+                    <div class="bg-white border border-slate-200 rounded-xl shadow-sm p-5 grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+                        <div class="sm:col-span-2"><label class="block text-xs font-semibold text-slate-600 mb-1"><span id="mp-titulo">Nuevo medio de pago</span> *</label><input id="mp-nombre" type="text" placeholder="Ej: Billetera virtual" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm"></div>
+                        <div class="flex items-center gap-2"><input id="mp-activo" type="checkbox" checked class="w-4 h-4"><label for="mp-activo" class="text-xs font-semibold text-slate-600">Activo</label></div>
+                        <div class="sm:col-span-3 flex justify-end gap-2"><button type="button" onclick="resetFormularioMedioPago()" class="px-4 py-2.5 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-200">Cancelar</button><button type="button" onclick="guardarMedioPago()" class="bg-red-600 hover:bg-red-700 text-white px-5 py-2.5 rounded-lg text-sm font-semibold flex items-center gap-2"><i data-lucide="save" class="w-4 h-4"></i><span>Guardar</span></button></div>
+                    </div>
+                    <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden"><table class="w-full text-sm text-left"><thead class="bg-slate-50 text-xs text-slate-500 border-b border-slate-200 uppercase"><tr><th class="px-5 py-3">Medio de pago</th><th class="px-5 py-3">Estado</th><th class="px-5 py-3">Pagos registrados</th><th class="px-4 py-3 text-center">Acciones</th></tr></thead><tbody id="tabla-medios-pago" class="divide-y divide-slate-200"></tbody></table></div>
                 </div>
             </section>
         </main>
