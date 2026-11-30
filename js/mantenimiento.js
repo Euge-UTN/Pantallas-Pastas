@@ -9,6 +9,7 @@ const SUBVISTAS_MANTENIMIENTO = [
 ];
 
 let itemsMantenimientoActual = [];
+let ordenMantenimientoDetalleActualId = null;
 let ordenListadoMantenimiento = { campo: '', direccion: '' };
 let filtroTipoMantenimientoListado = '';
 
@@ -345,6 +346,7 @@ function renderizarHistorialMantenimiento() {
             <td class="px-6 py-3 text-slate-500 whitespace-nowrap text-xs">${formatearFechaLatina(fFin)}</td>
             <td class="px-6 py-3 text-center">
                 <button type="button" onclick="verOrdenMantenimiento(${o.id_orden_mantenimiento})" title="Ver detalle" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition"><i data-lucide="eye" class="w-4 h-4"></i></button>
+                <button type="button" onclick="irARegistrarPresupuestoMaquinariaDesdeMantenimiento(${o.id_orden_mantenimiento})" title="Registrar presupuesto de maquinaria" class="p-2 rounded-lg text-red-600 hover:bg-red-50 transition"><i data-lucide="file-plus-2" class="w-4 h-4"></i></button>
             </td>
         `;
         tbody.appendChild(tr);
@@ -369,9 +371,16 @@ function renderizarStatsMantenimiento() {
 function verOrdenMantenimiento(id) {
     const o = listaOrdenesMantenimiento.find(x => x.id_orden_mantenimiento === id);
     if (!o) return;
+    ordenMantenimientoDetalleActualId = id;
     document.getElementById('area-orden-mantenimiento').innerHTML = construirHTMLOrdenMantenimiento(o);
     mostrarSubvistaMantenimiento('orden-mantenimiento');
     if (typeof lucide !== 'undefined') lucide.createIcons();
+}
+
+function irARegistrarPresupuestoMaquinariaDesdeMantenimiento(id = ordenMantenimientoDetalleActualId) {
+    if (!listaOrdenesMantenimiento.some(o => o.id_orden_mantenimiento === Number(id))) return;
+    sessionStorage.setItem('presupuestoMaquinariaContexto', String(id));
+    window.location.href = 'compras.html#registrar-presupuesto';
 }
 
 function construirHTMLOrdenMantenimiento(o) {

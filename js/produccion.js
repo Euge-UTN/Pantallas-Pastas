@@ -288,6 +288,14 @@ function generarNotaPedidoMP() {
         })
         .filter(Boolean);
     if (!faltantes.length) return;
+    const pedidoMateriaPrima = {
+        id_pedido_materia_prima: numPedidoMateriaPrimaContador++,
+        fecha_emision: new Date().toISOString().slice(0, 10),
+        estado: 'Pendiente',
+        id_orden_produccion: ultimoRequerimientoMP.id_orden_produccion || null,
+        detalle: faltantes.map(f => ({ ...f }))
+    };
+    listaPedidosMateriaPrima.unshift(pedidoMateriaPrima);
     guardarDatos();
     sessionStorage.setItem('notaPedidoMPPendiente', JSON.stringify(faltantes));
     alert('Se generó la Nota de Pedido de Materia Prima. Te llevamos a Compras para elegir el proveedor y confirmar la Orden de Compra.');
@@ -504,24 +512,27 @@ function reservarOrdenProduccion(id) {
     if (!orden || !['Planificada', 'Con faltantes'].includes(orden.estado)) return;
     const faltante = orden.detalleMateriaPrima.find(d => d.cantidad_planificada > stockDisponibleMP(d, id));
     if (faltante) {
+        const estadoAnterior = orden.estado;
+        const reservaAnterior = orden.stockReservado;
         orden.estado = 'Con faltantes';
         orden.stockReservado = false;
-        guardarDatos();
+        if (!guardarDatos()) { orden.estado = estadoAnterior; orden.stockReservado = reservaAnterior; return; }
         renderizarHistorialProduccion();
         renderizarStatsProduccion();
         return alert(`No alcanza la materia prima ${faltante.nombre} para reservar la orden ${formatearIdentificador("OP", id)}. Generá una Nota de Pedido desde Compras.`);
     }
     if (orden.estado === 'Con faltantes') {
+        const estadoAnterior = orden.estado;
         orden.estado = 'Planificada';
         orden.stockReservado = false;
-        guardarDatos();
+        if (!guardarDatos()) { orden.estado = estadoAnterior; return; }
         renderizarHistorialProduccion();
         renderizarStatsProduccion();
         return;
     }
     orden.estado = 'Reservada';
     orden.stockReservado = true;
-    guardarDatos();
+    if (!guardarDatos()) { orden.estado = 'Planificada'; orden.stockReservado = false; return; }
     renderizarHistorialProduccion();
     renderizarStatsProduccion();
 }
@@ -529,19 +540,25 @@ function reservarOrdenProduccion(id) {
 // Al iniciar, la reserva se convierte en consumo real de la materia prima planificada.
 function marcarEnProcesoOrdenProduccion(id) {
     const orden = listaOrdenesProduccion.find(o => o.id_orden_produccion === id);
-    if (!orden || orden.estado !== 'Reservada') return;
+    if (!orden || orden.estado !== 'Reservada' || orden.stockDescontado) return;
 
     const faltante = orden.detalleMateriaPrima.find(d => d.cantidad_planificada > stockDisponibleMP(d, id) || d.cantidad_planificada > (materiaPrimaDeItem(d)?.stock_actual || 0));
     if (faltante) {
+        const estadoAnterior = orden.estado;
+        const reservaAnterior = orden.stockReservado;
         orden.estado = 'Con faltantes';
         orden.stockReservado = false;
-        guardarDatos();
+        if (!guardarDatos()) { orden.estado = estadoAnterior; orden.stockReservado = reservaAnterior; return; }
         renderizarHistorialProduccion();
         renderizarStatsProduccion();
         return alert(`No alcanza la materia prima ${faltante.nombre} para iniciar. La orden volvió a Con faltantes.`);
     }
     if (!confirm(`¿Iniciar la orden ${formatearIdentificador("OP", id)}? La materia prima reservada se descontará del stock.`)) return;
 
+    const stockAnterior = new Map(listaMateriasPrimas.map(mp => [mp.id_materia_prima, mp.stock_actual]));
+    const estadoAnterior = orden.estado;
+    const reservadoAnterior = orden.stockReservado;
+    const descontadoAnterior = orden.stockDescontado;
     orden.detalleMateriaPrima.forEach(d => {
         const mp = materiaPrimaDeItem(d);
         if (mp) mp.stock_actual = +(mp.stock_actual - d.cantidad_planificada).toFixed(3);
@@ -549,7 +566,13 @@ function marcarEnProcesoOrdenProduccion(id) {
     orden.estado = 'En proceso';
     orden.stockDescontado = true;
     orden.stockReservado = false;
-    guardarDatos();
+    if (!guardarDatos()) {
+        listaMateriasPrimas.forEach(mp => { if (stockAnterior.has(mp.id_materia_prima)) mp.stock_actual = stockAnterior.get(mp.id_materia_prima); });
+        orden.estado = estadoAnterior;
+        orden.stockReservado = reservadoAnterior;
+        orden.stockDescontado = descontadoAnterior;
+        return;
+    }
 
     renderizarStockUI();
     renderizarHistorialProduccion();
@@ -783,19 +806,38 @@ function confirmarCierreOrden() {
     const orden = listaOrdenesProduccion.find(o => o.id_orden_produccion === ordenEnCierreId);
     if (!orden || orden.estado !== 'En proceso') return;
 
-    let primeraFechaVenc = null;
+    const cantidadesProductoReal = orden.detalleProductos.map((p, idx) => {
+        const campo = document.getElementById(`cierre-prod-cant-${idx}`)?.value;
+        return campo === '' || campo == null ? Number(p.cantidad_planificada) : Number(campo);
+    });
+    if (cantidadesProductoReal.some(cantidad => !Number.isFinite(cantidad) || cantidad <= 0)) return alert('Ingresá cantidades producidas válidas y mayores que cero.');
+    const cantidadesMateriaPrimaReal = orden.detalleMateriaPrima.map((d, idx) => {
+        const campo = document.getElementById(`cierre-mp-cant-${idx}`)?.value;
+        return campo === '' || campo == null ? Number(d.cantidad_planificada) : Number(campo);
+    });
+    if (cantidadesMateriaPrimaReal.some(cantidad => !Number.isFinite(cantidad) || cantidad < 0)) return alert('Ingresá cantidades de materia prima válidas.');
+    const faltanteAdicional = orden.detalleMateriaPrima.find((d, idx) => {
+        const adicional = cantidadesMateriaPrimaReal[idx] - Number(d.cantidad_planificada);
+        return adicional > stockDisponibleMP(d, orden.id_orden_produccion) + 0.0001;
+    });
+    if (faltanteAdicional) return alert(`No hay stock disponible de ${faltanteAdicional.nombre} para cubrir la cantidad real ingresada.`);
 
+    const stockMPAnterior = new Map(listaMateriasPrimas.map(mp => [mp.id_materia_prima, mp.stock_actual]));
+    const stockProductosAnterior = new Map(listaProductos.map(p => [p.id_producto, p.stock_actual]));
+    const detallesMPAnterior = orden.detalleMateriaPrima.map(d => d.cantidad_real);
+    const detallesProductosAnterior = orden.detalleProductos.map(p => ({ cantidad_real: p.cantidad_real, fecha_vencimiento: p.fecha_vencimiento }));
+    const fechaVencimientoAnterior = orden.fecha_vencimiento;
+    let primeraFechaVenc = null;
     orden.detalleProductos.forEach((p, idx) => {
-        p.cantidad_real = parseFloat(document.getElementById(`cierre-prod-cant-${idx}`)?.value) || p.cantidad_planificada;
+        p.cantidad_real = cantidadesProductoReal[idx];
         p.fecha_vencimiento = document.getElementById(`cierre-prod-venc-${idx}`)?.value;
         if (!primeraFechaVenc) primeraFechaVenc = p.fecha_vencimiento;
     });
-
     orden.fecha_vencimiento = primeraFechaVenc;
 
-    // Al iniciar ya se descontó lo planificado: acá solo se ajusta la diferencia con lo realmente utilizado.
+    // Al iniciar ya se descontó lo planificado; al cerrar se ajusta la diferencia consumida.
     orden.detalleMateriaPrima.forEach((d, idx) => {
-        const cantReal = parseFloat(document.getElementById(`cierre-mp-cant-${idx}`)?.value) || d.cantidad_planificada;
+        const cantReal = cantidadesMateriaPrimaReal[idx];
         const diferencia = cantReal - d.cantidad_planificada;
         d.cantidad_real = cantReal;
         const mp = materiaPrimaDeItem(d);
@@ -806,7 +848,15 @@ function confirmarCierreOrden() {
     moverStockProductos(orden.detalleProductos.map(p => ({ nombre: p.nombre_producto, cantidad: p.cantidad_real })), +1);
 
     orden.estado = 'Finalizada';
-    guardarDatos();
+    if (!guardarDatos()) {
+        listaMateriasPrimas.forEach(mp => { if (stockMPAnterior.has(mp.id_materia_prima)) mp.stock_actual = stockMPAnterior.get(mp.id_materia_prima); });
+        listaProductos.forEach(p => { if (stockProductosAnterior.has(p.id_producto)) p.stock_actual = stockProductosAnterior.get(p.id_producto); });
+        orden.detalleMateriaPrima.forEach((d, idx) => { d.cantidad_real = detallesMPAnterior[idx]; });
+        orden.detalleProductos.forEach((p, idx) => Object.assign(p, detallesProductosAnterior[idx]));
+        orden.fecha_vencimiento = fechaVencimientoAnterior;
+        orden.estado = 'En proceso';
+        return;
+    }
 
     cerrarModalCierreOrden();
     renderizarHistorialProduccion();

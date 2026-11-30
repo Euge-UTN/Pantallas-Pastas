@@ -856,12 +856,18 @@ function poblarSelectMarcaMateriaPrima(selectId) {
 }
 
 const COLOR_ESTADO_PRESUPUESTO_PROVEEDOR = {
-    'Pendiente': 'bg-amber-100 text-amber-800', 'Confirmado': 'bg-blue-100 text-blue-800', 'Convertido': 'bg-emerald-100 text-emerald-800'
+    'Pendiente': 'bg-amber-100 text-amber-800', 'Confirmado': 'bg-blue-100 text-blue-800', 'Convertido': 'bg-emerald-100 text-emerald-800', 'Comprado': 'bg-violet-100 text-violet-800'
 };
 
-const ESTADOS_ORDEN_COMPRA = ['Enviada', 'Recibida'];
+const ESTADOS_ORDEN_COMPRA = ['Enviada', 'Recepción parcial', 'Recibida', 'Cancelada'];
 const COLOR_ESTADO_ORDEN_COMPRA = {
-    'Enviada': 'bg-amber-100 text-amber-800', 'Recibida': 'bg-emerald-100 text-emerald-800', 'Cancelada': 'bg-slate-200 text-slate-600'
+    'Enviada': 'bg-amber-100 text-amber-800', 'Recepción parcial': 'bg-blue-100 text-blue-800', 'Recibida': 'bg-emerald-100 text-emerald-800', 'Cancelada': 'bg-slate-200 text-slate-600'
+};
+const COLOR_CONDICION_COMPROBANTE_PAGO_PROVEEDOR = {
+    'Vigente': 'bg-emerald-100 text-emerald-800', 'Anulado': 'bg-slate-200 text-slate-600'
+};
+const COLOR_ESTADO_PAGO_ORDEN_COMPRA = {
+    'Pendiente de pago': 'bg-amber-100 text-amber-800', 'Pago parcial': 'bg-blue-100 text-blue-800', 'Pagada': 'bg-emerald-100 text-emerald-800'
 };
 
 // ---------- Comprobantes de venta y de pago (surgen de la Orden de Pedido) ----------
@@ -1531,9 +1537,9 @@ function crearDatosIniciales() {
         { id: 4, id_orden_compra_proveedor: 105, proveedorObj: proveedores[5], proveedor: proveedores[5].nombreMostrado, fecha_emision: '2026-10-06', total: 45000, empleado: 'Laura Rodríguez', archivo: crearPDFComprobanteEjemplo('EJEMPLO-FC-0004.pdf', proveedores[5].nombreMostrado, '2026-10-06', 45000) }
     ];
     const comprobantesPagoProveedor = [
-        { id: 1, id_comprobante_compra_proveedor: 1, proveedorObj: proveedores[0], proveedor: proveedores[0].nombreMostrado, fecha_emision: '2026-10-02', total: 250000, empleado: 'Carlos Gómez', archivo: crearPDFComprobanteEjemplo('EJEMPLO-PAGO-0001.pdf', proveedores[0].nombreMostrado, '2026-10-02', 250000) },
-        { id: 2, id_comprobante_compra_proveedor: 2, proveedorObj: proveedores[1], proveedor: proveedores[1].nombreMostrado, fecha_emision: '2026-09-12', total: 36000, empleado: 'Laura Rodríguez', archivo: crearPDFComprobanteEjemplo('EJEMPLO-PAGO-0002.pdf', proveedores[1].nombreMostrado, '2026-09-12', 36000) },
-        { id: 3, id_comprobante_compra_proveedor: 3, proveedorObj: proveedores[4], proveedor: proveedores[4].nombreMostrado, fecha_emision: '2026-10-05', total: 90000, empleado: 'Carlos Gómez', archivo: crearPDFComprobanteEjemplo('EJEMPLO-PAGO-0003.pdf', proveedores[4].nombreMostrado, '2026-10-05', 90000) }
+        { id: 1, id_comprobante_compra_proveedor: 1, proveedorObj: proveedores[0], proveedor: proveedores[0].nombreMostrado, fecha_emision: '2026-10-02', total: 250000, empleado: 'Carlos Gómez', condicion: 'Vigente', archivo: crearPDFComprobanteEjemplo('EJEMPLO-PAGO-0001.pdf', proveedores[0].nombreMostrado, '2026-10-02', 250000) },
+        { id: 2, id_comprobante_compra_proveedor: 2, proveedorObj: proveedores[1], proveedor: proveedores[1].nombreMostrado, fecha_emision: '2026-09-12', total: 36000, empleado: 'Laura Rodríguez', condicion: 'Vigente', archivo: crearPDFComprobanteEjemplo('EJEMPLO-PAGO-0002.pdf', proveedores[1].nombreMostrado, '2026-09-12', 36000) },
+        { id: 3, id_comprobante_compra_proveedor: 3, proveedorObj: proveedores[4], proveedor: proveedores[4].nombreMostrado, fecha_emision: '2026-10-05', total: 90000, empleado: 'Carlos Gómez', condicion: 'Vigente', archivo: crearPDFComprobanteEjemplo('EJEMPLO-PAGO-0003.pdf', proveedores[4].nombreMostrado, '2026-10-05', 90000) }
     ];
 
     // Remitos de Proveedores: mercadería ya recibida contra una Orden de Compra (las Órdenes "Enviada" todavía no tienen remito).
@@ -1624,13 +1630,13 @@ function crearDatosIniciales() {
 
     return {
         clientes, proveedores, empleados, maquinaria, productos, materiasPrimas, recetas, detallesReceta, pedidos, comprobantesVenta, comprobantesPago, comprobantesDevolucionCliente, ordenesReposicionCliente,
-        presupuestos, presupuestosProveedor, comprobantesCompraProveedor, comprobantesPagoProveedor, comprobantesProveedorDemoInicializados: true, remitos,
+        presupuestos, presupuestosProveedor, pedidosMateriaPrima: [], comprobantesCompraProveedor, comprobantesPagoProveedor, comprobantesProveedorDemoInicializados: true, remitos,
         ordenesProduccion, ordenesMantenimiento, ordenesCompra,
         cajaDiaria: 0,
         contadores: {
             recibo: 1, ordenCompra: 106, lote: 10, pedido: 1053, empleado: 7, maquinaria: 5, ordenMant: 6, ordenProduccion: 8,
             comprobanteVenta: contadorComprobanteVenta, comprobantePago: contadorComprobantePago, comprobanteDevolucionCliente: 2, ordenReposicionCliente: 2, presupuesto: 8, presupuestoProveedor: 7,
-            comprobanteCompraProveedor: 5, comprobantePagoProveedor: 4, remito: 3,
+            comprobanteCompraProveedor: 5, comprobantePagoProveedor: 4, pedidoMateriaPrima: 1, remito: 3,
             producto: productos.length + 1, materiaPrima: materiasPrimas.length + 1, receta: recetas.length + 1
         }
     };
@@ -1759,13 +1765,22 @@ function cargarDatos() {
             resto.proveedorObj = datos.proveedores.find(p => p.numero_documento === proveedorDocumento) || null;
             return resto;
         });
+        datos.pedidosMateriaPrima = datos.pedidosMateriaPrima || [];
         // Completa presupuestos ya guardados en la sesión que no tengan empleado asignado.
         datos.presupuestosProveedor.forEach((pr, indice) => {
             if (!pr.empleado) pr.empleado = datos.empleados[indice % datos.empleados.length]?.nombreMostrado || datos.empleados[indice % datos.empleados.length]?.nombre || '-';
+            pr.destino = pr.destino || (pr.tipo === 'Maquinaria' ? 'Maquinaria' : 'Materia Prima');
             delete pr.tipo;
         });
         datos.comprobantesCompraProveedor = (datos.comprobantesCompraProveedor || []).map(c => { const { proveedorDocumento, ...resto } = c; const documento = proveedorDocumento || resto.proveedorObj?.numero_documento; resto.proveedorObj = datos.proveedores.find(p => p.numero_documento === documento) || null; return resto; });
-        datos.comprobantesPagoProveedor = (datos.comprobantesPagoProveedor || []).map(c => { const { proveedorDocumento, ...resto } = c; const documento = proveedorDocumento || resto.proveedorObj?.numero_documento; resto.proveedorObj = datos.proveedores.find(p => p.numero_documento === documento) || null; return resto; });
+        datos.comprobantesPagoProveedor = (datos.comprobantesPagoProveedor || []).map(c => {
+            const { proveedorDocumento, ...resto } = c;
+            const documento = proveedorDocumento || resto.proveedorObj?.numero_documento;
+            resto.proveedorObj = datos.proveedores.find(p => p.numero_documento === documento) || null;
+            resto.condicion = resto.condicion || resto.estado || 'Vigente';
+            delete resto.estado;
+            return resto;
+        });
         datos.remitos = (datos.remitos || []).map(r => {
             const { proveedorDocumento, ...resto } = r;
             resto.proveedorObj = datos.proveedores.find(p => p.numero_documento === proveedorDocumento) || null;
@@ -1804,6 +1819,7 @@ function cargarDatos() {
         datos.contadores.presupuesto = datos.contadores.presupuesto || 1;
         datos.contadores.presupuestoProveedor = datos.contadores.presupuestoProveedor || 1;
         datos.contadores.presupuestoProveedor = Math.max(datos.contadores.presupuestoProveedor, ...datos.presupuestosProveedor.map(pr => (Number(pr.id_presupuesto_proveedor) || 0) + 1));
+        datos.contadores.pedidoMateriaPrima = Math.max(datos.contadores.pedidoMateriaPrima || 1, ...datos.pedidosMateriaPrima.map(p => (Number(p.id_pedido_materia_prima) || 0) + 1));
         datos.contadores.comprobanteCompraProveedor = datos.contadores.comprobanteCompraProveedor || 1;
         datos.contadores.comprobantePagoProveedor = datos.contadores.comprobantePagoProveedor || 1;
         datos.contadores.comprobanteCompraProveedor = Math.max(datos.contadores.comprobanteCompraProveedor, ...datos.comprobantesCompraProveedor.map(c => (Number(c.id) || 0) + 1));
@@ -1843,6 +1859,7 @@ let listaOrdenesProduccion = DATOS.ordenesProduccion;
 let listaOrdenesMantenimiento = DATOS.ordenesMantenimiento;
 let listaOrdenesCompra = DATOS.ordenesCompra;
 let listaPresupuestosProveedor = DATOS.presupuestosProveedor;
+let listaPedidosMateriaPrima = DATOS.pedidosMateriaPrima || [];
 let listaComprobantesCompraProveedor = DATOS.comprobantesCompraProveedor || [];
 let listaComprobantesPagoProveedor = DATOS.comprobantesPagoProveedor || [];
 let listaRemitos = DATOS.remitos;
@@ -1852,6 +1869,7 @@ let numReciboContador = DATOS.contadores.recibo;
 let numOrdenCompraContador = DATOS.contadores.ordenCompra;
 let numLoteContador = DATOS.contadores.lote;
 let numPedidoContador = DATOS.contadores.pedido;
+let numPedidoMateriaPrimaContador = DATOS.contadores.pedidoMateriaPrima || 1;
 let numEmpleadoContador = DATOS.contadores.empleado;
 let numMaquinariaContador = DATOS.contadores.maquinaria;
 let numProductoContador = DATOS.contadores.producto;
@@ -1893,6 +1911,7 @@ function guardarDatos() {
             ordenReposicionCliente: numOrdenReposicionClienteContador,
             presupuesto: numPresupuestoContador, presupuestoProveedor: numPresupuestoProveedorContador,
             comprobanteCompraProveedor: numComprobanteCompraProveedorContador, comprobantePagoProveedor: numComprobantePagoProveedorContador,
+            pedidoMateriaPrima: numPedidoMateriaPrimaContador,
             remito: numRemitoContador, producto: numProductoContador, materiaPrima: numMateriaPrimaContador,
             receta: numRecetaContador
         },
@@ -1904,6 +1923,7 @@ function guardarDatos() {
             const { proveedorObj, ...resto } = pr;
             return { ...resto, proveedorDocumento: proveedorObj ? proveedorObj.numero_documento : null };
         }),
+        pedidosMateriaPrima: listaPedidosMateriaPrima,
         comprobantesCompraProveedor: listaComprobantesCompraProveedor.map(c => { const { proveedorObj, ...resto } = c; return { ...resto, proveedorDocumento: proveedorObj ? proveedorObj.numero_documento : null }; }),
         comprobantesPagoProveedor: listaComprobantesPagoProveedor.map(c => { const { proveedorObj, ...resto } = c; return { ...resto, proveedorDocumento: proveedorObj ? proveedorObj.numero_documento : null }; }),
         remitos: listaRemitos.map(r => {
@@ -1934,8 +1954,10 @@ function guardarDatos() {
     };
     try {
         sessionStorage.setItem(CLAVE_ALMACENAMIENTO, JSON.stringify(serializado));
+        return true;
     } catch (e) {
         alert('No se pudieron guardar los datos: se llenó el espacio disponible de la sesión (los archivos adjuntos ocupan lugar). Probá con un archivo más liviano.');
+        return false;
     }
 }
 

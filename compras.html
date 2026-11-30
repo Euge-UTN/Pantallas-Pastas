@@ -117,11 +117,13 @@
                                             <div id="pop-estado-oc" class="popover-columna hidden z-20 bg-white border border-slate-200 rounded-lg shadow-lg p-1 min-w-[10rem] normal-case text-left">
                                                 <button type="button" onclick="elegirFiltroEstadoOC('')" class="opcion-filtro-estado-oc block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="">Todos los estados</button>
                                                 <button type="button" onclick="elegirFiltroEstadoOC('Enviada')" class="opcion-filtro-estado-oc block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Enviada">Enviada</button>
+                                                <button type="button" onclick="elegirFiltroEstadoOC('Recepción parcial')" class="opcion-filtro-estado-oc block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Recepción parcial">Recepción parcial</button>
                                                 <button type="button" onclick="elegirFiltroEstadoOC('Recibida')" class="opcion-filtro-estado-oc block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Recibida">Recibida</button>
                                                 <button type="button" onclick="elegirFiltroEstadoOC('Cancelada')" class="opcion-filtro-estado-oc block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Cancelada">Cancelada</button>
                                             </div>
                                         </div>
                                     </th>
+                                    <th class="px-6 py-3 text-center">Estado de pago</th>
                                     <th class="px-6 py-3">Acciones</th>
                                 </tr>
                             </thead>
@@ -156,6 +158,8 @@
                                     </div>
                                     <p class="text-[11px] text-slate-400 mt-1">Solo se listan los presupuestos en estado Confirmado (no convertidos todavía).</p>
                                 </div>
+                                <button type="button" onclick="iniciarPresupuestoIncluidoOC()" class="text-sm font-semibold text-red-600 hover:text-red-700">Registrar presupuesto de proveedor</button>
+                                <p id="oc-validacion" class="hidden text-sm text-red-600"></p>
                                 <div id="ficha-proveedor-oc" class="hidden bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs text-slate-600"></div>
                             </div>
 
@@ -193,7 +197,7 @@
                                     </div>
                                     <div class="md:col-span-2">
                                         <label class="block text-xs font-semibold text-slate-600 mb-1">Cantidad *</label>
-                                        <input type="number" id="oc-mp-cant" value="1" min="1" class="w-full border border-slate-300 rounded-lg p-2 text-sm bg-white">
+                                        <input type="number" id="oc-mp-cant" value="1" min="0.01" step="any" class="w-full border border-slate-300 rounded-lg p-2 text-sm bg-white">
                                     </div>
                                     <div class="md:col-span-3">
                                         <label class="block text-xs font-semibold text-slate-600 mb-1">&nbsp;</label>
@@ -265,11 +269,12 @@
                                 <p class="text-sm text-slate-500">Mercadería recibida, asociada a las órdenes de compra confirmadas.</p>
                             </div>
                         </div>
-                        <button onclick="irARegistrarRemito()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center space-x-2 shadow-sm transition">
+                        <button id="btn-nuevo-remito" onclick="irARegistrarRemito()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center space-x-2 shadow-sm transition">
                             <i data-lucide="plus" class="w-4 h-4"></i>
                             <span>Nuevo Remito</span>
                         </button>
                     </div>
+                    <p id="remito-confirmacion" role="status" class="hidden text-sm text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2"></p>
 
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
                         <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center space-x-3"><div class="p-2.5 bg-teal-100 text-teal-600 rounded-lg"><i data-lucide="files" class="w-5 h-5"></i></div><div><p id="kpi-remitos-total" class="text-xl font-bold text-slate-900">0</p><p class="text-xs text-slate-500">Total Remitos</p></div></div>
@@ -336,8 +341,8 @@
                             <i data-lucide="arrow-left" class="w-5 h-5"></i>
                         </button>
                         <div>
-                            <h2 class="text-2xl font-bold text-slate-900">Registrar Remito</h2>
-                            <p class="text-sm text-slate-500">Elegí la orden de compra, adjuntá el PDF del remito y confirmá las materias primas recibidas (se suman al stock).</p>
+                            <h2 class="text-2xl font-bold text-slate-900">Registrar recepción de materia prima</h2>
+                            <p class="text-sm text-slate-500">Registrá el remito, las cantidades recibidas y el comprobante de compra asociado.</p>
                         </div>
                     </div>
 
@@ -353,6 +358,15 @@
                                 <div id="ficha-proveedor-remito" class="hidden bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs text-slate-600"></div>
                             </div>
 
+                            <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
+                                <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider">Datos del remito</h4>
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div><label for="remito-numero" class="block text-xs font-semibold text-slate-600 mb-1">Número de remito *</label><input id="remito-numero" type="text" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></div>
+                                    <div><label for="remito-fecha" class="block text-xs font-semibold text-slate-600 mb-1">Fecha del remito *</label><input id="remito-fecha" type="date" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></div>
+                                    <div class="md:col-span-2"><label for="remito-observaciones" class="block text-xs font-semibold text-slate-600 mb-1">Observaciones</label><textarea id="remito-observaciones" rows="2" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></textarea></div>
+                                </div>
+                            </div>
+
                             <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-3">
                                 <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center space-x-2"><i data-lucide="paperclip" class="w-4 h-4"></i><span>Remito (PDF) *</span></h4>
                                 <label for="remito-archivo" class="flex flex-col items-center justify-center gap-2 border-2 border-dashed border-slate-300 rounded-lg p-6 text-center cursor-pointer hover:border-red-400 hover:bg-red-50/40 transition">
@@ -366,37 +380,32 @@
 
                             <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
                                 <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center space-x-2"><i data-lucide="package" class="w-4 h-4"></i><span>Materias Primas Recibidas</span></h4>
-                                <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
-                                    <div class="md:col-span-7 relative">
-                                        <label class="block text-xs font-semibold text-slate-600 mb-1">Materia Prima *</label>
-                                        <input type="text" id="remito-mp-autocompletar" autocomplete="off" oninput="filtrarMateriaPrimaAutocompletadoRemito()" onfocus="filtrarMateriaPrimaAutocompletadoRemito()" placeholder="Empezá a escribir para buscar..." class="w-full border border-slate-300 rounded-lg p-2 text-sm bg-white outline-none focus:ring-2 focus:ring-red-500">
-                                        <input type="hidden" id="remito-mp-select" value="">
-                                        <div id="remito-mp-autocompletar-opciones" class="hidden absolute z-20 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg max-h-56 overflow-y-auto"></div>
-                                    </div>
-                                    <div class="md:col-span-2">
-                                        <label class="block text-xs font-semibold text-slate-600 mb-1">Cantidad *</label>
-                                        <input type="number" id="remito-mp-cant" value="1" min="1" class="w-full border border-slate-300 rounded-lg p-2 text-sm bg-white">
-                                    </div>
-                                    <div class="md:col-span-3">
-                                        <label class="block text-xs font-semibold text-slate-600 mb-1">&nbsp;</label>
-                                        <button type="button" onclick="agregarMateriaPrimaRemito()" title="Agregar materia prima" class="w-full bg-slate-800 text-white rounded-lg p-2 text-sm font-semibold hover:bg-slate-900 transition flex items-center justify-center">
-                                            <i data-lucide="plus" class="w-4 h-4"></i>
-                                        </button>
-                                    </div>
-                                </div>
-
                                 <table class="w-full text-sm text-left bg-white rounded-lg overflow-hidden border border-slate-200">
                                     <thead class="bg-slate-100 text-xs text-slate-600 uppercase border-b border-slate-200">
                                         <tr>
-                                            <th class="p-3">Tipo</th>
-                                            <th class="p-3">Marca</th>
-                                            <th class="p-3">Producto</th>
-                                            <th class="p-3 text-center">Cantidad</th>
-                                            <th class="p-3 text-center">Acción</th>
+                                            <th class="p-3">Materia Prima</th>
+                                            <th class="p-3 text-right">Pedida</th>
+                                            <th class="p-3 text-right">Recibida</th>
+                                            <th class="p-3 text-right">Pendiente</th>
+                                            <th class="p-3 text-right">Recibir ahora</th>
                                         </tr>
                                     </thead>
                                     <tbody id="tabla-items-remito" class="divide-y divide-slate-100"></tbody>
                                 </table>
+                                <p id="remito-error" role="alert" aria-live="polite" class="hidden text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></p>
+                            </div>
+
+                            <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
+                                <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider">Comprobante de compra incluido *</h4>
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div><label for="remito-compra-tipo" class="block text-xs font-semibold text-slate-600 mb-1">Tipo *</label><select id="remito-compra-tipo" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm"><option value="">Seleccioná el tipo</option><option>Factura A</option><option>Factura B</option><option>Factura C</option><option>Otro</option></select></div>
+                                    <div><label for="remito-compra-numero" class="block text-xs font-semibold text-slate-600 mb-1">Número *</label><input id="remito-compra-numero" type="text" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm"></div>
+                                    <div><label for="remito-compra-fecha" class="block text-xs font-semibold text-slate-600 mb-1">Fecha del comprobante *</label><input id="remito-compra-fecha" type="date" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm"></div>
+                                    <div><label for="remito-compra-total" class="block text-xs font-semibold text-slate-600 mb-1">Importe *</label><input id="remito-compra-total" type="number" min="0.01" step="any" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm"></div>
+                                    <div class="md:col-span-2"><label for="remito-compra-observaciones" class="block text-xs font-semibold text-slate-600 mb-1">Observaciones</label><textarea id="remito-compra-observaciones" rows="2" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm"></textarea></div>
+                                    <div class="md:col-span-2"><label for="remito-compra-archivo" class="block text-xs font-semibold text-slate-600 mb-1">PDF del comprobante *</label><input id="remito-compra-archivo" type="file" accept="application/pdf,.pdf" onchange="elegirArchivoComprobanteRecepcion(this)" class="block w-full text-sm text-slate-600"><p id="remito-compra-archivo-nombre" class="text-xs text-slate-500 mt-1"></p></div>
+                                </div>
+                                <p id="comprobante-recepcion-error" role="alert" aria-live="polite" class="hidden text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></p>
                             </div>
                         </div>
 
@@ -408,7 +417,7 @@
                                 </div>
                                 <button type="button" onclick="confirmarRemito()" class="w-full bg-red-600 text-white py-3 rounded-lg text-sm font-semibold hover:bg-red-700 transition flex items-center justify-center space-x-2">
                                     <i data-lucide="check-circle" class="w-4 h-4"></i>
-                                    <span>Confirmar Remito</span>
+                                    <span>Confirmar recepción y comprobante</span>
                                 </button>
                             </div>
                         </div>
@@ -437,8 +446,8 @@
                         <div class="flex items-center space-x-3">
                             <div class="p-2.5 bg-blue-100 text-blue-600 rounded-xl"><i data-lucide="file-text" class="w-5 h-5"></i></div>
                             <div>
-                                <h2 class="text-2xl font-bold text-slate-900">Presupuestos de Proveedores</h2>
-                                <p class="text-sm text-slate-500">Cotizaciones de materia prima previas a confirmar la orden de compra.</p>
+                                <h2 class="text-2xl font-bold text-slate-900">Presupuestos</h2>
+                                <p class="text-sm text-slate-500">Cotizaciones a proveedores de materia prima y maquinaria.</p>
                             </div>
                         </div>
                         <button onclick="irARegistrarPresupuestoProveedor()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center space-x-2 shadow-sm transition">
@@ -451,12 +460,13 @@
                         <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center space-x-3"><div class="p-2.5 bg-blue-100 text-blue-600 rounded-lg"><i data-lucide="files" class="w-5 h-5"></i></div><div><p id="kpi-pres-prov-total" class="text-xl font-bold text-slate-900">0</p><p class="text-xs text-slate-500">Total Presupuestos</p></div></div>
                         <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center space-x-3"><div class="p-2.5 bg-amber-100 text-amber-600 rounded-lg"><i data-lucide="clock-3" class="w-5 h-5"></i></div><div><p id="kpi-pres-prov-pendientes" class="text-xl font-bold text-slate-900">0</p><p class="text-xs text-slate-500">Pendientes</p></div></div>
                         <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center space-x-3"><div class="p-2.5 bg-sky-100 text-sky-600 rounded-lg"><i data-lucide="badge-check" class="w-5 h-5"></i></div><div><p id="kpi-pres-prov-confirmados" class="text-xl font-bold text-slate-900">0</p><p class="text-xs text-slate-500">Confirmados</p></div></div>
-                        <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center space-x-3"><div class="p-2.5 bg-emerald-100 text-emerald-600 rounded-lg"><i data-lucide="arrow-right-circle" class="w-5 h-5"></i></div><div><p id="kpi-pres-prov-convertidos" class="text-xl font-bold text-slate-900">0</p><p class="text-xs text-slate-500">Convertidos en OC</p></div></div>
+                        <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center space-x-3"><div class="p-2.5 bg-emerald-100 text-emerald-600 rounded-lg"><i data-lucide="arrow-right-circle" class="w-5 h-5"></i></div><div><p id="kpi-pres-prov-convertidos" class="text-xl font-bold text-slate-900">0</p><p class="text-xs text-slate-500">Convertidos / Comprados</p></div></div>
                     </div>
 
                     <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-                        <div class="p-4 border-b border-slate-100">
-                            <h3 class="font-semibold text-slate-800">Listado de Presupuestos</h3>
+                        <div class="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                            <h3 id="titulo-consulta-presupuestos" class="font-semibold text-slate-800">Consultar Presupuestos</h3>
+                            <select id="filtro-destino-presupuesto-proveedor" onchange="renderizarTablaPresupuestosProveedor()" class="border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-600 bg-white outline-none focus:ring-2 focus:ring-red-500"><option value="">Materia Prima y Maquinaria</option><option value="Materia Prima">Materia Prima</option><option value="Maquinaria">Maquinaria</option></select>
                         </div>
                         <div class="overflow-x-auto">
                         <table class="w-full text-sm text-left">
@@ -471,6 +481,8 @@
                                             </div>
                                         </div>
                                     </th>
+                                    <th class="px-6 py-3">Destino</th>
+                                    <th class="px-6 py-3">Orden de Mantenimiento</th>
                                     <th class="px-6 py-3">
                                         <div class="flex items-center gap-1.5 popover-trigger">
                                             <span>Proveedor</span>
@@ -527,6 +539,7 @@
                                                 <button type="button" onclick="elegirFiltroEstadoPresupuestoProveedor('Pendiente')" class="opcion-filtro-estado-presupuesto-proveedor block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Pendiente">Pendiente</button>
                                                 <button type="button" onclick="elegirFiltroEstadoPresupuestoProveedor('Confirmado')" class="opcion-filtro-estado-presupuesto-proveedor block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Confirmado">Confirmado</button>
                                                 <button type="button" onclick="elegirFiltroEstadoPresupuestoProveedor('Convertido')" class="opcion-filtro-estado-presupuesto-proveedor block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Convertido">Convertido</button>
+                                                <button type="button" onclick="elegirFiltroEstadoPresupuestoProveedor('Comprado')" class="opcion-filtro-estado-presupuesto-proveedor block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Comprado">Comprobante registrado</button>
                                             </div>
                                         </div>
                                     </th>
@@ -542,12 +555,12 @@
                 <!-- VISTA: REGISTRAR PRESUPUESTO DE PROVEEDOR -->
                 <div id="vista-registrar-presupuesto-proveedor" class="space-y-6 hidden">
                     <div class="flex items-center space-x-3">
-                        <button type="button" onclick="volverAPresupuestosProveedor()" class="p-2 hover:bg-slate-200 rounded-lg text-slate-600 transition flex items-center justify-center">
+                        <button type="button" onclick="cancelarFormularioPresupuestoProveedor()" class="p-2 hover:bg-slate-200 rounded-lg text-slate-600 transition flex items-center justify-center">
                             <i data-lucide="arrow-left" class="w-5 h-5"></i>
                         </button>
                         <div>
-                            <h2 id="titulo-form-presupuesto-proveedor" class="text-2xl font-bold text-slate-900">Registrar Presupuesto de Proveedor</h2>
-                            <p class="text-sm text-slate-500">Subí el archivo de la cotización que envió el proveedor; queda pendiente hasta que lo confirmes.</p>
+                            <h2 id="titulo-form-presupuesto-proveedor" class="text-2xl font-bold text-slate-900">Registrar Presupuesto</h2>
+                            <p class="text-sm text-slate-500">Subí la cotización del proveedor; queda pendiente hasta que la confirmes.</p>
                         </div>
                     </div>
 
@@ -573,6 +586,18 @@
                                 <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center space-x-2"><i data-lucide="clipboard-list" class="w-4 h-4"></i><span>Datos del Presupuesto</span></h4>
                                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     <div>
+                                        <label for="presup-destino" class="block text-xs font-semibold text-slate-600 mb-1">Destino del presupuesto *</label>
+                                        <select id="presup-destino" onchange="actualizarTipoPresupuestoProveedor()" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none"><option value="Materia Prima">Materia Prima</option><option value="Maquinaria">Maquinaria</option></select>
+                                    </div>
+                                    <div id="wrap-presup-pedido-mp">
+                                        <label for="presup-pedido-mp" class="block text-xs font-semibold text-slate-600 mb-1">Pedido de materia prima (opcional)</label>
+                                        <select id="presup-pedido-mp" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none"></select>
+                                    </div>
+                                    <div id="wrap-presup-orden-mantenimiento" class="hidden">
+                                        <label for="presup-orden-mantenimiento" class="block text-xs font-semibold text-slate-600 mb-1">Orden de mantenimiento *</label>
+                                        <select id="presup-orden-mantenimiento" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none"></select>
+                                    </div>
+                                    <div>
                                         <label class="block text-xs font-semibold text-slate-600 mb-1">Fecha de Emisión *</label>
                                         <input type="date" id="presup-fecha-emision" required class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none">
                                     </div>
@@ -594,19 +619,35 @@
                                 </div>
                             </div>
 
+                            <div id="wrap-presup-detalle-mp" class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
+                                <div>
+                                    <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider">Detalle cotizado de materias primas</h4>
+                                    <p class="text-xs text-slate-400 mt-1">Indicá los productos, cantidades y precios unitarios incluidos en la cotización.</p>
+                                </div>
+                                <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+                                    <div class="md:col-span-6"><label class="block text-xs font-semibold text-slate-600 mb-1">Materia prima</label><select id="presup-mp-producto" class="w-full border border-slate-300 rounded-lg p-2 text-sm"><option value="">Seleccioná una materia prima</option></select></div>
+                                    <div class="md:col-span-2"><label class="block text-xs font-semibold text-slate-600 mb-1">Cantidad</label><input id="presup-mp-cantidad" type="number" min="0.01" step="any" class="w-full border border-slate-300 rounded-lg p-2 text-sm"></div>
+                                    <div class="md:col-span-2"><label class="block text-xs font-semibold text-slate-600 mb-1">Precio unitario</label><input id="presup-mp-precio" type="number" min="0.01" step="any" class="w-full border border-slate-300 rounded-lg p-2 text-sm"></div>
+                                    <div class="md:col-span-2 flex items-end"><button type="button" onclick="agregarDetallePresupuestoProveedor()" class="w-full bg-slate-800 text-white rounded-lg p-2 text-sm font-semibold">Agregar ítem</button></div>
+                                </div>
+                                <p id="presup-detalle-error" class="hidden text-sm text-red-600"></p>
+                                <div class="overflow-x-auto"><table class="w-full text-sm border border-slate-200"><thead class="bg-slate-100 text-xs uppercase text-slate-600"><tr><th class="p-2 text-left">Materia prima</th><th class="p-2 text-right">Cantidad</th><th class="p-2 text-right">Precio unitario</th><th class="p-2 text-right">Subtotal</th><th class="p-2">Acción</th></tr></thead><tbody id="tabla-detalle-presupuesto-mp" class="divide-y divide-slate-100"></tbody></table></div>
+                            </div>
+                            <p id="presup-validacion" class="hidden text-sm text-red-600"></p>
+
                             <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-3">
                                 <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center space-x-2"><i data-lucide="paperclip" class="w-4 h-4"></i><span>Archivo del Presupuesto *</span></h4>
                                 <label for="presup-archivo" class="flex flex-col items-center justify-center gap-2 border-2 border-dashed border-slate-300 rounded-lg p-6 text-center cursor-pointer hover:border-red-400 hover:bg-red-50/40 transition">
                                     <i data-lucide="upload-cloud" class="w-8 h-8 text-slate-400"></i>
                                     <span class="text-sm font-semibold text-slate-700">Elegí el archivo del presupuesto</span>
-                                    <span class="text-xs text-slate-400">PDF o imagen, hasta 1 MB</span>
+                                    <span id="presup-archivo-ayuda" class="text-xs text-slate-400">PDF o imagen, hasta 1 MB</span>
                                 </label>
                                 <input type="file" id="presup-archivo" accept=".pdf,image/*" onchange="elegirArchivoPresupuestoProveedor(this)" class="hidden">
                                 <p id="presup-archivo-nombre" class="text-xs text-slate-500"></p>
                             </div>
 
                             <div class="flex justify-end gap-3">
-                                <button type="button" onclick="volverAPresupuestosProveedor()" class="bg-slate-100 text-slate-600 px-4 py-2.5 rounded-lg text-sm font-semibold hover:bg-slate-200">Cancelar</button>
+                                <button type="button" onclick="cancelarFormularioPresupuestoProveedor()" class="bg-slate-100 text-slate-600 px-4 py-2.5 rounded-lg text-sm font-semibold hover:bg-slate-200">Cancelar</button>
                                 <button type="button" onclick="guardarPresupuestoProveedor()" id="btn-guardar-presupuesto-proveedor" class="bg-red-600 text-white px-6 py-2.5 rounded-lg text-sm font-semibold hover:bg-red-700 transition flex items-center justify-center space-x-2">
                                     <i data-lucide="upload" class="w-4 h-4"></i>
                                     <span>Cargar Presupuesto</span>
@@ -644,6 +685,8 @@
                             </div>
                             <div class="text-right text-xs text-slate-500 space-y-0.5">
                                 <p id="presupuesto-proveedor-numero" class="text-sm font-bold text-slate-800">PRES-PROV-00000</p>
+                                <p><b class="text-slate-700">Destino:</b> <span id="presupuesto-proveedor-destino">Materia Prima</span></p>
+                                <p><b class="text-slate-700">Orden de Mantenimiento:</b> <span id="presupuesto-proveedor-orden-mantenimiento">No aplica</span></p>
                                 <p><b class="text-slate-700">Fecha de Emisión:</b> <span id="presupuesto-proveedor-fecha-emision">-</span></p>
                                 <p><b class="text-slate-700">Fecha de Vencimiento:</b> <span id="presupuesto-proveedor-vencimiento">-</span></p>
                                 <p><b class="text-slate-700">Cargado por:</b> <span id="presupuesto-proveedor-empleado">-</span></p>
@@ -665,7 +708,7 @@
                 <div id="vista-comprobantes-compra" class="space-y-6 hidden">
                     <div class="flex justify-between items-center">
                         <div class="flex items-center space-x-3"><div class="p-2.5 bg-blue-100 text-blue-600 rounded-xl"><i data-lucide="receipt" class="w-5 h-5"></i></div><div><h2 class="text-2xl font-bold text-slate-900">Comprobantes de Compra</h2><p class="text-sm text-slate-500">Facturas y comprobantes recibidos de proveedores.</p></div></div>
-                        <button onclick="irARegistrarComprobanteProveedor('compra')" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center space-x-2 shadow-sm transition"><i data-lucide="plus" class="w-4 h-4"></i><span>Cargar Comprobante</span></button>
+                        <button id="btn-nuevo-comprobante-compra" onclick="irARegistrarComprobanteProveedor('compra')" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center space-x-2 shadow-sm transition"><i data-lucide="plus" class="w-4 h-4"></i><span>Cargar Comprobante</span></button>
                     </div>
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
                         <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center space-x-3"><div class="p-2.5 bg-blue-100 text-blue-600 rounded-lg"><i data-lucide="files" class="w-5 h-5"></i></div><div><p id="kpi-cpcomp-total" class="text-xl font-bold text-slate-900">0</p><p class="text-xs text-slate-500">Total de Comprobantes</p></div></div>
@@ -693,13 +736,15 @@
                         <th class="px-6 py-3"><div class="flex items-center gap-1.5 popover-trigger"><span>Empleado</span><button type="button" onclick="togglePopoverColumna('pop-cppago-emp')" class="text-slate-400 hover:text-slate-700 normal-case"><i data-lucide="search" class="w-3.5 h-3.5"></i></button><div id="pop-cppago-emp" class="popover-columna hidden z-20 bg-white border border-slate-200 rounded-lg shadow-lg p-2 normal-case"><input id="filtro-cppago-emp" oninput="renderizarComprobantesProveedor('pago')" placeholder="Buscar empleado..." class="w-40 border border-slate-300 rounded-md px-2 py-1.5 text-xs"></div></div></th>
                         <th class="px-6 py-3"><div class="flex items-center gap-1.5 popover-trigger"><span>Fecha</span><button type="button" onclick="togglePopoverColumna('pop-cppago-fecha')" class="text-slate-400 hover:text-slate-700 normal-case"><i data-lucide="calendar-search" class="w-3.5 h-3.5"></i></button><div id="pop-cppago-fecha" class="popover-columna hidden z-20 bg-white border border-slate-200 rounded-lg shadow-lg p-2 normal-case"><input id="filtro-cppago-fecha" type="date" onchange="renderizarComprobantesProveedor('pago')" class="border border-slate-300 rounded-md px-2 py-1.5 text-xs"></div></div></th>
                         <th class="px-6 py-3 text-right"><div class="flex items-center justify-end gap-1.5 popover-trigger"><span>Total</span><button type="button" onclick="togglePopoverColumna('pop-cppago-total')" class="text-slate-400 hover:text-slate-700 normal-case"><i data-lucide="list-filter" class="w-3.5 h-3.5"></i></button><div id="pop-cppago-total" class="popover-columna hidden z-20 bg-white border border-slate-200 rounded-lg shadow-lg p-2 normal-case text-left space-y-1.5"><label class="block text-[11px] text-slate-500">Desde $<input id="filtro-cppago-min" type="number" oninput="renderizarComprobantesProveedor('pago')" class="w-24 ml-1 border border-slate-300 rounded-md px-2 py-1 text-xs"></label><label class="block text-[11px] text-slate-500">Hasta $<input id="filtro-cppago-max" type="number" oninput="renderizarComprobantesProveedor('pago')" class="w-24 ml-1 border border-slate-300 rounded-md px-2 py-1 text-xs"></label></div></div></th>
-                        <th class="px-6 py-3">Acciones</th></tr></thead><tbody id="tabla-comprobantes-pago-proveedor" class="divide-y divide-slate-200"></tbody></table></div></div>
+                        <th class="px-6 py-3 text-center"><div class="flex items-center justify-center gap-1.5 popover-trigger"><span>Condición</span><button type="button" onclick="togglePopoverColumna('pop-cppago-condicion')" title="Filtrar por condición" class="text-slate-400 hover:text-slate-700 normal-case"><i data-lucide="list-filter" class="w-3.5 h-3.5"></i></button><div id="pop-cppago-condicion" class="popover-columna hidden z-20 bg-white border border-slate-200 rounded-lg shadow-lg p-1 min-w-[9rem] normal-case text-left"><button type="button" onclick="elegirFiltroCondicionComprobantePago('')" class="block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100">Todas</button><button type="button" onclick="elegirFiltroCondicionComprobantePago('Vigente')" class="block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100">Vigente</button><button type="button" onclick="elegirFiltroCondicionComprobantePago('Anulado')" class="block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100">Anulado</button></div></div></th><th class="px-6 py-3">Acciones</th></tr></thead><tbody id="tabla-comprobantes-pago-proveedor" class="divide-y divide-slate-200"></tbody></table></div></div>
                 </div>
                 <div id="vista-registrar-comprobante-compra-proveedor" class="space-y-6 hidden">
                     <div class="flex items-center space-x-3"><button type="button" onclick="volverAComprobantesProveedor('compra')" class="p-2 hover:bg-slate-200 rounded-lg text-slate-600 transition"><i data-lucide="arrow-left" class="w-5 h-5"></i></button><div><h2 class="text-2xl font-bold text-slate-900">Cargar Comprobante de Compra</h2><p class="text-sm text-slate-500">Registrá la factura recibida del proveedor y adjuntá el archivo en PDF.</p></div></div>
                     <div class="max-w-3xl space-y-6">
                         <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4"><h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center space-x-2"><i data-lucide="truck" class="w-4 h-4"></i><span>Proveedor</span></h4><div><label class="block text-xs font-semibold text-slate-600 mb-1">Proveedor *</label><div class="flex gap-2"><div class="relative flex-1"><input id="cpcomp-proveedor" autocomplete="off" oninput="filtrarProveedorComprobante('compra')" onfocus="filtrarProveedorComprobante('compra')" placeholder="Empezá a escribir razón social o apellido..." class="w-full border border-slate-300 rounded-lg p-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-red-500"><input id="cpcomp-proveedor-id" type="hidden"><div id="cpcomp-proveedor-opciones" class="hidden absolute z-20 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg max-h-56 overflow-y-auto"></div></div><button type="button" onclick="abrirModalNuevoProveedor()" title="Agregar proveedor" class="shrink-0 w-9 h-9 flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg transition"><i data-lucide="plus" class="w-4 h-4"></i></button></div></div><div id="cpcomp-ficha-proveedor" class="hidden bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs text-slate-600"></div></div>
-                        <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4"><h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center space-x-2"><i data-lucide="clipboard-list" class="w-4 h-4"></i><span>Datos del Comprobante</span></h4><div class="grid grid-cols-1 md:grid-cols-2 gap-4"><div><label class="block text-xs font-semibold text-slate-600 mb-1">Fecha de Emisión *</label><input id="cpcomp-fecha" type="date" required class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></div><div><label class="block text-xs font-semibold text-slate-600 mb-1">Total *</label><input id="cpcomp-total" type="number" min="0.01" step="any" placeholder="0" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></div><div><label class="block text-xs font-semibold text-slate-600 mb-1">Cargado por</label><div class="w-full border border-slate-200 bg-slate-50 rounded-lg p-2.5 text-sm text-slate-600 flex items-center gap-2"><i data-lucide="user-check" class="w-4 h-4 text-slate-400 shrink-0"></i><span id="cpcomp-empleado">-</span></div></div></div></div>
+                        <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-3"><label for="cpcomp-orden-compra" class="block text-xs font-semibold text-slate-600 mb-1">Orden de Compra asociada *</label><select id="cpcomp-orden-compra" onchange="seleccionarOrdenComprobanteCompra()" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm"><option value="">Seleccioná proveedor y orden</option></select></div>
+                        <div id="cpcomp-presupuesto-maquinaria-wrap" class="bg-white rounded-xl border border-violet-200 p-6 shadow-sm space-y-3"><h4 class="text-xs font-bold text-violet-700 uppercase tracking-wider flex items-center gap-2"><i data-lucide="wrench" class="w-4 h-4"></i>Comprobante de Compra de Maquinaria (opcional)</h4><label for="cpcomp-presupuesto-maquinaria" class="block text-xs font-semibold text-slate-600">Presupuesto aprobado (opcional)</label><select id="cpcomp-presupuesto-maquinaria" onchange="seleccionarPresupuestoMaquinariaComprobante()" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"><option value="">Sin presupuesto de maquinaria asociado</option></select><p class="text-xs text-slate-500">Al guardar el comprobante, el presupuesto asociado quedará marcado como comprado.</p></div>
+                        <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4"><h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center space-x-2"><i data-lucide="clipboard-list" class="w-4 h-4"></i><span>Datos del Comprobante</span></h4><div class="grid grid-cols-1 md:grid-cols-2 gap-4"><div><label for="cpcomp-tipo" class="block text-xs font-semibold text-slate-600 mb-1">Tipo *</label><select id="cpcomp-tipo" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm"><option value="">Seleccioná el tipo</option><option>Factura A</option><option>Factura B</option><option>Factura C</option><option>Otro</option></select></div><div><label for="cpcomp-numero" class="block text-xs font-semibold text-slate-600 mb-1">Número *</label><input id="cpcomp-numero" type="text" required class="w-full border border-slate-300 rounded-lg p-2.5 text-sm"></div><div><label class="block text-xs font-semibold text-slate-600 mb-1">Fecha de Emisión *</label><input id="cpcomp-fecha" type="date" required class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></div><div><label class="block text-xs font-semibold text-slate-600 mb-1">Total *</label><input id="cpcomp-total" type="number" min="0.01" step="any" placeholder="0" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></div><div><label class="block text-xs font-semibold text-slate-600 mb-1">Cargado por</label><div class="w-full border border-slate-200 bg-slate-50 rounded-lg p-2.5 text-sm text-slate-600 flex items-center gap-2"><i data-lucide="user-check" class="w-4 h-4 text-slate-400 shrink-0"></i><span id="cpcomp-empleado">-</span></div></div><div class="md:col-span-2"><label for="cpcomp-observaciones" class="block text-xs font-semibold text-slate-600 mb-1">Observaciones</label><textarea id="cpcomp-observaciones" rows="2" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm"></textarea></div></div><p id="cpcomp-error" role="alert" aria-live="polite" class="hidden text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></p></div>
                         <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-3"><h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center space-x-2"><i data-lucide="paperclip" class="w-4 h-4"></i><span>Archivo del Comprobante *</span></h4><label for="cpcomp-archivo" class="flex flex-col items-center justify-center gap-2 border-2 border-dashed border-slate-300 rounded-lg p-6 text-center cursor-pointer hover:border-red-400 hover:bg-red-50/40 transition"><i data-lucide="upload-cloud" class="w-8 h-8 text-slate-400"></i><span class="text-sm font-semibold text-slate-700">Elegí el archivo del comprobante</span><span class="text-xs text-slate-400">PDF, hasta 1 MB</span></label><input id="cpcomp-archivo" type="file" accept="application/pdf,.pdf" onchange="elegirArchivoComprobanteProveedor('compra',this)" class="hidden"><p id="cpcomp-archivo-nombre" class="text-xs text-slate-500"></p></div>
                         <div class="flex justify-end gap-3"><button type="button" onclick="volverAComprobantesProveedor('compra')" class="bg-slate-100 text-slate-600 px-4 py-2.5 rounded-lg text-sm font-semibold hover:bg-slate-200">Cancelar</button><button type="button" onclick="guardarComprobanteProveedor('compra')" class="bg-red-600 text-white px-6 py-2.5 rounded-lg text-sm font-semibold hover:bg-red-700 transition flex items-center gap-2"><i data-lucide="upload" class="w-4 h-4"></i><span>Cargar Comprobante</span></button></div>
                     </div>
@@ -711,6 +756,33 @@
                         <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4"><h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center space-x-2"><i data-lucide="clipboard-list" class="w-4 h-4"></i><span>Datos del Pago</span></h4><div class="grid grid-cols-1 md:grid-cols-2 gap-4"><div><label class="block text-xs font-semibold text-slate-600 mb-1">Fecha de Emisión *</label><input id="cppago-fecha" type="date" required class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></div><div><label class="block text-xs font-semibold text-slate-600 mb-1">Total *</label><input id="cppago-total" type="number" min="0.01" step="any" placeholder="0" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></div><div><label class="block text-xs font-semibold text-slate-600 mb-1">Cargado por</label><div class="w-full border border-slate-200 bg-slate-50 rounded-lg p-2.5 text-sm text-slate-600 flex items-center gap-2"><i data-lucide="user-check" class="w-4 h-4 text-slate-400 shrink-0"></i><span id="cppago-empleado">-</span></div></div></div></div>
                         <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-3"><h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center space-x-2"><i data-lucide="paperclip" class="w-4 h-4"></i><span>Archivo del Pago *</span></h4><label for="cppago-archivo" class="flex flex-col items-center justify-center gap-2 border-2 border-dashed border-slate-300 rounded-lg p-6 text-center cursor-pointer hover:border-red-400 hover:bg-red-50/40 transition"><i data-lucide="upload-cloud" class="w-8 h-8 text-slate-400"></i><span class="text-sm font-semibold text-slate-700">Elegí el comprobante del pago</span><span class="text-xs text-slate-400">PDF, hasta 1 MB</span></label><input id="cppago-archivo" type="file" accept="application/pdf,.pdf" onchange="elegirArchivoComprobanteProveedor('pago',this)" class="hidden"><p id="cppago-archivo-nombre" class="text-xs text-slate-500"></p></div>
                         <div class="flex justify-end gap-3"><button type="button" onclick="volverAComprobantesProveedor('pago')" class="bg-slate-100 text-slate-600 px-4 py-2.5 rounded-lg text-sm font-semibold hover:bg-slate-200">Cancelar</button><button type="button" onclick="guardarComprobanteProveedor('pago')" class="bg-red-600 text-white px-6 py-2.5 rounded-lg text-sm font-semibold hover:bg-red-700 transition flex items-center gap-2"><i data-lucide="upload" class="w-4 h-4"></i><span>Cargar Pago</span></button></div>
+                    </div>
+                </div>
+
+                <div id="vista-anular-comprobante-pago-proveedor" class="space-y-6 hidden">
+                    <div class="flex items-center space-x-3">
+                        <button type="button" onclick="cancelarAnulacionComprobantePagoProveedor()" class="p-2 hover:bg-slate-200 rounded-lg text-slate-600 transition"><i data-lucide="arrow-left" class="w-5 h-5"></i></button>
+                        <div><h2 class="text-2xl font-bold text-slate-900">Anular comprobante de pago a proveedor</h2><p class="text-sm text-slate-500">Revisá los datos del pago e indicá el motivo de anulación.</p></div>
+                    </div>
+                    <div class="max-w-3xl space-y-6">
+                        <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
+                            <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider">Comprobante seleccionado</h3>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                                <p><span class="block text-xs text-slate-500">N° Comprobante</span><strong id="anular-pago-numero" class="text-slate-800">-</strong></p>
+                                <p><span class="block text-xs text-slate-500">Proveedor</span><strong id="anular-pago-proveedor" class="text-slate-800">-</strong></p>
+                                <p><span class="block text-xs text-slate-500">Orden de Compra</span><strong id="anular-pago-orden-compra" class="text-slate-800">-</strong></p>
+                                <p><span class="block text-xs text-slate-500">Fecha de pago</span><strong id="anular-pago-fecha-pago" class="text-slate-800">-</strong></p>
+                                <p><span class="block text-xs text-slate-500">Importe</span><strong id="anular-pago-total" class="text-slate-800">-</strong></p>
+                            </div>
+                        </div>
+                        <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
+                            <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider">Datos de la anulación</h3>
+                            <div><label for="anular-pago-fecha" class="block text-xs font-semibold text-slate-600 mb-1">Fecha de anulación *</label><input id="anular-pago-fecha" type="date" required class="w-full sm:max-w-xs border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></div>
+                            <div><label for="anular-pago-motivo" class="block text-xs font-semibold text-slate-600 mb-1">Motivo *</label><textarea id="anular-pago-motivo" rows="3" required class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500" placeholder="Indicá por qué se anula el comprobante"></textarea></div>
+                            <div><label for="anular-pago-observaciones" class="block text-xs font-semibold text-slate-600 mb-1">Observaciones</label><textarea id="anular-pago-observaciones" rows="2" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500" placeholder="Información complementaria (opcional)"></textarea></div>
+                            <p id="error-anular-pago" role="alert" aria-live="polite" class="hidden text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></p>
+                        </div>
+                        <div class="flex justify-end gap-3"><button type="button" onclick="cancelarAnulacionComprobantePagoProveedor()" class="bg-slate-100 text-slate-600 px-4 py-2.5 rounded-lg text-sm font-semibold hover:bg-slate-200">Cancelar</button><button type="button" onclick="confirmarAnulacionComprobantePagoProveedor()" class="bg-red-600 text-white px-5 py-2.5 rounded-lg text-sm font-semibold hover:bg-red-700 transition">Confirmar anulación</button></div>
                     </div>
                 </div>
 
