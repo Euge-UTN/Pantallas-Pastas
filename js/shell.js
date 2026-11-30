@@ -38,6 +38,7 @@ const MODULOS = [
         { id: 'presupuestos', nombre: 'Presupuestos', icono: 'file-text' },
         { id: 'dashboard', nombre: 'Pedidos', icono: 'layout-dashboard' },
         { id: 'comprobantes-venta', nombre: 'Comprobantes de Venta', icono: 'file-stack' },
+        { id: 'remitos', nombre: 'Remitos de Entrega', icono: 'truck' },
         { id: 'comprobantes-devolucion', nombre: 'Comprobantes de Devolución', icono: 'undo-2' },
         { id: 'ordenes-reposicion', nombre: 'Órdenes de Reposición', icono: 'package-check' },
         { id: 'historial', nombre: 'Clientes', icono: 'users-round', pagina: 'clientes' }

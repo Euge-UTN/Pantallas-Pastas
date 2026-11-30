@@ -133,9 +133,9 @@
                                             <button type="button" id="btn-filtro-tipo-pedido" onclick="togglePopoverColumna('pop-tipo-pedido')" title="Filtrar por tipo de pedido" class="text-slate-400 hover:text-slate-700 normal-case"><i data-lucide="list-filter" class="w-3.5 h-3.5"></i></button>
                                             <div id="pop-tipo-pedido" class="popover-columna hidden z-20 bg-white border border-slate-200 rounded-lg shadow-lg p-1 min-w-[9rem] normal-case">
                                                 <button type="button" onclick="elegirFiltroTipoPedido('')" class="opcion-filtro-tipo-pedido block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="">Todos</button>
-                                                <button type="button" onclick="elegirFiltroTipoPedido('Normal')" class="opcion-filtro-tipo-pedido block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Normal">Normal</button>
-                                                <button type="button" onclick="elegirFiltroTipoPedido('Web')" class="opcion-filtro-tipo-pedido block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Web">Web</button>
-                                                <button type="button" onclick="elegirFiltroTipoPedido('Evento')" class="opcion-filtro-tipo-pedido block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Evento">Evento</button>
+                                                <button type="button" onclick="elegirFiltroTipoPedido('Venta de mostrador')" class="opcion-filtro-tipo-pedido block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Venta de mostrador">Venta de mostrador</button>
+                                                <button type="button" onclick="elegirFiltroTipoPedido('Venta mayorista')" class="opcion-filtro-tipo-pedido block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Venta mayorista">Venta mayorista</button>
+                                                <button type="button" onclick="elegirFiltroTipoPedido('Pedido especial')" class="opcion-filtro-tipo-pedido block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Pedido especial">Pedido especial</button>
                                                 <button type="button" onclick="elegirFiltroTipoPedido('Donación')" class="opcion-filtro-tipo-pedido block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Donación">Donación</button>
                                             </div>
                                         </div>
@@ -176,11 +176,11 @@
                                             <div id="pop-estado" class="popover-columna hidden z-20 bg-white border border-slate-200 rounded-lg shadow-lg p-1 min-w-[10rem] normal-case text-left">
                                                 <button type="button" onclick="elegirFiltroEstadoHistorial('')" class="opcion-filtro-estado block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="">Todos los estados</button>
                                                 <button type="button" onclick="elegirFiltroEstadoHistorial('Pendiente')" class="opcion-filtro-estado block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Pendiente">Pendiente</button>
-                                                <button type="button" onclick="elegirFiltroEstadoHistorial('Confirmado')" class="opcion-filtro-estado block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Confirmado">Confirmado</button>
+                                                <button type="button" onclick="elegirFiltroEstadoHistorial('Confirmada')" class="opcion-filtro-estado block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Confirmada">Confirmada</button>
                                                 <button type="button" onclick="elegirFiltroEstadoHistorial('En preparación')" class="opcion-filtro-estado block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="En preparación">En preparación</button>
                                                 <button type="button" onclick="elegirFiltroEstadoHistorial('Despachado')" class="opcion-filtro-estado block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Despachado">Despachado</button>
                                                 <button type="button" onclick="elegirFiltroEstadoHistorial('Entregado')" class="opcion-filtro-estado block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Entregado">Entregado</button>
-                                                <button type="button" onclick="elegirFiltroEstadoHistorial('Cancelado')" class="opcion-filtro-estado block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Cancelado">Cancelado</button>
+                                                <button type="button" onclick="elegirFiltroEstadoHistorial('Cancelada')" class="opcion-filtro-estado block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Cancelada">Cancelada</button>
                                             </div>
                                         </div>
                                     </th>
@@ -236,40 +236,72 @@
                                         </div>
                                         <input type="hidden" id="pedido-empleado" value="">
                                     </div>
-                                    <div class="flex items-center">
-                                        <label class="flex items-center gap-2 cursor-pointer select-none">
-                                            <input type="checkbox" id="pedido-es-evento" onchange="calcularTotalPedido()" class="w-4 h-4 rounded border-slate-300 text-red-600 focus:ring-red-500">
-                                            <span class="text-sm font-semibold text-slate-700">Es para un evento</span>
-                                        </label>
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-600 mb-1">Tipo de pedido *</label>
+                                        <select id="pedido-tipo-pedido" data-tabla-parametrica="tiposPedido" onchange="actualizarTipoPedidoFormulario()" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none">
+                                            <option>Venta de mostrador</option>
+                                            <option>Venta mayorista</option>
+                                            <option>Pedido especial</option>
+                                        </select>
                                     </div>
                                     <div>
-                                        <label class="block text-xs font-semibold text-slate-600 mb-1">Porcentaje de Bonificación (%)</label>
-                                        <input type="number" id="pedido-bonificacion" value="0" min="0" max="100" onchange="calcularTotalPedido()" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed">
-                                        <p id="nota-bonificacion-donacion" class="hidden text-[11px] text-slate-400 mt-1">No aplica: el pedido es una donación.</p>
-                                        <p id="nota-bonificacion-restringida" class="hidden text-[11px] text-slate-400 mt-1">Disponible para clientes Mayoristas o pedidos marcados como Evento.</p>
+                                        <label class="block text-xs font-semibold text-slate-600 mb-1">Porcentaje de Bonificación del cliente (%)</label>
+                                        <input type="number" id="pedido-bonificacion" value="0" readonly class="w-full border border-slate-200 rounded-lg p-2.5 text-sm outline-none bg-slate-100 text-slate-600 cursor-not-allowed">
+                                        <p id="nota-bonificacion-donacion" class="hidden text-[11px] text-slate-400 mt-1">No aplica: el pedido es una donación (sin costo).</p>
+                                        <p class="text-[11px] text-slate-400 mt-1">Se copia del cliente al registrar el pedido.</p>
                                     </div>
-                                    <div class="md:col-span-2 space-y-1">
+                                    <div id="wrap-pedido-presupuesto" class="md:col-span-2 hidden">
+                                        <label class="block text-xs font-semibold text-slate-600 mb-1">Presupuesto del cliente *</label>
+                                        <div class="flex gap-2">
+                                            <select id="pedido-presupuesto" onchange="vincularPresupuestoPedido()" class="flex-1 border border-slate-300 rounded-lg p-2.5 text-sm outline-none"></select>
+                                            <button type="button" onclick="irARegistrarPresupuestoDesdePedido()" title="Registrar presupuesto de cliente" class="shrink-0 bg-slate-800 hover:bg-slate-900 text-white rounded-lg px-3 flex items-center justify-center"><i data-lucide="file-plus-2" class="w-4 h-4"></i></button>
+                                        </div>
+                                        <p class="text-[11px] text-slate-400 mt-1">El pedido especial requiere un presupuesto vigente y al menos 48 horas de anticipación.</p>
+                                    </div>
+                                    <div class="space-y-1">
+                                        <label class="flex items-center gap-2 cursor-pointer select-none">
+                                            <input type="checkbox" id="pedido-es-cuenta-corriente" onchange="calcularTotalPedido()" class="w-4 h-4 rounded border-slate-300 text-red-600 focus:ring-red-500 disabled:opacity-50">
+                                            <span class="text-sm font-semibold text-slate-700">Se registra en cuenta corriente</span>
+                                        </label>
+                                        <p id="nota-cuenta-corriente-pedido" class="text-[11px] text-slate-400 pl-6">Solo para clientes con cuenta corriente habilitada.</p>
+                                    </div>
+                                    <div class="space-y-1">
                                         <label class="flex items-center gap-2 cursor-pointer select-none">
                                             <input type="checkbox" id="pedido-es-donacion" onchange="calcularTotalPedido()" class="w-4 h-4 rounded border-slate-300 text-red-600 focus:ring-red-500">
                                             <span class="text-sm font-semibold text-slate-700">Es una donación</span>
                                         </label>
-                                        <p id="aviso-donacion-no-factura" class="text-xs text-slate-500 pl-6">Los pedidos marcados como donación no se facturan ni generan comprobante de venta.</p>
+                                        <p id="aviso-donacion-no-factura" class="text-[11px] text-slate-400 pl-6">Productos excedentes próximos a vencer, sin costo para una institución: no genera comprobante de venta.</p>
+                                    </div>
+                                    <div id="wrap-pedido-entrega-inmediata" class="md:col-span-2">
+                                        <label class="flex items-center gap-2 cursor-pointer select-none">
+                                            <input type="checkbox" id="pedido-entrega-inmediata" class="w-4 h-4 rounded border-slate-300 text-red-600 focus:ring-red-500">
+                                            <span class="text-sm font-semibold text-slate-700">Entrega inmediata en el mostrador</span>
+                                        </label>
+                                        <p class="text-[11px] text-slate-400 pl-6">Se descuenta el stock y el pedido queda “Entregado”.</p>
                                     </div>
                                     <div>
-                                        <label class="block text-xs font-semibold text-slate-600 mb-1">Fecha estimada de entrega</label>
+                                        <label class="block text-xs font-semibold text-slate-600 mb-1">Fecha del pedido *</label>
+                                        <input type="date" id="pedido-fecha-pedido" required class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-600 mb-1">Hora del pedido *</label>
+                                        <input type="time" id="pedido-hora-pedido" required class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-600 mb-1">Fecha de entrega *</label>
                                         <input type="date" id="pedido-fecha-entrega-estimada" required class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none">
                                     </div>
                                     <div>
-                                        <label class="block text-xs font-semibold text-slate-600 mb-1">Hora estimada de entrega</label>
+                                        <label class="block text-xs font-semibold text-slate-600 mb-1">Hora de entrega *</label>
                                         <input type="time" id="pedido-hora-entrega-estimada" required class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none">
                                     </div>
                                     <div>
-                                        <label class="block text-xs font-semibold text-slate-600 mb-1">Fecha de emisión *</label>
-                                        <input type="date" id="pedido-fecha-emision" required class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none">
+                                        <label class="block text-xs font-semibold text-slate-600 mb-1">Fecha de emisión</label>
+                                        <input type="date" id="pedido-fecha-emision" readonly class="w-full border border-slate-200 rounded-lg p-2.5 text-sm outline-none bg-slate-100 text-slate-600">
                                     </div>
                                     <div>
-                                        <label class="block text-xs font-semibold text-slate-600 mb-1">Hora de emisión *</label>
-                                        <input type="time" id="pedido-hora-emision" required class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none">
+                                        <label class="block text-xs font-semibold text-slate-600 mb-1">Hora de emisión</label>
+                                        <input type="time" id="pedido-hora-emision" readonly class="w-full border border-slate-200 rounded-lg p-2.5 text-sm outline-none bg-slate-100 text-slate-600">
                                     </div>
                                 </div>
                                 <div>
@@ -474,7 +506,8 @@
                                             <div id="pop-tipo-evento-presupuesto" class="popover-columna hidden z-20 bg-white border border-slate-200 rounded-lg shadow-lg p-1 min-w-[9rem] normal-case">
                                                 <button type="button" onclick="elegirFiltroTipoEventoPresupuestos('')" class="opcion-filtro-tipo-evento-presupuesto block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="">Todos</button>
                                                 <button type="button" onclick="elegirFiltroTipoEventoPresupuestos('Evento')" class="opcion-filtro-tipo-evento-presupuesto block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Evento">Evento</button>
-                                                <button type="button" onclick="elegirFiltroTipoEventoPresupuestos('Normal')" class="opcion-filtro-tipo-evento-presupuesto block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Normal">Normal</button>
+                                                <button type="button" onclick="elegirFiltroTipoEventoPresupuestos('Cena')" class="opcion-filtro-tipo-evento-presupuesto block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Cena">Cena</button>
+                                                <button type="button" onclick="elegirFiltroTipoEventoPresupuestos('Fiesta')" class="opcion-filtro-tipo-evento-presupuesto block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Fiesta">Fiesta</button>
                                             </div>
                                         </div>
                                     </th>
@@ -525,8 +558,8 @@
                                                 <button type="button" onclick="elegirFiltroEstadoPresupuestos('')" class="opcion-filtro-estado-presupuesto block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="">Todos los estados</button>
                                                 <button type="button" onclick="elegirFiltroEstadoPresupuestos('Pendiente')" class="opcion-filtro-estado-presupuesto block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Pendiente">Pendiente</button>
                                                 <button type="button" onclick="elegirFiltroEstadoPresupuestos('Vencido')" class="opcion-filtro-estado-presupuesto block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Vencido">Vencido</button>
-                                                <button type="button" onclick="elegirFiltroEstadoPresupuestos('Convertido')" class="opcion-filtro-estado-presupuesto block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Convertido">Convertido</button>
-                                                <button type="button" onclick="elegirFiltroEstadoPresupuestos('Anulado')" class="opcion-filtro-estado-presupuesto block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Anulado">Anulado</button>
+                                                <button type="button" onclick="elegirFiltroEstadoPresupuestos('Aceptado')" class="opcion-filtro-estado-presupuesto block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Aceptado">Aceptado</button>
+                                                <button type="button" onclick="elegirFiltroEstadoPresupuestos('Rechazado')" class="opcion-filtro-estado-presupuesto block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Rechazado">Rechazado</button>
                                             </div>
                                         </div>
                                     </th>
@@ -598,16 +631,18 @@
                                 </div>
 
                                 <div class="border-t border-slate-100 pt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    <div class="flex items-center">
-                                        <label class="flex items-center gap-2 cursor-pointer select-none">
-                                            <input type="checkbox" id="presup-es-evento" onchange="calcularTotalPresupuesto()" class="w-4 h-4 rounded border-slate-300 text-red-600 focus:ring-red-500">
-                                            <span class="text-sm font-semibold text-slate-700">Es para un evento</span>
-                                        </label>
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-600 mb-1">Tipo de presupuesto *</label>
+                                        <select id="presup-tipo-presupuesto" data-tabla-parametrica="tiposPresupuesto" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none">
+                                            <option>Evento</option>
+                                            <option>Cena</option>
+                                            <option>Fiesta</option>
+                                        </select>
                                     </div>
                                     <div>
-                                        <label class="block text-xs font-semibold text-slate-600 mb-1">Porcentaje de Bonificación (%)</label>
-                                        <input type="number" id="presup-bonificacion" value="0" min="0" max="100" onchange="calcularTotalPresupuesto()" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed">
-                                        <p id="nota-bonificacion-presupuesto-restringida" class="hidden text-[11px] text-slate-400 mt-1">Disponible para clientes Mayoristas o presupuestos marcados como Evento.</p>
+                                        <label class="block text-xs font-semibold text-slate-600 mb-1">Porcentaje de Bonificación del cliente (%)</label>
+                                        <input type="number" id="presup-bonificacion" value="0" readonly class="w-full border border-slate-200 rounded-lg p-2.5 text-sm outline-none bg-slate-100 text-slate-600 cursor-not-allowed">
+                                        <p id="nota-bonificacion-presupuesto-restringida" class="text-[11px] text-slate-400 mt-1">Se copia del cliente al registrar el presupuesto.</p>
                                     </div>
                                 </div>
 
@@ -889,9 +924,9 @@
                                             <button type="button" id="btn-filtro-tipo-pedido-cv" onclick="togglePopoverColumna('pop-tipo-pedido-cv')" title="Filtrar por tipo de pedido" class="text-slate-400 hover:text-slate-700 normal-case"><i data-lucide="list-filter" class="w-3.5 h-3.5"></i></button>
                                             <div id="pop-tipo-pedido-cv" class="popover-columna hidden z-20 bg-white border border-slate-200 rounded-lg shadow-lg p-1 min-w-[9rem] normal-case">
                                                 <button type="button" onclick="elegirFiltroTipoPedidoComprobantesVenta('')" class="opcion-filtro-tipo-pedido-cv block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="">Todos</button>
-                                                <button type="button" onclick="elegirFiltroTipoPedidoComprobantesVenta('Normal')" class="opcion-filtro-tipo-pedido-cv block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Normal">Normal</button>
-                                                <button type="button" onclick="elegirFiltroTipoPedidoComprobantesVenta('Web')" class="opcion-filtro-tipo-pedido-cv block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Web">Web</button>
-                                                <button type="button" onclick="elegirFiltroTipoPedidoComprobantesVenta('Evento')" class="opcion-filtro-tipo-pedido-cv block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Evento">Evento</button>
+                                                <button type="button" onclick="elegirFiltroTipoPedidoComprobantesVenta('Venta de mostrador')" class="opcion-filtro-tipo-pedido-cv block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Venta de mostrador">Venta de mostrador</button>
+                                                <button type="button" onclick="elegirFiltroTipoPedidoComprobantesVenta('Venta mayorista')" class="opcion-filtro-tipo-pedido-cv block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Venta mayorista">Venta mayorista</button>
+                                                <button type="button" onclick="elegirFiltroTipoPedidoComprobantesVenta('Pedido especial')" class="opcion-filtro-tipo-pedido-cv block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Pedido especial">Pedido especial</button>
                                                 <button type="button" onclick="elegirFiltroTipoPedidoComprobantesVenta('Donación')" class="opcion-filtro-tipo-pedido-cv block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Donación">Donación</button>
                                             </div>
                                         </div>
@@ -1008,7 +1043,7 @@
                                 <div><label class="block text-xs font-semibold text-slate-600 mb-1">Hora de Emisión *</label><input id="devolucion-emision-hora" type="time" required class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></div>
                                 <div><label class="block text-xs font-semibold text-slate-600 mb-1">Fecha de Devolución *</label><input id="devolucion-fecha" type="date" required class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></div>
                                 <div><label class="block text-xs font-semibold text-slate-600 mb-1">Hora de Devolución *</label><input id="devolucion-hora" type="time" required class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></div>
-                                <div class="sm:col-span-2"><label for="devolucion-reposicion" class="block text-xs font-semibold text-slate-600 mb-1">Orden de Reposición (opcional)</label><select id="devolucion-reposicion" onchange="mostrarInfoOrdenReposicionDevolucion()" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"><option value="0">Sin orden de reposición asociada</option></select><div id="devolucion-reposicion-info" class="hidden mt-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600"></div></div>
+                                <div class="sm:col-span-2 bg-blue-50 border border-blue-200 rounded-lg p-3 text-xs text-blue-800">Al confirmar se emiten el comprobante de devolución y la orden de reposición sin cargo con los mismos productos y cantidades devueltos. Si no hay stock, la orden de reposición queda pendiente de entrega.</div>
                                 <div><label class="block text-xs font-semibold text-slate-600 mb-1">Registrado por</label><input id="devolucion-empleado" value="" readonly class="w-full border border-slate-200 bg-slate-50 text-slate-500 rounded-lg p-2.5 text-sm"></div>
                                 <div class="sm:col-span-2"><label class="block text-xs font-semibold text-slate-600 mb-1">Motivo de la Devolución *</label><textarea id="devolucion-motivo" rows="3" required placeholder="Describí el motivo de la devolución." class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></textarea></div>
                             </div>
@@ -1032,11 +1067,11 @@
                 <div id="vista-ordenes-reposicion" class="space-y-6 hidden">
                     <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
                         <div class="flex items-center space-x-3"><div class="p-2.5 bg-blue-100 text-blue-600 rounded-xl"><i data-lucide="package-check" class="w-5 h-5"></i></div><div><h2 class="text-2xl font-bold text-slate-900">Órdenes de Reposición</h2><p class="text-sm text-slate-500">Seguimiento de productos enviados para reponer devoluciones de clientes.</p></div></div>
-                        <button type="button" onclick="abrirRegistroOrdenReposicion()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 shadow-sm transition"><i data-lucide="plus" class="w-4 h-4"></i><span>Nueva Orden de Reposición</span></button>
+                        <button type="button" onclick="abrirRegistroComprobanteDevolucion()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 shadow-sm transition"><i data-lucide="undo-2" class="w-4 h-4"></i><span>Registrar Devolución</span></button>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center gap-3 shadow-sm"><div class="p-2.5 bg-blue-100 text-blue-600 rounded-lg"><i data-lucide="clipboard-list" class="w-5 h-5"></i></div><div><p id="kpi-ordenes-reposicion-total" class="text-xl font-bold text-slate-900">0</p><p class="text-xs text-slate-500">Órdenes registradas</p></div></div>
-                        <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center gap-3 shadow-sm"><div class="p-2.5 bg-amber-100 text-amber-600 rounded-lg"><i data-lucide="clock-3" class="w-5 h-5"></i></div><div><p id="kpi-ordenes-reposicion-pendientes" class="text-xl font-bold text-slate-900">0</p><p class="text-xs text-slate-500">En curso</p></div></div>
+                        <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center gap-3 shadow-sm"><div class="p-2.5 bg-amber-100 text-amber-600 rounded-lg"><i data-lucide="clock-3" class="w-5 h-5"></i></div><div><p id="kpi-ordenes-reposicion-pendientes" class="text-xl font-bold text-slate-900">0</p><p class="text-xs text-slate-500">Pendientes de entrega</p></div></div>
                         <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center gap-3 shadow-sm"><div class="p-2.5 bg-emerald-100 text-emerald-600 rounded-lg"><i data-lucide="circle-check" class="w-5 h-5"></i></div><div><p id="kpi-ordenes-reposicion-entregadas" class="text-xl font-bold text-slate-900">0</p><p class="text-xs text-slate-500">Entregadas</p></div></div>
                     </div>
                     <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
@@ -1066,6 +1101,43 @@
                 <div id="vista-orden-reposicion-detalle" class="space-y-6 hidden">
                     <div class="flex items-center justify-between no-print"><div class="flex items-center gap-3"><button type="button" onclick="volverAOrdenesReposicion()" class="p-2 hover:bg-slate-200 rounded-lg text-slate-600 transition"><i data-lucide="arrow-left" class="w-5 h-5"></i></button><h2 class="text-2xl font-bold text-slate-900">Orden de Reposición</h2></div><button type="button" onclick="imprimirOrdenReposicion()" class="bg-slate-900 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-slate-800 flex items-center gap-2"><i data-lucide="printer" class="w-4 h-4"></i><span>Imprimir</span></button></div>
                     <div id="area-detalle-orden-reposicion" class="max-w-3xl mx-auto bg-white border border-slate-200 p-8 sm:p-10 rounded-xl shadow-lg space-y-6"></div>
+                </div>
+
+                <!-- VISTA: REMITOS DE ENTREGA A CLIENTE (RemitoCliente + DetalleRemitoCliente) -->
+                <div id="vista-remitos-cliente" class="space-y-6 hidden">
+                    <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
+                        <div class="flex items-center space-x-3"><div class="p-2.5 bg-blue-100 text-blue-600 rounded-xl"><i data-lucide="truck" class="w-5 h-5"></i></div><div><h2 class="text-2xl font-bold text-slate-900">Remitos de Entrega</h2><p class="text-sm text-slate-500">Mercadería entregada con vehículo propio a clientes mayoristas, pedidos especiales y donaciones.</p></div></div>
+                        <button type="button" onclick="irARegistrarRemitoCliente()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 shadow-sm transition"><i data-lucide="plus" class="w-4 h-4"></i><span>Emitir Remito</span></button>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center gap-3 shadow-sm"><div class="p-2.5 bg-blue-100 text-blue-600 rounded-lg"><i data-lucide="file-text" class="w-5 h-5"></i></div><div><p id="kpi-remitos-cliente-total" class="text-xl font-bold text-slate-900">0</p><p class="text-xs text-slate-500">Remitos emitidos</p></div></div>
+                        <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center gap-3 shadow-sm"><div class="p-2.5 bg-amber-100 text-amber-600 rounded-lg"><i data-lucide="clock-3" class="w-5 h-5"></i></div><div><p id="kpi-remitos-cliente-sin-firma" class="text-xl font-bold text-slate-900">0</p><p class="text-xs text-slate-500">Sin firma de recepción</p></div></div>
+                        <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center gap-3 shadow-sm"><div class="p-2.5 bg-emerald-100 text-emerald-600 rounded-lg"><i data-lucide="circle-check" class="w-5 h-5"></i></div><div><p id="kpi-remitos-cliente-firmados" class="text-xl font-bold text-slate-900">0</p><p class="text-xs text-slate-500">Recibidos (firmados)</p></div></div>
+                    </div>
+                    <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                        <div class="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"><h3 class="font-semibold text-slate-800">Listado de Remitos de Entrega</h3><div class="relative"><i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2"></i><input id="buscar-remitos-cliente" oninput="renderizarTablaRemitosCliente()" placeholder="Buscar remito, pedido o cliente..." class="w-full sm:w-72 border border-slate-300 rounded-lg pl-8 pr-3 py-2 text-sm outline-none focus:ring-2 focus:ring-red-500"></div></div>
+                        <div class="overflow-x-auto"><table class="w-full text-sm text-left"><thead class="bg-slate-50 text-xs text-slate-500 border-b border-slate-200 uppercase"><tr><th class="px-5 py-3">N° Remito</th><th class="px-5 py-3">Pedido</th><th class="px-5 py-3">Cliente</th><th class="px-5 py-3">Emisión</th><th class="px-5 py-3">Entrega</th><th class="px-5 py-3">Firma de recepción</th><th class="px-4 py-3 text-center">Acciones</th></tr></thead><tbody id="tabla-remitos-cliente" class="divide-y divide-slate-200"></tbody></table></div>
+                    </div>
+                </div>
+
+                <div id="vista-registrar-remito-cliente" class="space-y-6 hidden">
+                    <div class="flex items-center gap-3"><button type="button" onclick="volverARemitosCliente()" class="p-2 hover:bg-slate-200 rounded-lg text-slate-600 transition"><i data-lucide="arrow-left" class="w-5 h-5"></i></button><div><h2 class="text-2xl font-bold text-slate-900">Emitir Remito de Entrega a Cliente</h2><p class="text-sm text-slate-500">Al emitirlo se descuenta el stock y la orden de pedido pasa a “Despachado”.</p></div></div>
+                    <form onsubmit="event.preventDefault(); guardarRemitoCliente()" class="space-y-5">
+                        <div class="bg-white border border-slate-200 rounded-xl shadow-sm p-5 space-y-4"><h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-2"><i data-lucide="clipboard-list" class="w-4 h-4"></i>Datos del Remito</h3><div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div class="sm:col-span-2"><label for="remito-cliente-pedido" class="block text-xs font-semibold text-slate-600 mb-1">Orden de pedido a despachar *</label><select id="remito-cliente-pedido" required onchange="mostrarPedidoRemitoCliente()" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm"></select></div>
+                            <div id="ficha-remito-cliente" class="sm:col-span-2 hidden bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs text-slate-600"></div>
+                            <div><label class="block text-xs font-semibold text-slate-600 mb-1">Fecha de entrega *</label><input id="remito-cliente-fecha-entrega" type="date" required class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></div>
+                            <div><label class="block text-xs font-semibold text-slate-600 mb-1">Hora de entrega *</label><input id="remito-cliente-hora-entrega" type="time" required class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></div>
+                            <div class="sm:col-span-2"><label class="block text-xs font-semibold text-slate-600 mb-1">Observaciones</label><textarea id="remito-cliente-observaciones" rows="2" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500"></textarea></div>
+                        </div></div>
+                        <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden"><div class="p-5 border-b border-slate-100"><h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-2"><i data-lucide="package" class="w-4 h-4"></i>Detalle del Remito</h3></div><div class="overflow-x-auto"><table class="w-full text-sm text-left"><thead class="bg-slate-50 text-xs text-slate-500 uppercase"><tr><th class="px-4 py-3">Producto</th><th class="px-4 py-3 text-center">Cantidad</th><th class="px-4 py-3 text-center">Stock disponible</th></tr></thead><tbody id="tabla-items-remito-cliente" class="divide-y divide-slate-100"></tbody></table></div></div>
+                        <div class="flex justify-end gap-2"><button type="button" onclick="volverARemitosCliente()" class="px-4 py-2.5 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-200">Cancelar</button><button type="submit" class="bg-red-600 hover:bg-red-700 text-white px-5 py-2.5 rounded-lg text-sm font-semibold flex items-center gap-2 shadow-sm"><i data-lucide="save" class="w-4 h-4"></i><span>Emitir Remito</span></button></div>
+                    </form>
+                </div>
+
+                <div id="vista-remito-cliente-detalle" class="space-y-6 hidden">
+                    <div class="flex items-center justify-between no-print"><div class="flex items-center gap-3"><button type="button" onclick="volverARemitosCliente()" class="p-2 hover:bg-slate-200 rounded-lg text-slate-600 transition"><i data-lucide="arrow-left" class="w-5 h-5"></i></button><h2 class="text-2xl font-bold text-slate-900">Remito de Entrega</h2></div><button type="button" onclick="window.print()" class="bg-slate-900 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-slate-800 flex items-center gap-2"><i data-lucide="printer" class="w-4 h-4"></i><span>Imprimir</span></button></div>
+                    <div id="area-detalle-remito-cliente" class="max-w-3xl mx-auto bg-white border border-slate-200 p-8 sm:p-10 rounded-xl shadow-lg space-y-6"></div>
                 </div>
 
                 <!-- MODAL: NUEVO PRODUCTO RÁPIDO (desde el registro de presupuesto) -->

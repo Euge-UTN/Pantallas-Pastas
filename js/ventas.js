@@ -11,7 +11,7 @@ let filtroPedidoTipoDocSeleccionado = '';
 let filtroPedidoEstadoSeleccionado = '';
 let filtroPedidoTipoPedidoSeleccionado = ''; // '' | 'Normal' | 'Web' | 'Evento' | 'Donación' - filtro de la columna "Tipo Pedido"
 
-const SUBVISTAS_VENTAS = ['dashboard', 'nuevo-pedido', 'presupuesto', 'detalle-pedido', 'comprobante-venta', 'presupuestos', 'registrar-presupuesto', 'comprobantes-venta', 'comprobante-venta-detalle', 'comprobantes-devolucion', 'registrar-devolucion', 'comprobante-devolucion-detalle', 'ordenes-reposicion', 'registrar-orden-reposicion', 'orden-reposicion-detalle'];
+const SUBVISTAS_VENTAS = ['dashboard', 'nuevo-pedido', 'presupuesto', 'detalle-pedido', 'comprobante-venta', 'presupuestos', 'registrar-presupuesto', 'comprobantes-venta', 'comprobante-venta-detalle', 'comprobantes-devolucion', 'registrar-devolucion', 'comprobante-devolucion-detalle', 'ordenes-reposicion', 'registrar-orden-reposicion', 'orden-reposicion-detalle', 'remitos-cliente', 'registrar-remito-cliente', 'remito-cliente-detalle'];
 function mostrarSubvistaVentas(subvista) {
     SUBVISTAS_VENTAS.forEach(v => document.getElementById(`vista-${v}`).classList.add('hidden'));
     const vistaDestino = document.getElementById(`vista-${subvista}`);
@@ -49,8 +49,18 @@ function irASubvistaDesdeHash() {
         renderizarTablaOrdenesReposicion();
         mostrarSubvistaVentas('ordenes-reposicion');
     } else if (hash === 'registrar-orden-reposicion') {
-        if (!formularioOrdenReposicionInicializado) prepararFormularioOrdenReposicion();
-        mostrarSubvistaVentas('registrar-orden-reposicion');
+        // La orden de reposición se emite incluida en la devolución (no tiene alta propia).
+        prepararFormularioComprobanteDevolucion();
+        mostrarSubvistaVentas('registrar-devolucion');
+    } else if (hash === 'remitos') {
+        renderizarTablaRemitosCliente();
+        mostrarSubvistaVentas('remitos-cliente');
+    } else if (hash === 'registrar-remito') {
+        prepararFormularioRemitoCliente(pedidoRemitoClienteId);
+        mostrarSubvistaVentas('registrar-remito-cliente');
+    } else if (hash.startsWith('remito-detalle-')) {
+        renderizarDetalleRemitoCliente(Number(hash.replace('remito-detalle-', '')));
+        mostrarSubvistaVentas('remito-cliente-detalle');
     } else if (hash.startsWith('orden-reposicion-detalle-')) {
         renderizarDetalleOrdenReposicion(Number(hash.replace('orden-reposicion-detalle-', '')));
         mostrarSubvistaVentas('orden-reposicion-detalle');
@@ -116,7 +126,7 @@ function renderizarTablaComprobantesVenta() {
             (!filtroCVTipoDocSeleccionado || tipoDocumento === filtroCVTipoDocSeleccionado) &&
             (!filtroCVEstadoSeleccionado || estado === filtroCVEstadoSeleccionado) &&
             (!filtroCVTipoSeleccionado || tipoCliente === filtroCVTipoSeleccionado) &&
-            (!filtroCVTipoPedidoSeleccionado || tipoPedidoTexto(cv) === filtroCVTipoPedidoSeleccionado) &&
+            coincideTipoPedido(cv, filtroCVTipoPedidoSeleccionado) &&
             (!filtroCVTipoComprobanteSeleccionado || String(cv.id_tipo_comprobante_venta) === filtroCVTipoComprobanteSeleccionado) &&
             coincideFechaExacta(fechaExacta, cv.fecha_emision) &&
             coincideRangoMonto(montoDesde, montoHasta, cv.total);
@@ -172,15 +182,16 @@ function renderizarTablaComprobantesVenta() {
 
 // Anular desde el listado: además de marcar el comprobante como anulado, cancela el pedido asociado
 // para que ambos queden siempre consistentes (mismo criterio que ya usa cancelarPedidoListado, a la inversa).
+// Anular comprobante de venta a cliente: se registra el motivo; luego puede emitirse uno nuevo para la misma orden.
 function anularComprobanteVentaListado(idComprobante) {
     const cv = listaComprobantesVenta.find(c => c.id_comprobante_venta_cliente === idComprobante);
-    if (!cv || cv.es_anulado) return;
-    if (!confirm(`¿Anular el comprobante ${formatearIdentificador("CV", String(idComprobante).padStart(4, '0'))}? Esto también cancela el pedido ${formatearIdentificador("PED", cv.id_orden_pedido_cliente)} asociado.`)) return;
-    anularComprobanteVenta(cv);
-    const pedido = listaPedidos.find(p => p.id === cv.id_orden_pedido_cliente);
-    if (pedido && pedido.estado !== 'Cancelado' && pedido.estado !== 'Entregado') pedido.estado = 'Cancelado';
+    if (!cv || cv.es_anulado) return alert('El comprobante ya está anulado.');
+    const motivo = (prompt(`Motivo de la anulación del comprobante ${formatearIdentificador("CV", String(idComprobante).padStart(4, '0'))}:`) || '').trim();
+    if (!motivo) return alert('Ingresá el motivo de la anulación.');
+    anularComprobanteVenta(cv, motivo);
     guardarDatos();
     renderizarTablaComprobantesVenta();
+    alert('Comprobante anulado. Podés emitir uno nuevo desde el listado de pedidos.');
 }
 
 function alternarOrdenComprobantesVenta(campo) {
@@ -354,15 +365,25 @@ function mostrarFichaClientePedido() {
     const ficha = document.getElementById('ficha-cliente-pedido');
     const c = clienteSeleccionadoPedido;
     if (!c) { ficha.classList.add('hidden'); return; }
+    const deuda = deudaCuentaCorrienteCliente(c);
+    const vencida = deudaVencidaCliente(c);
     ficha.innerHTML = `
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1">
             <p><b class="text-slate-700">Categoría:</b> <span class="inline-block bg-blue-50 text-blue-700 px-2 py-0.5 rounded font-medium">${c.tipo_cliente || '-'}</span></p>
             <p><b class="text-slate-700">Documento:</b> ${c.documentoCompleto || '-'}</p>
             <p><b class="text-slate-700">Condición IVA:</b> ${c.condicion_iva || '-'}</p>
             <p><b class="text-slate-700">Dirección:</b> ${c.direccionCompleta || '-'}</p>
-            <p><b class="text-slate-700">Límite de crédito:</b> $ ${Number(c.limite_credito || 0).toLocaleString()}</p>
+            <p><b class="text-slate-700">Bonificación:</b> ${Number(c.porcentaje_bonificacion || 0)} %</p>
+            <p><b class="text-slate-700">Cuenta corriente:</b> ${c.tiene_cuenta_corriente ? `Sí · límite $ ${Number(c.limite_credito || 0).toLocaleString()}` : 'No'}</p>
+            ${c.tiene_cuenta_corriente ? `<p><b class="text-slate-700">Deuda pendiente:</b> $ ${deuda.toLocaleString()}${vencida > 0 ? ` <span class="text-red-600 font-semibold">(vencida: $ ${vencida.toLocaleString()})</span>` : ''}</p>` : ''}
         </div>`;
     ficha.classList.remove('hidden');
+    document.getElementById('pedido-bonificacion').value = Number(c.porcentaje_bonificacion || 0);
+    const ctaCte = document.getElementById('pedido-es-cuenta-corriente');
+    ctaCte.disabled = !c.tiene_cuenta_corriente;
+    if (!c.tiene_cuenta_corriente) ctaCte.checked = false;
+    else if (!pedidoEnEdicionId) ctaCte.checked = c.tipo_cliente === 'Mayorista';
+    poblarPresupuestosPedido();
 }
 
 // Domicilio de Entrega del pedido: por defecto usa el domicilio registrado del cliente; "Cargar otro domicilio"
@@ -379,6 +400,7 @@ function resetDomicilioEntregaPedido() {
     cargarLocalidadesCascada('pedEntrega');
     document.getElementById('pedEntrega-altura').value = '';
     document.getElementById('pedEntrega-cp').value = '';
+    cargarPisoDepartamento('pedEntrega');
 }
 
 let destinoModalNuevoCliente = 'pedido'; // 'pedido' | 'presupuesto' - a qué formulario vuelve el cliente recién creado
@@ -435,6 +457,7 @@ function guardarClienteDesdePedido() {
 
     const fechaAlta = new Date().toISOString().slice(0, 10);
     const nuevo = new Cliente(nombre, apellido, tipoDocumento, numeroDocumento, calleObj, altura, telefono, email, iva, tipoCliente, limite, razonSocial, fechaAlta, cuentaCorriente, telefonosAdicionales, usuario, contrasena);
+    Object.assign(nuevo, leerPisoDepartamento('mcli'));
     listaClientes.unshift(nuevo);
     renderizarClientesUI();
     guardarDatos();
@@ -540,6 +563,7 @@ function agregarProductoPedido() {
     const precioUnitario = parseFloat(precioStr);
 
     const itemExistente = itemsPedidoActual.find(item => item.nombre === nombre && item.tipo === tipo && item.subtipo === subtipo);
+    if (!hayStockParaItemPedido(nombre, cantidad + (itemExistente ? itemExistente.cantidad : 0))) return;
     if (itemExistente) {
         itemExistente.cantidad += cantidad;
         itemExistente.subtotal = itemExistente.cantidad * itemExistente.precioUnitario;
@@ -591,36 +615,86 @@ function actualizarCantidadItemPedido(id, nuevaCantidad) {
     const item = itemsPedidoActual.find(i => i.id === id);
     if (!item) return;
     if (!cantidad || cantidad <= 0) { renderizarTablaPedido(); return; }
+    if (!hayStockParaItemPedido(item.nombre, cantidad)) { renderizarTablaPedido(); return; }
     item.cantidad = cantidad;
     item.subtotal = item.cantidad * item.precioUnitario;
     renderizarTablaPedido();
 }
 
+// (E-3) Stock insuficiente: la cantidad no puede superar el stock disponible del producto. Al modificar un pedido
+// que ya descontó stock, se suma lo que ese mismo pedido tenía reservado.
+function hayStockParaItemPedido(nombre, cantidad) {
+    const pedidoEditado = pedidoEnEdicionId ? listaPedidos.find(p => p.id === pedidoEnEdicionId) : null;
+    const yaDescontado = pedidoEditado && pedidoEditado.stockDescontado ? (pedidoEditado.detalle.find(i => i.nombre === nombre)?.cantidad || 0) : 0;
+    const disponible = stockDisponibleProducto(nombre) + yaDescontado;
+    if (cantidad > disponible) {
+        alert(`Stock insuficiente de "${nombre}": hay ${disponible} disponibles. Ajustá la cantidad o programá la entrega para la siguiente jornada de producción.`);
+        return false;
+    }
+    return true;
+}
+
+function datosPedidoFormulario() {
+    return {
+        detalle: itemsPedidoActual,
+        esDonacion: document.getElementById('pedido-es-donacion').checked,
+        bonificacion: parseFloat(document.getElementById('pedido-bonificacion').value) || 0
+    };
+}
+
+// El importe se calcula con la estrategia de precio del pedido (patrón Strategy): donación, bonificación o precio regular.
 function calcularTotalPedido() {
     const subtotal = itemsPedidoActual.reduce((acc, i) => acc + i.subtotal, 0);
-    const esDonacion = document.getElementById('pedido-es-donacion').checked;
-
-    // Los descuentos (bonificación) se habilitan para clientes Mayoristas, y también para
-    // Mostrador cuando el pedido es para un Evento.
-    const esEventoPedido = document.getElementById('pedido-es-evento').checked;
-    const descuentoHabilitado = !!clienteSeleccionadoPedido && (clienteSeleccionadoPedido.tipo_cliente === 'Mayorista' || esEventoPedido);
-
-    const inputBonificacion = document.getElementById('pedido-bonificacion');
-    inputBonificacion.disabled = esDonacion || !descuentoHabilitado;
-    if (esDonacion || !descuentoHabilitado) inputBonificacion.value = 0;
-    document.getElementById('nota-bonificacion-donacion').classList.toggle('hidden', !esDonacion);
-    document.getElementById('nota-bonificacion-restringida').classList.toggle('hidden', esDonacion || descuentoHabilitado);
-
-    const bonifPct = parseFloat(inputBonificacion.value) || 0;
-    const bonifMonto = esDonacion ? subtotal : subtotal * (bonifPct / 100);
-    const total = esDonacion ? 0 : Math.max(0, subtotal - bonifMonto);
-
+    const datos = datosPedidoFormulario();
+    const total = calcularTotalOrdenPedido(datos);
+    const bonifMonto = subtotal - total;
+    document.getElementById('nota-bonificacion-donacion').classList.toggle('hidden', !datos.esDonacion);
     document.getElementById('cant-items-num').innerText = itemsPedidoActual.length;
     document.getElementById('subtotal-pedido-monto').innerText = `$ ${subtotal.toLocaleString()}`;
-    document.getElementById('label-bonificacion-pedido').innerText = esDonacion ? 'Donación (sin cargo)' : `Bonificación (${bonifPct}%)`;
+    document.getElementById('label-bonificacion-pedido').innerText = datos.esDonacion ? 'Donación (sin costo)' : `Bonificación (${datos.bonificacion}%)`;
     document.getElementById('bonificacion-pedido-monto').innerText = `-$ ${bonifMonto.toLocaleString()}`;
     document.getElementById('total-pedido-monto').innerText = `$ ${total.toLocaleString()}`;
     return total;
+}
+
+function actualizarTipoPedidoFormulario() {
+    const tipo = document.getElementById('pedido-tipo-pedido').value;
+    document.getElementById('wrap-pedido-presupuesto').classList.toggle('hidden', tipo !== 'Pedido especial');
+    document.getElementById('wrap-pedido-entrega-inmediata').classList.toggle('hidden', tipo !== 'Venta de mostrador' || !!pedidoEnEdicionId);
+    if (tipo !== 'Venta de mostrador') document.getElementById('pedido-entrega-inmediata').checked = false;
+    poblarPresupuestosPedido();
+}
+
+// (S-2) Pedido especial: se vincula un presupuesto vigente del cliente y se precargan sus productos y precios.
+function presupuestoVigente(pr) {
+    const hoy = new Date().toISOString().slice(0, 10);
+    return pr.estado === 'Pendiente' && (!pr.fecha_vencimiento || pr.fecha_vencimiento >= hoy);
+}
+function poblarPresupuestosPedido() {
+    const select = document.getElementById('pedido-presupuesto');
+    if (!select) return;
+    const c = clienteSeleccionadoPedido;
+    const elegido = presupuestoEnConversionId;
+    const opciones = c ? listaPresupuestos.filter(pr => mismoCliente(pr.clienteObj, c) && (presupuestoVigente(pr) || pr.id === elegido)) : [];
+    select.innerHTML = `<option value="">${c ? (opciones.length ? 'Elegí el presupuesto' : 'El cliente no tiene presupuestos vigentes') : 'Elegí primero el cliente'}</option>` +
+        opciones.map(pr => `<option value="${pr.id}">${formatearIdentificador('PRES', pr.id)} · ${pr.tipo_presupuesto || 'Evento'} · vence ${pr.fecha_vencimiento ? new Date(pr.fecha_vencimiento + 'T00:00:00').toLocaleDateString('es-AR') : '-'}</option>`).join('');
+    select.value = elegido ? String(elegido) : '';
+}
+function vincularPresupuestoPedido() {
+    const id = Number(document.getElementById('pedido-presupuesto').value) || null;
+    presupuestoEnConversionId = id;
+    const pr = id ? listaPresupuestos.find(p => p.id === id) : null;
+    if (pr) {
+        itemsPedidoActual = pr.detalle.map(i => ({ ...i }));
+        if (!document.getElementById('pedido-observaciones').value) document.getElementById('pedido-observaciones').value = pr.observaciones || '';
+        renderizarTablaPedido();
+    }
+}
+function irARegistrarPresupuestoDesdePedido() {
+    if (!clienteSeleccionadoPedido) return alert('Elegí primero el cliente del pedido especial.');
+    const cliente = clienteSeleccionadoPedido;
+    irARegistrarPresupuesto();
+    elegirClientePresupuesto(listaClientes.indexOf(cliente));
 }
 
 // El empleado que registra el pedido ya no se elige manualmente: se autoasigna el usuario que inició sesión.
@@ -640,15 +714,22 @@ function resetFormularioPedido() {
     document.getElementById('select-cliente-pedido').value = '';
     document.getElementById('ficha-cliente-pedido').classList.add('hidden');
     mostrarEmpleadoAutoasignado();
-    document.getElementById('pedido-es-evento').checked = false;
+    document.getElementById('pedido-tipo-pedido').value = 'Venta de mostrador';
     document.getElementById('pedido-es-donacion').checked = false;
+    document.getElementById('pedido-es-cuenta-corriente').checked = false;
+    document.getElementById('pedido-es-cuenta-corriente').disabled = true;
+    document.getElementById('pedido-entrega-inmediata').checked = false;
     document.getElementById('pedido-bonificacion').value = 0;
     document.getElementById('pedido-observaciones').value = '';
-    document.getElementById('pedido-fecha-entrega-estimada').value = '';
-    document.getElementById('pedido-hora-entrega-estimada').value = '';
     const ahoraPedido = new Date();
-    document.getElementById('pedido-fecha-emision').value = ahoraPedido.toISOString().slice(0, 10);
-    document.getElementById('pedido-hora-emision').value = ahoraPedido.toTimeString().slice(0, 5);
+    const hoyPedido = ahoraPedido.toISOString().slice(0, 10), horaActualPedido = ahoraPedido.toTimeString().slice(0, 5);
+    document.getElementById('pedido-fecha-pedido').value = hoyPedido;
+    document.getElementById('pedido-hora-pedido').value = horaActualPedido;
+    document.getElementById('pedido-fecha-entrega-estimada').value = hoyPedido;
+    document.getElementById('pedido-hora-entrega-estimada').value = horaActualPedido;
+    document.getElementById('pedido-fecha-emision').value = hoyPedido;
+    document.getElementById('pedido-hora-emision').value = horaActualPedido;
+    actualizarTipoPedidoFormulario();
     resetDomicilioEntregaPedido();
     document.getElementById('prod-autocompletar').value = '';
     document.getElementById('prod-select').value = '';
@@ -661,69 +742,115 @@ function resetFormularioPedido() {
 function validarDatosObligatoriosPedido() {
     if (!clienteSeleccionadoPedido) { alert('Buscá y seleccioná el cliente del pedido.'); return false; }
     if (itemsPedidoActual.length === 0) { alert('Añadí al menos un producto al pedido.'); return false; }
-    if (!document.getElementById('pedido-fecha-entrega-estimada').value || !document.getElementById('pedido-hora-entrega-estimada').value) { alert('Completá la fecha y hora estimadas de entrega.'); return false; }
+    const fechaPedido = document.getElementById('pedido-fecha-pedido').value, horaPedido = document.getElementById('pedido-hora-pedido').value;
+    const fechaEntrega = document.getElementById('pedido-fecha-entrega-estimada').value, horaEntrega = document.getElementById('pedido-hora-entrega-estimada').value;
+    if (!fechaPedido || !horaPedido) { alert('Completá la fecha y hora del pedido.'); return false; }
+    if (!fechaEntrega || !horaEntrega) { alert('Completá la fecha y hora de entrega.'); return false; }
+    if (new Date(`${fechaEntrega}T${horaEntrega}`) < new Date(`${fechaPedido}T${horaPedido}`)) { alert('La entrega no puede ser anterior al pedido.'); return false; }
+    const tipo = document.getElementById('pedido-tipo-pedido').value;
+    if (tipo === 'Pedido especial') {
+        // (E-2) Anticipación insuficiente: el pedido especial se registra con al menos 48 horas de anticipación.
+        const horas = (new Date(`${fechaEntrega}T${horaEntrega}`) - new Date(`${fechaPedido}T${horaPedido}`)) / 3600000;
+        if (!pedidoEnEdicionId && horas < 48) { alert('El pedido especial debe registrarse con al menos 48 horas de anticipación a la entrega.'); return false; }
+        if (!presupuestoEnConversionId) { alert('El pedido especial requiere un presupuesto del cliente: elegilo o registralo.'); return false; }
+    }
+    return true;
+}
+
+// (E-1) Cliente moroso o límite de crédito excedido: con deuda vencida o si la deuda en cuenta corriente,
+// sumada a este pedido, supera el límite de crédito, no se registra el pedido.
+function verificarLimiteCreditoPedido(cliente, totalNuevo, esCuentaCorriente) {
+    if (!cliente || !cliente.tiene_cuenta_corriente) return true;
+    const pedidoEditado = pedidoEnEdicionId ? listaPedidos.find(p => p.id === pedidoEnEdicionId) : null;
+    const deuda = deudaCuentaCorrienteCliente(cliente) - (pedidoEditado ? saldoPedido(pedidoEditado) : 0);
+    const vencida = deudaVencidaCliente(cliente);
+    if (vencida > 0) { alert(`El cliente tiene deuda vencida en cuenta corriente ($ ${vencida.toLocaleString()}). Deuda pendiente total: $ ${deuda.toLocaleString()}. No se puede registrar el pedido.`); return false; }
+    if (esCuentaCorriente && deuda + totalNuevo > Number(cliente.limite_credito || 0)) {
+        alert(`El pedido supera el límite de crédito del cliente ($ ${Number(cliente.limite_credito || 0).toLocaleString()}). Deuda pendiente: $ ${deuda.toLocaleString()}.`);
+        return false;
+    }
     return true;
 }
 
 function confirmarPedido() {
     if (!validarDatosObligatoriosPedido()) return;
     const empleado = usuarioInternoActual.nombre;
-
-    const total = calcularTotalPedido();
-    const tipo = clienteSeleccionadoPedido.tipo_cliente;
-    const esEvento = document.getElementById('pedido-es-evento').checked;
+    const cliente = clienteSeleccionadoPedido;
+    const tipoPedido = document.getElementById('pedido-tipo-pedido').value;
     const esDonacion = document.getElementById('pedido-es-donacion').checked;
-    const bonificacion = parseFloat(document.getElementById('pedido-bonificacion').value) || 0;
-    const observaciones = document.getElementById('pedido-observaciones').value.trim();
-    const fechaEntregaEstimada = document.getElementById('pedido-fecha-entrega-estimada').value || null;
-    const horaEntregaEstimada = document.getElementById('pedido-hora-entrega-estimada').value || null;
-    const fechaEmision = document.getElementById('pedido-fecha-emision').value;
-    const horaEmision = document.getElementById('pedido-hora-emision').value;
-    if (!fechaEmision || !horaEmision) { alert('Completá la Fecha y Hora de emisión.'); return; }
+    const esCuentaCorriente = !esDonacion && document.getElementById('pedido-es-cuenta-corriente').checked;
+    const bonificacion = esDonacion ? 0 : Number(cliente.porcentaje_bonificacion || 0);
     const detalle = itemsPedidoActual.map(i => ({ ...i }));
+    const total = calcularTotalOrdenPedido({ detalle, esDonacion, bonificacion });
+    if (!esDonacion && !verificarLimiteCreditoPedido(cliente, total, esCuentaCorriente)) return;
+
+    const observaciones = document.getElementById('pedido-observaciones').value.trim();
+    const fechaPedido = document.getElementById('pedido-fecha-pedido').value, horaPedido = document.getElementById('pedido-hora-pedido').value;
+    const fechaEntregaEstimada = document.getElementById('pedido-fecha-entrega-estimada').value;
+    const horaEntregaEstimada = document.getElementById('pedido-hora-entrega-estimada').value;
 
     // Domicilio de Entrega: "cliente" reusa el domicilio registrado del cliente; "nuevo" guarda uno propio de la orden.
     const esDomicilioNuevo = document.getElementById('pedido-domicilio-opcion-nuevo').checked;
-    let calleEntregaObj, alturaEntrega;
+    let calleEntregaObj, alturaEntrega, pisoEntrega = '', departamentoEntrega = '';
     if (esDomicilioNuevo) {
         calleEntregaObj = obtenerCalleSeleccionada('pedEntrega');
         alturaEntrega = document.getElementById('pedEntrega-altura').value.trim();
+        ({ piso: pisoEntrega, departamento: departamentoEntrega } = leerPisoDepartamento('pedEntrega'));
         if (!calleEntregaObj || !alturaEntrega) { alert('Completá Provincia, Localidad, Calle y Altura del domicilio de entrega, o elegí "Usar domicilio del cliente".'); return; }
     } else {
-        calleEntregaObj = clienteSeleccionadoPedido.calleObj;
-        alturaEntrega = clienteSeleccionadoPedido.altura;
+        calleEntregaObj = cliente.calleObj;
+        alturaEntrega = cliente.altura;
+        pisoEntrega = cliente.piso || ''; departamentoEntrega = cliente.departamento || '';
     }
     const idCalleEntrega = calleEntregaObj ? calleEntregaObj.id_calle : null;
+    const comunes = {
+        clienteObj: cliente, cliente: cliente.nombreMostrado, empleado, tipo: cliente.tipo_cliente, tipo_pedido: tipoPedido,
+        esEvento: tipoPedido === 'Pedido especial', esDonacion, esCuentaCorriente, bonificacion, observaciones,
+        fechaPedido, horaPedido, fechaEntregaEstimada, horaEntregaEstimada, detalle, total,
+        calleEntregaObj, alturaEntrega, pisoEntrega, departamentoEntrega, id_calle_entrega: idCalleEntrega,
+        idPresupuestoOrigen: tipoPedido === 'Pedido especial' ? presupuestoEnConversionId : null
+    };
 
     if (pedidoEnEdicionId) {
+        // Modificar pedido de cliente: recalcula el importe y actualiza el detalle (y el de su comprobante de venta).
         const pedido = listaPedidos.find(p => p.id === pedidoEnEdicionId);
-        // esWeb no se toca acá: un pedido Web solo puede originarse automáticamente (mock data), nunca editarse a/desde Web en este formulario.
-        Object.assign(pedido, { clienteObj: clienteSeleccionadoPedido, cliente: clienteSeleccionadoPedido.nombreMostrado, empleado, tipo, esEvento, esDonacion, bonificacion, observaciones, fechaEntregaEstimada, horaEntregaEstimada, detalle, total, calleEntregaObj, alturaEntrega, id_calle_entrega: idCalleEntrega, fecha: fechaEmision, hora: horaEmision });
-        // El comprobante se emite al despachar el pedido.
-        if (obtenerComprobanteVentaPorPedido(pedido.id)) actualizarComprobanteVenta(pedido);
+        if (pedido.stockDescontado) reincorporarStockPedido(pedido);
+        Object.assign(pedido, comunes);
+        if (pedido.estado === 'Entregado' || pedido.estado === 'Despachado') descontarStockPedido(pedido);
+        if (!pedido.esDonacion) actualizarComprobanteVenta(pedido);
+        guardarDatos();
         alert(`¡Pedido ${formatearIdentificador("PED", pedido.id)} actualizado con éxito!`);
-    } else {
-        const nuevoPedido = {
-            id: numPedidoContador++, clienteObj: clienteSeleccionadoPedido, cliente: clienteSeleccionadoPedido.nombreMostrado,
-            empleado, tipo, esEvento, esDonacion, esWeb: false, bonificacion, observaciones, fechaEntregaEstimada, horaEntregaEstimada, detalle, total,
-            estado: 'Pendiente',
-            calleEntregaObj, alturaEntrega, id_calle_entrega: idCalleEntrega,
-            idPresupuestoOrigen: presupuestoEnConversionId,
-            fecha: fechaEmision, hora: horaEmision
-        };
-        listaPedidos.unshift(nuevoPedido);
-        // El Comprobante de Venta se emite al despachar el pedido.
-        alert(`¡Pedido para "${clienteSeleccionadoPedido.nombreMostrado}" registrado con éxito!`);
-
-        // Si este pedido se generó a partir de un presupuesto, recién ahora (confirmado el pedido) se marca como Convertido.
-        if (presupuestoEnConversionId) {
-            const presupuesto = listaPresupuestos.find(p => p.id === presupuestoEnConversionId);
-            if (presupuesto) { presupuesto.estado = 'Convertido'; presupuesto.idPedidoGenerado = nuevoPedido.id; }
-            presupuestoEnConversionId = null;
-        }
+        volverAlListadoVentas();
+        return;
     }
 
+    const ahora = new Date();
+    const entregaInmediata = tipoPedido === 'Venta de mostrador' && document.getElementById('pedido-entrega-inmediata').checked;
+    const nuevoPedido = {
+        id: numPedidoContador++, ...comunes, esWeb: false,
+        estado: 'Pendiente',
+        fecha: ahora.toISOString().slice(0, 10), hora: ahora.toTimeString().slice(0, 5),
+        stockDescontado: false
+    };
+    // (S-1) Venta de mostrador (o donación) con entrega inmediata: descuenta el stock y la orden pasa a "Entregado".
+    // Si requiere envío, queda "Pendiente" y su entrega se respalda con el remito.
+    if (entregaInmediata) {
+        descontarStockPedido(nuevoPedido);
+        nuevoPedido.estado = 'Entregado';
+        nuevoPedido.fechaEntrega = nuevoPedido.fecha; nuevoPedido.horaEntrega = nuevoPedido.hora;
+    }
+    listaPedidos.unshift(nuevoPedido);
+    // Inclusión de "Emitir comprobante de venta a cliente" (la donación no se factura).
+    const comprobante = esDonacion ? null : generarComprobanteVenta(nuevoPedido);
+
+    // El presupuesto vinculado al pedido especial queda aceptado.
+    if (nuevoPedido.idPresupuestoOrigen) {
+        const presupuesto = listaPresupuestos.find(p => p.id === nuevoPedido.idPresupuestoOrigen);
+        if (presupuesto) { presupuesto.estado = 'Aceptado'; presupuesto.idPedidoGenerado = nuevoPedido.id; }
+    }
+    presupuestoEnConversionId = null;
     guardarDatos();
+    alert(`¡Pedido ${formatearIdentificador("PED", nuevoPedido.id)} para "${cliente.nombreMostrado}" registrado (${nuevoPedido.estado})${comprobante ? ` y comprobante de venta ${formatearIdentificador("CV", String(comprobante.id_comprobante_venta_cliente).padStart(4, '0'))} emitido` : ''}!`);
     volverAlListadoVentas();
 }
 
@@ -731,11 +858,11 @@ function renderizarTablaPedidosRegistrados() {
     const tbody = document.getElementById('tabla-pedidos-registrados');
     tbody.innerHTML = '';
 
-    const pedidosFacturables = listaPedidos.filter(p => p.estado !== 'Cancelado');
+    const pedidosFacturables = listaPedidos.filter(p => p.estado !== 'Cancelada');
     document.getElementById('kpi-pedidos-pendientes').innerText = listaPedidos.filter(p => p.estado === 'Pendiente').length;
-    document.getElementById('kpi-pedidos-preparacion').innerText = listaPedidos.filter(p => p.estado === 'Confirmado' || p.estado === 'En preparación').length;
+    document.getElementById('kpi-pedidos-preparacion').innerText = listaPedidos.filter(p => p.estado === 'Confirmada' || p.estado === 'En preparación').length;
     document.getElementById('kpi-pedidos-entregados').innerText = listaPedidos.filter(p => p.estado === 'Entregado').length;
-    document.getElementById('kpi-pedidos-cancelados').innerText = listaPedidos.filter(p => p.estado === 'Cancelado').length;
+    document.getElementById('kpi-pedidos-cancelados').innerText = listaPedidos.filter(p => p.estado === 'Cancelada').length;
     document.getElementById('kpi-pedidos-total').innerText = `$ ${pedidosFacturables.reduce((a, p) => a + p.total, 0).toLocaleString()}`;
     const ticketPromedio = pedidosFacturables.length ? pedidosFacturables.reduce((a, p) => a + p.total, 0) / pedidosFacturables.length : 0;
     document.getElementById('kpi-pedidos-ticket-promedio').innerText = `$ ${Math.round(ticketPromedio).toLocaleString()}`;
@@ -761,7 +888,7 @@ function renderizarTablaPedidosRegistrados() {
             (!filtroPedidoTipoDocSeleccionado || tipoDocumento === filtroPedidoTipoDocSeleccionado) &&
             (!filtroPedidoEstadoSeleccionado || p.estado === filtroPedidoEstadoSeleccionado) &&
             (!filtroPedidoTipoSeleccionado || p.tipo === filtroPedidoTipoSeleccionado) &&
-            (!filtroPedidoTipoPedidoSeleccionado || tipoPedidoTexto(p) === filtroPedidoTipoPedidoSeleccionado) &&
+            coincideTipoPedido(p, filtroPedidoTipoPedidoSeleccionado) &&
             coincideFechaExacta(fechaExacta, p.fecha) &&
             coincideRangoMonto(montoDesde, montoHasta, p.total);
     });
@@ -786,13 +913,15 @@ function renderizarTablaPedidosRegistrados() {
     pedidosFiltrados.forEach(p => {
         const tr = document.createElement('tr');
         tr.className = 'hover:bg-slate-50';
-        const activo = p.estado !== 'Cancelado' && p.estado !== 'Entregado';
+        const activo = p.estado !== 'Cancelada' && p.estado !== 'Entregado';
         const siguiente = activo ? siguienteEstadoPedido(p) : null;
         const fechaFormateada = p.fecha ? new Date(p.fecha + 'T00:00:00').toLocaleDateString('es-AR') : '-';
 
-        // El comprobante de venta está disponible desde que el pedido se despacha.
+        // El comprobante de venta se emite al registrar el pedido (si se anuló, puede emitirse uno nuevo).
         const comprobante = obtenerComprobanteVentaPorPedido(p.id);
-        const comprobanteVisible = comprobante && !comprobante.es_anulado && ['Despachado', 'Entregado'].includes(p.estado);
+        const comprobanteVisible = comprobante && !comprobante.es_anulado;
+        const puedeReemitir = !p.esDonacion && p.estado !== 'Cancelada' && (!comprobante || comprobante.es_anulado);
+        const requiereRemito = siguiente === 'Despachado' && pedidoRequiereRemito(p);
 
         tr.innerHTML = `
             <td class="px-6 py-4 font-semibold text-slate-900">${formatearIdentificador('PED', p.id)}</td>
@@ -804,15 +933,16 @@ function renderizarTablaPedidosRegistrados() {
             <td class="px-6 py-4">${badgeTipoPedido(p)}</td>
             <td class="px-6 py-4 text-slate-500">${p.esWeb ? '-' : (p.empleado || '-')}</td>
             <td class="px-6 py-4 text-slate-500">${fechaFormateada}</td>
-            <td class="px-6 py-4 text-right font-medium whitespace-nowrap">$ ${p.total.toLocaleString()}</td>
+            <td class="px-6 py-4 text-right font-medium whitespace-nowrap">$ ${calcularTotalOrdenPedido(p).toLocaleString()}</td>
             <td class="px-6 py-4 text-center"><span class="px-2.5 py-1 ${COLOR_ESTADO_PEDIDO[p.estado]} text-xs font-semibold rounded-full whitespace-nowrap">${p.estado}</span></td>
             <td class="px-6 py-4">
                 <div class="flex items-center justify-start gap-1.5">
                     <button onclick="verDetallePedido(${p.id})" title="Ver detalle" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition"><i data-lucide="eye" class="w-4 h-4"></i></button>
-                    ${(comprobanteVisible && !p.esDonacion) ? `<button onclick="verComprobanteVenta(${p.id})" title="Generar comprobante de venta" class="p-2 rounded-lg text-indigo-600 hover:bg-indigo-50 transition"><i data-lucide="file-check-2" class="w-4 h-4"></i></button>` : ''}
-                    ${pedidoEsEditable(p) ? `<button onclick="editarPedido(${p.id})" title="Editar pedido" class="p-2 rounded-lg text-amber-600 hover:bg-amber-50 transition"><i data-lucide="pencil" class="w-4 h-4"></i></button>` : ''}
-                    ${siguiente ? `<button onclick="avanzarEstadoPedido(${p.id})" title="Marcar ${siguiente}" class="p-2 rounded-lg text-blue-600 hover:bg-blue-50 transition"><i data-lucide="arrow-right-circle" class="w-4 h-4"></i></button>` : ''}
-                    ${p.estado === 'Entregado' ? `<button onclick="abrirRegistroComprobanteDevolucion(${p.id})" title="Registrar devolución" class="p-2 rounded-lg text-orange-600 hover:bg-orange-50 transition"><i data-lucide="undo-2" class="w-4 h-4"></i></button>` : ''}
+                    ${(comprobanteVisible && !p.esDonacion) ? `<button onclick="verComprobanteVenta(${p.id})" title="Ver comprobante de venta" class="p-2 rounded-lg text-indigo-600 hover:bg-indigo-50 transition"><i data-lucide="file-check-2" class="w-4 h-4"></i></button>` : ''}
+                    ${puedeReemitir ? `<button onclick="emitirComprobanteVentaPedido(${p.id})" title="Emitir comprobante de venta" class="p-2 rounded-lg text-indigo-600 hover:bg-indigo-50 transition"><i data-lucide="file-plus-2" class="w-4 h-4"></i></button>` : ''}
+                    ${pedidoEsEditable(p) ? `<button onclick="editarPedido(${p.id})" title="Modificar pedido" class="p-2 rounded-lg text-amber-600 hover:bg-amber-50 transition"><i data-lucide="pencil" class="w-4 h-4"></i></button>` : ''}
+                    ${requiereRemito ? `<button onclick="irARegistrarRemitoCliente(${p.id})" title="Emitir remito de entrega" class="p-2 rounded-lg text-blue-600 hover:bg-blue-50 transition"><i data-lucide="truck" class="w-4 h-4"></i></button>` : (siguiente ? `<button onclick="avanzarEstadoPedido(${p.id})" title="Marcar ${siguiente}" class="p-2 rounded-lg text-blue-600 hover:bg-blue-50 transition"><i data-lucide="arrow-right-circle" class="w-4 h-4"></i></button>` : '')}
+                    ${pedidoAdmiteDevolucion(p) ? `<button onclick="abrirRegistroComprobanteDevolucion(${p.id})" title="Registrar devolución" class="p-2 rounded-lg text-orange-600 hover:bg-orange-50 transition"><i data-lucide="undo-2" class="w-4 h-4"></i></button>` : ''}
                     ${activo ? `<button onclick="cancelarPedidoListado(${p.id})" title="Cancelar pedido" class="p-2 rounded-lg text-red-500 hover:bg-red-50 transition"><i data-lucide="x-circle" class="w-4 h-4"></i></button>` : ''}
                 </div>
             </td>
@@ -916,50 +1046,74 @@ function actualizarIconoFiltroEstado() {
     });
 }
 
-function pedidoMostradorEntregaInmediata(pedido) {
-    return pedido.tipo === 'Minorista' && !pedido.esEvento && !pedido.esDonacion && !pedido.esWeb;
+// Diagrama de estados de la orden de pedido: Pendiente -> Confirmada -> En preparación -> Despachado -> Entregado,
+// Pendiente -> Entregado (venta de mostrador entregada en el momento) y Cancelada desde cualquier estado previo a la entrega.
+// El despacho con vehículo propio de mayoristas (y de las donaciones con envío) se respalda con el remito de entrega.
+function pedidoRequiereRemito(pedido) {
+    return tipoPedidoTexto(pedido) === 'Venta mayorista' || tipoPedidoTexto(pedido) === 'Pedido especial' || !!pedido.esDonacion;
 }
-
 function siguienteEstadoPedido(pedido) {
-    if (pedido.estado === 'Pendiente' && pedidoMostradorEntregaInmediata(pedido)) return 'Entregado';
     return FLUJO_ESTADOS_PEDIDO[FLUJO_ESTADOS_PEDIDO.indexOf(pedido.estado) + 1] || null;
+}
+function pedidoAdmiteDevolucion(pedido) {
+    return pedido.estado === 'Entregado' && !pedido.esDonacion && !listaComprobantesDevolucionCliente.some(c => Number(c.idOrdenPedidoCliente) === pedido.id);
 }
 
 function avanzarEstadoPedido(id) {
     const pedido = listaPedidos.find(p => p.id === id);
     if (!pedido) return;
-    if (pedido.estado === 'Cancelado' || pedido.estado === 'Entregado') return;
+    if (pedido.estado === 'Cancelada' || pedido.estado === 'Entregado') return;
     const siguiente = siguienteEstadoPedido(pedido);
-    // Todo pedido de Evento exige una seña mínima del 50% del total antes de poder marcarse como Entregado.
-    if (siguiente === 'Entregado' && pedido.esEvento) {
-        const cv = obtenerComprobanteVentaPorPedido(id);
-        const cobrado = cv ? totalCobradoComprobanteVenta(cv.id_comprobante_venta_cliente) : 0;
-        const senaMinima = pedido.total * 0.5;
+    if (!siguiente) return;
+    if (siguiente === 'Despachado' && pedidoRequiereRemito(pedido)) return irARegistrarRemitoCliente(id);
+    // Todo pedido especial exige una seña mínima del 50% del total antes de poder marcarse como Entregado.
+    if (siguiente === 'Entregado' && tipoPedidoTexto(pedido) === 'Pedido especial') {
+        const cobrado = totalCobradoPedido(id);
+        const senaMinima = calcularTotalOrdenPedido(pedido) * 0.5;
         if (cobrado < senaMinima) {
-            alert(`Este pedido es un Evento y requiere una seña mínima del 50% ($ ${senaMinima.toLocaleString()}) antes de poder marcarlo como Entregado. Cobrado hasta ahora: $ ${cobrado.toLocaleString()}.`);
+            alert(`Este pedido especial requiere una seña mínima del 50% ($ ${senaMinima.toLocaleString()}) antes de marcarse como Entregado. Cobrado hasta ahora: $ ${cobrado.toLocaleString()}.`);
             return;
         }
     }
-    if (siguiente) {
-        pedido.estado = siguiente;
-        // En mostrador, la entrega es inmediata y el comprobante se emite al confirmar esa entrega.
-        if (siguiente === 'Despachado' || (siguiente === 'Entregado' && pedidoMostradorEntregaInmediata(pedido))) actualizarComprobanteVenta(pedido);
-        if (siguiente === 'Entregado') {
-            const ahora = new Date();
-            pedido.fechaEntrega = ahora.toISOString().slice(0, 10);
-            pedido.horaEntrega = ahora.toTimeString().slice(0, 5);
-        }
+    if (siguiente === 'Despachado') {
+        const faltante = pedido.detalle.find(i => i.cantidad > stockDisponibleProducto(i.nombre));
+        if (faltante && !pedido.stockDescontado) return alert(`No hay stock suficiente de "${faltante.nombre}" para despachar el pedido.`);
+        descontarStockPedido(pedido);
     }
+    if (siguiente === 'Entregado') {
+        descontarStockPedido(pedido);
+        const ahora = new Date();
+        pedido.fechaEntrega = ahora.toISOString().slice(0, 10);
+        pedido.horaEntrega = ahora.toTimeString().slice(0, 5);
+    }
+    pedido.estado = siguiente;
     guardarDatos();
     renderizarTablaPedidosRegistrados();
 }
 
+// Registrar cancelación de pedido de cliente: el motivo queda en las observaciones. Si es un pedido especial con la
+// producción iniciada ("En preparación"), los productos se incorporan al stock (congelados) y la seña no se devuelve.
 function cancelarPedidoListado(id) {
-    if (!confirm(`¿Confirma la cancelación del pedido ${formatearIdentificador("PED", id)}? Se dejará constancia en el sistema.`)) return;
     const pedido = listaPedidos.find(p => p.id === id);
-    pedido.estado = 'Cancelado';
-    anularComprobanteVentaDePedido(id);
+    if (!pedido || pedido.estado === 'Cancelada' || pedido.estado === 'Entregado') return;
+    const motivo = (prompt(`Motivo de la cancelación del pedido ${formatearIdentificador("PED", id)}:`) || '').trim();
+    if (!motivo) return alert('Ingresá el motivo de la cancelación.');
+    if (pedido.stockDescontado) reincorporarStockPedido(pedido);
+    else if (tipoPedidoTexto(pedido) === 'Pedido especial' && pedido.estado === 'En preparación') moverStockProductos(pedido.detalle, +1);
+    pedido.observaciones = [pedido.observaciones, `Cancelación: ${motivo}`].filter(Boolean).join(' · ');
+    pedido.estado = 'Cancelada';
+    anularComprobanteVentaDePedido(id, `Pedido cancelado: ${motivo}`);
     guardarDatos();
+    renderizarTablaPedidosRegistrados();
+}
+
+// Emitir comprobante de venta a cliente para una orden cuyo comprobante se anuló.
+function emitirComprobanteVentaPedido(id) {
+    const pedido = listaPedidos.find(p => p.id === id);
+    if (!pedido || pedido.estado === 'Cancelada') return alert('No se puede emitir el comprobante de una orden cancelada.');
+    const cv = generarComprobanteVenta(pedido);
+    guardarDatos();
+    alert(`Comprobante de venta ${formatearIdentificador("CV", String(cv.id_comprobante_venta_cliente).padStart(4, '0'))} emitido.`);
     renderizarTablaPedidosRegistrados();
 }
 
@@ -970,18 +1124,23 @@ function editarPedido(id) {
     pedidoEnEdicionId = id;
     itemsPedidoActual = pedido.detalle.map(i => ({ ...i }));
 
-    document.getElementById('titulo-form-pedido').innerText = `Editar Pedido ${formatearIdentificador("PED", id)}`;
+    document.getElementById('titulo-form-pedido').innerText = `Modificar Pedido ${formatearIdentificador("PED", id)}`;
     document.getElementById('btn-confirmar-pedido').innerHTML = '<i data-lucide="save" class="w-4 h-4"></i><span>Guardar Cambios</span>';
 
     elegirClientePedido(listaClientes.indexOf(pedido.clienteObj));
 
     mostrarEmpleadoAutoasignado();
-    document.getElementById('pedido-es-evento').checked = !!pedido.esEvento;
+    presupuestoEnConversionId = pedido.idPresupuestoOrigen || null;
+    document.getElementById('pedido-tipo-pedido').value = tipoPedidoTexto(pedido);
+    actualizarTipoPedidoFormulario();
     document.getElementById('pedido-es-donacion').checked = !!pedido.esDonacion;
+    document.getElementById('pedido-es-cuenta-corriente').checked = !!pedido.esCuentaCorriente;
     document.getElementById('pedido-bonificacion').value = pedido.bonificacion || 0;
     document.getElementById('pedido-observaciones').value = pedido.observaciones || '';
     document.getElementById('pedido-fecha-emision').value = pedido.fecha || '';
     document.getElementById('pedido-hora-emision').value = pedido.hora || '';
+    document.getElementById('pedido-fecha-pedido').value = pedido.fechaPedido || pedido.fecha || '';
+    document.getElementById('pedido-hora-pedido').value = pedido.horaPedido || pedido.hora || '';
     document.getElementById('pedido-fecha-entrega-estimada').value = pedido.fechaEntregaEstimada || '';
     document.getElementById('pedido-hora-entrega-estimada').value = pedido.horaEntregaEstimada || '';
 
@@ -991,6 +1150,7 @@ function editarPedido(id) {
         document.getElementById('pedido-domicilio-nuevo-wrap').classList.remove('hidden');
         precargarUbicacionCascada('pedEntrega', pedido.calleEntregaObj);
         document.getElementById('pedEntrega-altura').value = pedido.alturaEntrega || '';
+        cargarPisoDepartamento('pedEntrega', { piso: pedido.pisoEntrega, departamento: pedido.departamentoEntrega });
     } else {
         resetDomicilioEntregaPedido();
     }
@@ -1009,28 +1169,29 @@ function editarPedido(id) {
 function verDetallePedido(id) {
     const p = listaPedidos.find(x => x.id === id);
     const c = p.clienteObj;
-    const fechaPedidoFormateada = p.fecha ? new Date(p.fecha + 'T00:00:00').toLocaleDateString('es-AR') : '-';
+    const fechaFmt = f => f ? new Date(f + 'T00:00:00').toLocaleDateString('es-AR') : '-';
+    const fechaPedidoFormateada = fechaFmt(p.fechaPedido || p.fecha);
     const fechaEntregaFormateada = p.fechaEntrega
         ? new Date(p.fechaEntrega + 'T00:00:00').toLocaleDateString('es-AR')
         : (p.fechaEntregaEstimada ? `${new Date(p.fechaEntregaEstimada + 'T00:00:00').toLocaleDateString('es-AR')} (estimativa)` : 'A confirmar');
     const horaEntregaFormateada = p.horaEntrega || (p.horaEntregaEstimada ? `${p.horaEntregaEstimada} (estimativa)` : '-');
 
     const subtotalPedido = (p.detalle || []).reduce((acc, i) => acc + i.subtotal, 0);
+    const totalPedido = calcularTotalOrdenPedido(p);
     const descuentoPct = p.esDonacion ? 100 : (p.bonificacion || 0);
-    const descuentoMonto = p.esDonacion ? subtotalPedido : subtotalPedido * ((p.bonificacion || 0) / 100);
-    // El comprobante de venta está disponible desde que el pedido se despacha.
+    const descuentoMonto = subtotalPedido - totalPedido;
     const comprobanteVenta = obtenerComprobanteVentaPorPedido(p.id);
-    const comprobanteVisible = comprobanteVenta && !comprobanteVenta.es_anulado && !p.esDonacion && ['Despachado', 'Entregado'].includes(p.estado);
+    const comprobanteVisible = comprobanteVenta && !comprobanteVenta.es_anulado && !p.esDonacion;
 
-    // Seña (solo para pedidos de Evento): 50% mínimo del total antes de poder entregar.
+    // Seña (pedido especial): 50% mínimo del total antes de poder entregar.
     let bloqueSena = '';
-    if (p.esEvento) {
-        const cobrado = comprobanteVenta ? totalCobradoComprobanteVenta(comprobanteVenta.id_comprobante_venta_cliente) : 0;
-        const senaMinima = p.total * 0.5;
+    if (tipoPedidoTexto(p) === 'Pedido especial') {
+        const cobrado = totalCobradoPedido(p.id);
+        const senaMinima = totalPedido * 0.5;
         const senaCubierta = cobrado >= senaMinima;
         bloqueSena = `
         <div class="${senaCubierta ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-amber-50 border-amber-200 text-amber-800'} border rounded-lg p-3 text-xs">
-            <b>Seña de Evento (50% mínimo):</b> ${senaCubierta ? 'Cubierta' : 'Pendiente'} - cobrado $ ${cobrado.toLocaleString()} de $ ${senaMinima.toLocaleString()} requeridos.
+            <b>Seña del pedido especial (50% mínimo):</b> ${senaCubierta ? 'Cubierta' : 'Pendiente'} - cobrado $ ${cobrado.toLocaleString()} de $ ${senaMinima.toLocaleString()} requeridos.
         </div>`;
     }
 
@@ -1056,10 +1217,14 @@ function verDetallePedido(id) {
             </div>
             <div class="text-left sm:text-right text-xs text-slate-500 space-y-0.5">
                 <p><b class="text-slate-700">Fecha de Pedido:</b> ${fechaPedidoFormateada}</p>
-                <p><b class="text-slate-700">Hora de Pedido:</b> ${p.hora || '-'}</p>
+                <p><b class="text-slate-700">Hora de Pedido:</b> ${p.horaPedido || p.hora || '-'}</p>
+                <p><b class="text-slate-700">Emisión:</b> ${fechaFmt(p.fecha)} ${p.hora || ''}</p>
                 <p class="pt-1"><b class="text-slate-700">Fecha de Entrega:</b> ${fechaEntregaFormateada}</p>
                 <p><b class="text-slate-700">Hora de Entrega:</b> ${horaEntregaFormateada}</p>
                 <p><b class="text-slate-700">Responsable:</b> ${p.empleado}</p>
+                <p><b class="text-slate-700">Tipo de pedido:</b> ${tipoPedidoTexto(p)}${p.esDonacion ? ' · Donación' : ''}</p>
+                <p><b class="text-slate-700">Cuenta corriente:</b> ${p.esCuentaCorriente ? 'Sí' : 'No'}</p>
+                ${p.idPresupuestoOrigen ? `<p><b class="text-slate-700">Presupuesto:</b> ${formatearIdentificador('PRES', p.idPresupuestoOrigen)}</p>` : ''}
             </div>
         </div>
 
@@ -1068,7 +1233,7 @@ function verDetallePedido(id) {
                 <h3 class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 flex items-center gap-1.5"><i data-lucide="user" class="w-3.5 h-3.5"></i>Cliente ${c ? badgeTipoCliente(c.tipo_cliente) : ''}</h3>
                 ${c ? `
                 <p><b class="text-slate-700">${c.tipo_cliente === 'Mayorista' ? 'Razón Social' : 'Nombre y Apellido'}:</b> ${c.tipo_cliente === 'Mayorista' ? (c.razon_social || c.nombreCompleto) : `${c.nombre} ${c.apellido}`}</p>
-                <p><b class="text-slate-700">Domicilio de Entrega:</b> ${direccionDesdeCalle(p.calleEntregaObj || c.calleObj, p.alturaEntrega || c.altura)}</p>
+                <p><b class="text-slate-700">Domicilio de Entrega:</b> ${p.calleEntregaObj ? direccionDesdeCalle(p.calleEntregaObj, p.alturaEntrega, p.pisoEntrega, p.departamentoEntrega) : c.direccionCompleta}</p>
                 <p><b class="text-slate-700">Teléfono:</b> ${c.telefono || '-'}</p>
                 ` : `<p>${p.cliente}</p>`}
             </div>
@@ -1094,7 +1259,7 @@ function verDetallePedido(id) {
         <div class="border-t border-slate-200 pt-4 space-y-1">
             <p class="text-xs text-slate-500 text-right">Subtotal: $ ${subtotalPedido.toLocaleString()}</p>
             <p class="text-xs text-emerald-600 text-right">${p.esDonacion ? 'Donación' : 'Descuento'} (${descuentoPct}%): -$ ${descuentoMonto.toLocaleString()}</p>
-            <div class="flex items-baseline gap-2"><span class="text-sm font-semibold text-slate-500">Total:</span><span class="text-lg font-bold text-slate-900">$ ${p.total.toLocaleString()}</span></div>
+            <div class="flex items-baseline gap-2"><span class="text-sm font-semibold text-slate-500">Total:</span><span class="text-lg font-bold text-slate-900">$ ${totalPedido.toLocaleString()}</span></div>
         </div>
 
         ${(p.devoluciones || []).length ? `
@@ -1113,7 +1278,7 @@ function verDetallePedido(id) {
         ${comprobanteVisible ? `
         <div class="no-print flex justify-end">
             <button type="button" onclick="verComprobanteVenta(${p.id})" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700 flex items-center gap-1.5">
-                <i data-lucide="file-check-2" class="w-3.5 h-3.5"></i><span>Generar Comprobante de Venta</span>
+                <i data-lucide="file-check-2" class="w-3.5 h-3.5"></i><span>Ver Comprobante de Venta</span>
             </button>
         </div>` : ''}
     `;
@@ -1143,7 +1308,7 @@ let presupuestoEnEdicionId = null;
 let ordenPresupuestoCampo = null;
 let ordenPresupuestoDireccion = null;
 let filtroPresupuestoTipoSeleccionado = '';
-let filtroPresupuestoTipoEventoSeleccionado = ''; // '' | 'Evento' | 'Normal' - filtra por la columna "Tipo de Presupuesto"
+let filtroPresupuestoTipoEventoSeleccionado = ''; // '' | 'Evento' | 'Cena' | 'Fiesta' - filtra por la columna "Tipo de Presupuesto"
 let filtroPresupuestoTipoDocSeleccionado = '';
 let filtroPresupuestoEstadoSeleccionado = '';
 
@@ -1339,22 +1504,13 @@ function renderizarTablaItemsPresupuesto() {
     calcularTotalPresupuesto();
 }
 
+// Total del presupuesto: precio unitario de cada producto con la bonificación del cliente (misma estrategia que el pedido).
 function calcularTotalPresupuesto() {
     const subtotal = itemsPresupuestoActual.reduce((acc, i) => acc + i.subtotal, 0);
-
-    // Igual que en Registrar Pedido: la bonificación se habilita para clientes Mayoristas,
-    // y también para Mostrador cuando el presupuesto es para un Evento.
-    const esEventoPresupuesto = document.getElementById('presup-es-evento').checked;
-    const descuentoHabilitado = !!clienteSeleccionadoPresupuesto && (clienteSeleccionadoPresupuesto.tipo_cliente === 'Mayorista' || esEventoPresupuesto);
-    const inputBonificacion = document.getElementById('presup-bonificacion');
-    inputBonificacion.disabled = !descuentoHabilitado;
-    if (!descuentoHabilitado) inputBonificacion.value = 0;
-    document.getElementById('nota-bonificacion-presupuesto-restringida').classList.toggle('hidden', descuentoHabilitado);
-
-    const bonifPct = parseFloat(inputBonificacion.value) || 0;
-    const bonifMonto = subtotal * (bonifPct / 100);
-    const total = Math.max(0, subtotal - bonifMonto);
-
+    const bonifPct = clienteSeleccionadoPresupuesto ? Number(clienteSeleccionadoPresupuesto.porcentaje_bonificacion || 0) : 0;
+    document.getElementById('presup-bonificacion').value = bonifPct;
+    const total = calcularTotalOrdenPedido({ detalle: itemsPresupuestoActual, bonificacion: bonifPct, esDonacion: false });
+    const bonifMonto = subtotal - total;
     document.getElementById('cant-items-presupuesto').innerText = itemsPresupuestoActual.length;
     document.getElementById('subtotal-presupuesto-monto').innerText = `$ ${subtotal.toLocaleString()}`;
     document.getElementById('label-bonificacion-presupuesto').innerText = `Bonificación (${bonifPct}%)`;
@@ -1387,7 +1543,7 @@ function resetFormularioPresupuesto() {
     autocompletarFechaHoraEmisionPresupuesto();
     document.getElementById('presup-fecha-vencimiento').value = '';
     mostrarEmpleadoAutoasignadoPresupuesto();
-    document.getElementById('presup-es-evento').checked = false;
+    document.getElementById('presup-tipo-presupuesto').value = 'Evento';
     document.getElementById('presup-bonificacion').value = 0;
     document.getElementById('presup-observaciones').value = '';
     document.getElementById('presup-prod-autocompletar').value = '';
@@ -1425,8 +1581,7 @@ function editarPresupuesto(id) {
     document.getElementById('presup-hora-emision').value = presupuesto.hora || '';
     document.getElementById('presup-fecha-vencimiento').value = presupuesto.fecha_vencimiento || '';
     document.getElementById('presup-empleado-nombre').textContent = presupuesto.creadoPor || '-';
-    document.getElementById('presup-es-evento').checked = !!presupuesto.esEvento;
-    document.getElementById('presup-bonificacion').value = presupuesto.bonificacion || 0;
+    document.getElementById('presup-tipo-presupuesto').value = presupuesto.tipo_presupuesto || 'Evento';
     document.getElementById('presup-observaciones').value = presupuesto.observaciones || '';
     document.getElementById('presup-prod-autocompletar').value = '';
     document.getElementById('presup-prod-select').value = '';
@@ -1451,15 +1606,16 @@ function guardarPresupuesto() {
     if (fechaVencimiento < fechaEmision) return alert('La Fecha de Vencimiento no puede ser anterior a la Fecha de Emisión.');
 
     const tipo = clienteSeleccionadoPresupuesto.tipo_cliente;
-    const esEvento = document.getElementById('presup-es-evento').checked;
-    const bonificacion = parseFloat(document.getElementById('presup-bonificacion').value) || 0;
+    const tipoPresupuesto = document.getElementById('presup-tipo-presupuesto').value;
+    const esEvento = true;
+    const bonificacion = Number(clienteSeleccionadoPresupuesto.porcentaje_bonificacion || 0);
     const observaciones = document.getElementById('presup-observaciones').value.trim();
     const detalle = itemsPresupuestoActual.map(i => ({ ...i }));
     const total = calcularTotalPresupuesto();
 
     if (presupuestoEnEdicionId) {
         const presupuesto = listaPresupuestos.find(p => p.id === presupuestoEnEdicionId);
-        Object.assign(presupuesto, { clienteObj: clienteSeleccionadoPresupuesto, cliente: clienteSeleccionadoPresupuesto.nombreMostrado, tipo, esEvento, bonificacion, observaciones, detalle, total, fecha: fechaEmision, hora: horaEmision, fecha_vencimiento: fechaVencimiento });
+        Object.assign(presupuesto, { clienteObj: clienteSeleccionadoPresupuesto, cliente: clienteSeleccionadoPresupuesto.nombreMostrado, tipo, tipo_presupuesto: tipoPresupuesto, esEvento, bonificacion, observaciones, detalle, total, fecha: fechaEmision, hora: horaEmision, fecha_vencimiento: fechaVencimiento });
         guardarDatos();
         alert(`¡Presupuesto ${formatearIdentificador("PRES", presupuesto.id)} actualizado con éxito!`);
     } else {
@@ -1467,7 +1623,7 @@ function guardarPresupuesto() {
             id: numPresupuestoContador++,
             clienteObj: clienteSeleccionadoPresupuesto,
             cliente: clienteSeleccionadoPresupuesto.nombreMostrado,
-            tipo, esEvento, bonificacion, observaciones, detalle, total,
+            tipo, tipo_presupuesto: tipoPresupuesto, esEvento, bonificacion, observaciones, detalle, total,
             estado: 'Pendiente',
             idPedidoGenerado: null,
             creadoPor: usuarioInternoActual.nombre,
@@ -1504,7 +1660,7 @@ function renderizarTablaPresupuestos() {
             (!filtroPresupuestoTipoDocSeleccionado || tipoDocumento === filtroPresupuestoTipoDocSeleccionado) &&
             (!filtroPresupuestoEstadoSeleccionado || estadoPresupuesto(pr) === filtroPresupuestoEstadoSeleccionado) &&
             (!filtroPresupuestoTipoSeleccionado || pr.tipo === filtroPresupuestoTipoSeleccionado) &&
-            (!filtroPresupuestoTipoEventoSeleccionado || (filtroPresupuestoTipoEventoSeleccionado === 'Evento' ? pr.esEvento : !pr.esEvento)) &&
+            (!filtroPresupuestoTipoEventoSeleccionado || (pr.tipo_presupuesto || 'Evento') === filtroPresupuestoTipoEventoSeleccionado) &&
             coincideFechaExacta(fechaExacta, pr.fecha) &&
             coincideRangoMonto(montoDesde, montoHasta, pr.total) &&
             coincideFechaExacta(fechaVencimientoExacta, pr.fecha_vencimiento);
@@ -1527,7 +1683,7 @@ function renderizarTablaPresupuestos() {
     if (!presupuestosFiltrados.length) {
         tbody.innerHTML = `<tr><td colspan="12" class="px-6 py-10 text-center text-slate-400 text-sm">No se encontraron presupuestos con ese criterio.</td></tr>`;
     }
-    const coloresEstadoPresupuesto = { 'Convertido': 'bg-emerald-100 text-emerald-800', 'Pendiente': 'bg-amber-100 text-amber-800', 'Vencido': 'bg-red-100 text-red-700', 'Anulado': 'bg-slate-200 text-slate-600' };
+    const coloresEstadoPresupuesto = { 'Aceptado': 'bg-emerald-100 text-emerald-800', 'Pendiente': 'bg-amber-100 text-amber-800', 'Vencido': 'bg-red-100 text-red-700', 'Rechazado': 'bg-slate-200 text-slate-600' };
     presupuestosFiltrados.forEach(pr => {
         const fechaFormateada = pr.fecha ? new Date(pr.fecha + 'T00:00:00').toLocaleDateString('es-AR') : '-';
         const vencimientoFormateado = pr.fecha_vencimiento ? new Date(pr.fecha_vencimiento + 'T00:00:00').toLocaleDateString('es-AR') : '-';
@@ -1540,18 +1696,18 @@ function renderizarTablaPresupuestos() {
             <td class="px-6 py-4 text-slate-500">${pr.clienteObj ? pr.clienteObj.tipo_documento : '-'}</td>
             <td class="px-6 py-4 text-slate-500">${pr.clienteObj ? pr.clienteObj.numero_documento : '-'}</td>
             <td class="px-6 py-4">${badgeTipoCliente(pr.tipo)}</td>
-            <td class="px-6 py-4"><span class="text-xs px-2 py-0.5 rounded-full whitespace-nowrap ${pr.esEvento ? 'bg-violet-100 text-violet-800' : 'bg-slate-100 text-slate-600'}">${pr.esEvento ? 'Evento' : 'Normal'}</span></td>
+            <td class="px-6 py-4"><span class="text-xs px-2 py-0.5 rounded-full whitespace-nowrap bg-violet-100 text-violet-800">${pr.tipo_presupuesto || 'Evento'}</span></td>
             <td class="px-6 py-4 text-slate-500">${pr.creadoPor || '-'}</td>
             <td class="px-6 py-4 text-slate-500">${fechaFormateada}</td>
             <td class="px-6 py-4 text-slate-500">${vencimientoFormateado}</td>
-            <td class="px-6 py-4 text-right font-medium whitespace-nowrap">$ ${pr.total.toLocaleString()}</td>
+            <td class="px-6 py-4 text-right font-medium whitespace-nowrap">$ ${calcularTotalOrdenPedido(pr).toLocaleString()}</td>
             <td class="px-6 py-4 text-center"><span class="px-2.5 py-1 ${coloresEstadoPresupuesto[estado]} text-xs font-semibold rounded-full whitespace-nowrap">${estado}</span></td>
             <td class="px-6 py-4">
                 <div class="flex items-center justify-start gap-1.5">
                     <button onclick="verPresupuesto(${pr.id})" title="Ver presupuesto" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition"><i data-lucide="eye" class="w-4 h-4"></i></button>
                     ${pr.estado === 'Pendiente' ? `<button onclick="editarPresupuesto(${pr.id})" title="Editar presupuesto" class="p-2 rounded-lg text-amber-600 hover:bg-amber-50 transition"><i data-lucide="pencil" class="w-4 h-4"></i></button>` : ''}
-                    ${pr.estado === 'Pendiente' ? `<button onclick="generarPedidoDesdePresupuesto(${pr.id})" title="Generar pedido a partir de este presupuesto" class="p-2 rounded-lg text-blue-600 hover:bg-blue-50 transition"><i data-lucide="arrow-right-circle" class="w-4 h-4"></i></button>` : ''}
-                    ${pr.estado === 'Pendiente' ? `<button onclick="anularPresupuesto(${pr.id})" title="Anular presupuesto" class="p-2 rounded-lg text-red-500 hover:bg-red-50 transition"><i data-lucide="ban" class="w-4 h-4"></i></button>` : ''}
+                    ${estado === 'Pendiente' ? `<button onclick="generarPedidoDesdePresupuesto(${pr.id})" title="Registrar pedido especial con este presupuesto" class="p-2 rounded-lg text-blue-600 hover:bg-blue-50 transition"><i data-lucide="arrow-right-circle" class="w-4 h-4"></i></button>` : ''}
+                    ${pr.estado === 'Pendiente' ? `<button onclick="anularPresupuesto(${pr.id})" title="Registrar rechazo del cliente" class="p-2 rounded-lg text-red-500 hover:bg-red-50 transition"><i data-lucide="ban" class="w-4 h-4"></i></button>` : ''}
                 </div>
             </td>
         `;
@@ -1563,8 +1719,8 @@ function renderizarTablaPresupuestos() {
 function anularPresupuesto(id) {
     const pr = listaPresupuestos.find(p => p.id === id);
     if (!pr || pr.estado !== 'Pendiente') return;
-    if (!confirm(`¿Anular el presupuesto ${formatearIdentificador("PRES", id)}? Esta acción no se puede deshacer.`)) return;
-    pr.estado = 'Anulado';
+    if (!confirm(`¿Registrar que el cliente rechazó el presupuesto ${formatearIdentificador("PRES", id)}?`)) return;
+    pr.estado = 'Rechazado';
     guardarDatos();
     renderizarTablaPresupuestos();
 }
@@ -1712,7 +1868,7 @@ function verPresupuesto(id) {
     wrapGenerar.innerHTML = pr.estado === 'Pendiente'
         ? `<button type="button" onclick="editarPresupuesto(${pr.id})" class="bg-slate-100 border border-slate-300 text-slate-700 px-4 py-2.5 rounded-lg text-sm font-semibold hover:bg-slate-200 flex items-center space-x-2"><i data-lucide="pencil" class="w-4 h-4"></i><span>Editar</span></button>
            <button type="button" onclick="generarPedidoDesdePresupuesto(${pr.id})" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center space-x-2"><i data-lucide="arrow-right-circle" class="w-4 h-4"></i><span>Generar Pedido</span></button>`
-        : pr.idPedidoGenerado ? `<p class="text-xs text-slate-500">Convertido en el pedido ${formatearIdentificador("PED", pr.idPedidoGenerado)}.</p>` : '';
+        : pr.idPedidoGenerado ? `<p class="text-xs text-slate-500">Aceptado: se vinculó al pedido ${formatearIdentificador("PED", pr.idPedidoGenerado)}.</p>` : '';
     lucide.createIcons();
     mostrarSubvistaVentas('presupuesto');
 }
@@ -1723,15 +1879,16 @@ function generarPedidoDesdePresupuesto(id) {
     const pr = listaPresupuestos.find(p => p.id === id);
     if (!pr || pr.estado !== 'Pendiente') return;
 
+    if (!presupuestoVigente(pr)) return alert('El presupuesto está vencido: no puede vincularse a un pedido.');
     resetFormularioPedido();
     presupuestoEnConversionId = id;
 
+    // (S-2) Pedido especial: se vincula el presupuesto y se precargan sus productos y precios.
     elegirClientePedido(listaClientes.indexOf(pr.clienteObj));
-    document.getElementById('pedido-es-evento').checked = !!pr.esEvento;
-    document.getElementById('pedido-bonificacion').value = pr.bonificacion || 0;
+    document.getElementById('pedido-tipo-pedido').value = 'Pedido especial';
+    actualizarTipoPedidoFormulario();
     document.getElementById('pedido-observaciones').value = pr.observaciones || '';
-    itemsPedidoActual = pr.detalle.map(i => ({ ...i }));
-    renderizarTablaPedido();
+    vincularPresupuestoPedido();
 
     mostrarSubvistaVentas('nuevo-pedido');
     if (window.location.hash !== '#registrar') window.location.hash = 'registrar';
@@ -1770,34 +1927,10 @@ function prepararFormularioComprobanteDevolucion(idPedido = null) {
     document.getElementById('devolucion-emision-hora').value = hora;
     document.getElementById('devolucion-fecha').value = fecha;
     document.getElementById('devolucion-hora').value = hora;
-    const ordenesDisponibles = listaOrdenesReposicionCliente.filter(o => !o.idComprobanteDevolucionCliente);
-    const selectorReposicion = document.getElementById('devolucion-reposicion');
-    selectorReposicion.innerHTML = `<option value="0">Sin orden de reposición asociada</option>` + ordenesDisponibles.map(o => {
-        const detalle = (o.detalle || []).map(d => `${d.nombreProducto || listaProductos.find(p => p.id_producto === Number(d.idProducto))?.nombre || d.idProducto} × ${d.cantidad}`).join(', ');
-        const estado = nombreEstadoOrdenReposicion(o.idEstado);
-        const fechaReposicion = o.fechaReposicion ? new Date(`${o.fechaReposicion}T00:00:00`).toLocaleDateString('es-AR') : 'Sin fecha';
-        return `<option value="${o.idOrdenReposicionCliente}">${formatearIdentificador('ORP', o.idOrdenReposicionCliente)} · ${fechaReposicion} · ${estado} · ${detalle}</option>`;
-    }).join('');
-    selectorReposicion.value = '0';
-    mostrarInfoOrdenReposicionDevolucion();
     document.getElementById('devolucion-motivo').value = '';
     document.getElementById('devolucion-empleado').value = usuarioInternoActual?.nombre || '';
     formularioDevolucionInicializado = true;
     renderizarItemsRegistroDevolucion();
-}
-
-function mostrarInfoOrdenReposicionDevolucion() {
-    const orden = listaOrdenesReposicionCliente.find(o => o.idOrdenReposicionCliente === Number(document.getElementById('devolucion-reposicion')?.value));
-    const info = document.getElementById('devolucion-reposicion-info');
-    if (!info) return;
-    if (!orden) {
-        info.innerHTML = '';
-        info.classList.add('hidden');
-        return;
-    }
-    const detalle = (orden.detalle || []).map(d => `<li>${d.nombreProducto || listaProductos.find(p => p.id_producto === Number(d.idProducto))?.nombre || d.idProducto}: <b>${d.cantidad}</b></li>`).join('');
-    info.innerHTML = `<div class="flex flex-wrap items-center gap-x-4 gap-y-1 mb-1"><b class="text-slate-800">${formatearIdentificador('ORP', orden.idOrdenReposicionCliente)}</b><span>Fecha: ${orden.fechaReposicion ? new Date(`${orden.fechaReposicion}T00:00:00`).toLocaleDateString('es-AR') : '-'}</span><span>Estado: <b>${nombreEstadoOrdenReposicion(orden.idEstado)}</b></span></div><ul class="list-disc pl-4">${detalle || '<li>Sin productos cargados.</li>'}</ul>`;
-    info.classList.remove('hidden');
 }
 
 function abrirRegistroComprobanteDevolucion(idPedido = null) {
@@ -1883,14 +2016,10 @@ function guardarComprobanteDevolucion() {
     const horaEmision = document.getElementById('devolucion-emision-hora').value;
     const fechaDevolucion = document.getElementById('devolucion-fecha').value;
     const horaDevolucion = document.getElementById('devolucion-hora').value;
-    const ordenReposicionId = Number(document.getElementById('devolucion-reposicion').value) || 0;
-    const ordenReposicion = ordenReposicionId
-        ? listaOrdenesReposicionCliente.find(o => o.idOrdenReposicionCliente === ordenReposicionId)
-        : null;
-    if (!pedido || pedido.estado !== 'Entregado') return alert('Elegí un pedido entregado.');
+    // (E-1) La orden debe estar "Entregado" y no tener una devolución registrada.
+    if (!pedido || !pedidoAdmiteDevolucion(pedido)) return alert('Elegí un pedido entregado que no tenga una devolución registrada.');
     if (!motivo) return alert('Indicá el motivo de la devolución.');
     if (!fechaEmision || !horaEmision || !fechaDevolucion || !horaDevolucion) return alert('Completá las fechas y horas de emisión y devolución.');
-    if (ordenReposicionId && (!ordenReposicion || ordenReposicion.idComprobanteDevolucionCliente)) return alert('Elegí una orden de reposición disponible.');
 
     const detalles = [];
     const reincorporar = [];
@@ -1913,12 +2042,13 @@ function guardarComprobanteDevolucion() {
     if (!detalles.length) return alert('Agregá al menos un producto y una cantidad válida.');
 
     const id = numComprobanteDevolucionClienteContador++;
+    // Inclusión de "Emitir orden de reposición a cliente": mismos productos y cantidades devueltos, sin cargo.
+    const ordenReposicion = emitirOrdenReposicionDeDevolucion(pedido, detalles, id);
     const comprobante = new ComprobanteDevolucionCliente(
-        id, pedido.id, ordenReposicionId,
+        id, pedido.id, ordenReposicion.idOrdenReposicionCliente,
         fechaEmision, horaEmision, fechaDevolucion, horaDevolucion, motivo,
         pedido.clienteObj?.numero_documento || null, pedido.clienteObj, usuarioInternoActual?.nombre || '', detalles
     );
-    if (ordenReposicion) ordenReposicion.idComprobanteDevolucionCliente = id;
     listaComprobantesDevolucionCliente.unshift(comprobante);
     if (!pedido.devoluciones) pedido.devoluciones = [];
     pedido.devoluciones.push({
@@ -1930,6 +2060,7 @@ function guardarComprobanteDevolucion() {
     guardarDatos();
     formularioDevolucionInicializado = false;
     renderizarTablaPedidosRegistrados();
+    alert(`Devolución registrada: comprobante ${formatearIdentificador('DEV', id)} y orden de reposición ${formatearIdentificador('ORP', ordenReposicion.idOrdenReposicionCliente)} (${nombreEstadoOrdenReposicion(ordenReposicion.idEstado)}).`);
     volverAComprobantesDevolucion();
 }
 
@@ -2119,13 +2250,13 @@ function renderizarTablaOrdenesReposicion() {
             .some(v => normalizarTexto(String(v || '')).includes(termino));
     }).slice().sort((a, b) => b.idOrdenReposicionCliente - a.idOrdenReposicionCliente);
     document.getElementById('kpi-ordenes-reposicion-total').textContent = listaOrdenesReposicionCliente.length;
-    document.getElementById('kpi-ordenes-reposicion-pendientes').textContent = listaOrdenesReposicionCliente.filter(o => ['Pendiente', 'En preparación'].includes(nombreEstadoOrdenReposicion(o.idEstado))).length;
+    document.getElementById('kpi-ordenes-reposicion-pendientes').textContent = listaOrdenesReposicionCliente.filter(o => nombreEstadoOrdenReposicion(o.idEstado) === 'Pendiente').length;
     document.getElementById('kpi-ordenes-reposicion-entregadas').textContent = listaOrdenesReposicionCliente.filter(o => nombreEstadoOrdenReposicion(o.idEstado) === 'Entregada').length;
     tbody.innerHTML = ordenes.length ? ordenes.map(o => {
         const estado = nombreEstadoOrdenReposicion(o.idEstado);
         const empleado = obtenerEmpleadoOrdenReposicion(o.idEmpleado);
         const cliente = listaClientes.find(c => c.numero_documento === o.idCliente);
-        const siguiente = { Pendiente: 'En preparación', 'En preparación': 'Despachada', Despachada: 'Entregada' }[estado];
+        const siguiente = estado === 'Pendiente' ? 'Entregada' : null;
         return `<tr class="hover:bg-slate-50">
             <td class="px-5 py-3 font-semibold text-slate-900">${formatearIdentificador('ORP', o.idOrdenReposicionCliente)}</td>
             <td class="px-5 py-3">${cliente?.nombreMostrado || '-'}</td>
@@ -2133,7 +2264,7 @@ function renderizarTablaOrdenesReposicion() {
             <td class="px-5 py-3 text-slate-600">${empleado?.nombreCompleto || empleado?.nombre || o.idEmpleado || '-'}</td>
             <td class="px-5 py-3 text-slate-500">${o.fechaReposicion ? new Date(`${o.fechaReposicion}T00:00:00`).toLocaleDateString('es-AR') : '-'}</td>
             <td class="px-5 py-3"><span class="px-2.5 py-1 ${COLOR_ESTADO_ORDEN_REPOSICION_CLIENTE[estado] || 'bg-slate-100 text-slate-700'} text-xs font-semibold rounded-full whitespace-nowrap">${estado}</span></td>
-            <td class="px-4 py-3 text-center whitespace-nowrap"><button type="button" onclick="verOrdenReposicion(${o.idOrdenReposicionCliente})" title="Ver detalle" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100"><i data-lucide="eye" class="w-4 h-4"></i></button><button type="button" onclick="imprimirOrdenReposicion(${o.idOrdenReposicionCliente})" title="Imprimir" class="p-2 rounded-lg text-blue-600 hover:bg-blue-50"><i data-lucide="printer" class="w-4 h-4"></i></button>${siguiente ? `<button type="button" onclick="avanzarEstadoOrdenReposicion(${o.idOrdenReposicionCliente})" title="Avanzar a ${siguiente}" class="p-2 rounded-lg text-blue-600 hover:bg-blue-50"><i data-lucide="arrow-right-circle" class="w-4 h-4"></i></button>` : ''}${!['Cancelada', 'Entregada'].includes(estado) ? `<button type="button" onclick="cancelarOrdenReposicion(${o.idOrdenReposicionCliente})" title="Cancelar" class="p-2 rounded-lg text-red-500 hover:bg-red-50"><i data-lucide="x-circle" class="w-4 h-4"></i></button>` : ''}</td>
+            <td class="px-4 py-3 text-center whitespace-nowrap"><button type="button" onclick="verOrdenReposicion(${o.idOrdenReposicionCliente})" title="Ver detalle" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100"><i data-lucide="eye" class="w-4 h-4"></i></button><button type="button" onclick="imprimirOrdenReposicion(${o.idOrdenReposicionCliente})" title="Imprimir" class="p-2 rounded-lg text-blue-600 hover:bg-blue-50"><i data-lucide="printer" class="w-4 h-4"></i></button>${siguiente ? `<button type="button" onclick="avanzarEstadoOrdenReposicion(${o.idOrdenReposicionCliente})" title="Registrar entrega" class="p-2 rounded-lg text-blue-600 hover:bg-blue-50"><i data-lucide="package-check" class="w-4 h-4"></i></button>` : ''}</td>
         </tr>`;
     }).join('') : `<tr><td colspan="7" class="px-5 py-10 text-center text-slate-400">No hay órdenes de reposición${termino ? ' con ese criterio' : ''}.</td></tr>`;
     lucide.createIcons();
@@ -2149,33 +2280,56 @@ function stockOrdenReposicionDisponible(orden) {
         return producto && producto.stock_actual >= cantidad;
     });
 }
+function nombreProductoDeLinea(d) {
+    return d.nombreProducto || listaProductos.find(p => p.id_producto === Number(d.idProducto))?.nombre || '';
+}
+
+// Emitir orden de reposición a cliente (incluido por la devolución): propone los mismos productos devueltos; si hay
+// stock se descuenta y queda "Entregada", y si no queda "Pendiente" de entrega hasta la próxima jornada de producción.
+function emitirOrdenReposicionDeDevolucion(pedido, detallesDevolucion, idComprobante) {
+    const ahora = new Date();
+    const fecha = ahora.toISOString().slice(0, 10), hora = ahora.toTimeString().slice(0, 5);
+    const id = numOrdenReposicionClienteContador++;
+    const detalle = detallesDevolucion.map(d => {
+        const producto = productoPorNombre(d.nombreProducto) || {};
+        return new DetalleOrdenReposicionCliente(id, producto.id_producto || d.idProducto, d.cantidad, d.nombreProducto);
+    });
+    const orden = new OrdenReposicionCliente(id, usuarioInternoActual?.nombre || '', 'Pendiente', fecha, hora, fecha, hora,
+        'Reposición sin cargo por devolución.', detalle, idComprobante, pedido.clienteObj?.numero_documento || '', false, pedido.id);
+    if (stockOrdenReposicionDisponible(orden)) entregarStockOrdenReposicion(orden);
+    listaOrdenesReposicionCliente.unshift(orden);
+    return orden;
+}
+
+function entregarStockOrdenReposicion(orden) {
+    moverStockProductos(orden.detalle.map(d => ({ nombre: nombreProductoDeLinea(d), cantidad: d.cantidad })), -1);
+    orden.stockDescontado = true;
+    orden.idEstado = idEstadoOrdenReposicion('Entregada');
+    const ahora = new Date();
+    orden.fechaReposicion = ahora.toISOString().slice(0, 10);
+    orden.horaReposicion = ahora.toTimeString().slice(0, 5);
+}
+
+// Entrega de una orden de reposición pendiente. (S-1) Si no hay stock del producto devuelto, se elige otro producto
+// activo con stock para entregar en su lugar.
 function avanzarEstadoOrdenReposicion(id) {
     const orden = listaOrdenesReposicionCliente.find(o => o.idOrdenReposicionCliente === Number(id));
-    if (!orden) return;
-    const estado = nombreEstadoOrdenReposicion(orden.idEstado);
-    const siguiente = { Pendiente: 'En preparación', 'En preparación': 'Despachada', Despachada: 'Entregada' }[estado];
-    if (!siguiente) return;
-    if (siguiente === 'Despachada' && !orden.stockDescontado) {
-        if (!stockOrdenReposicionDisponible(orden)) return alert('No hay stock suficiente para despachar todos los productos de esta orden.');
-        moverStockProductos(orden.detalle.map(d => ({ nombre: d.nombreProducto || listaProductos.find(p => p.id_producto === Number(d.idProducto))?.nombre, cantidad: d.cantidad })), -1);
-        orden.stockDescontado = true;
+    if (!orden || nombreEstadoOrdenReposicion(orden.idEstado) !== 'Pendiente') return;
+    for (const d of orden.detalle) {
+        const nombre = nombreProductoDeLinea(d);
+        if (stockDisponibleProducto(nombre) >= d.cantidad) continue;
+        const alternativas = listaProductos.filter(p => p.estado_activo && p.stock_actual >= d.cantidad).map(p => p.nombre);
+        if (!alternativas.length) return alert(`No hay stock de "${nombre}" ni de otro producto: la reposición queda pendiente hasta la próxima jornada de producción.`);
+        const elegido = (prompt(`No hay stock de "${nombre}". Escribí el producto que se entrega en su lugar:\n${alternativas.join('\n')}`) || '').trim();
+        const reemplazo = listaProductos.find(p => normalizarTexto(p.nombre) === normalizarTexto(elegido) && alternativas.includes(p.nombre));
+        if (!reemplazo) return alert('Elegí un producto de la lista.');
+        d.idProducto = reemplazo.id_producto; d.nombreProducto = reemplazo.nombre;
     }
-    orden.idEstado = idEstadoOrdenReposicion(siguiente);
+    entregarStockOrdenReposicion(orden);
     guardarDatos();
     renderizarTablaOrdenesReposicion();
 }
-function cancelarOrdenReposicion(id) {
-    const orden = listaOrdenesReposicionCliente.find(o => o.idOrdenReposicionCliente === Number(id));
-    if (!orden || ['Cancelada', 'Entregada'].includes(nombreEstadoOrdenReposicion(orden.idEstado))) return;
-    if (!confirm(`¿Confirmás cancelar la orden ${formatearIdentificador('ORP', orden.idOrdenReposicionCliente)}?`)) return;
-    if (orden.stockDescontado) {
-        moverStockProductos(orden.detalle.map(d => ({ nombre: d.nombreProducto || listaProductos.find(p => p.id_producto === Number(d.idProducto))?.nombre, cantidad: d.cantidad })), +1);
-        orden.stockDescontado = false;
-    }
-    orden.idEstado = idEstadoOrdenReposicion('Cancelada');
-    guardarDatos();
-    renderizarTablaOrdenesReposicion();
-}
+
 function verOrdenReposicion(id) {
     ordenReposicionDetalleActualId = Number(id);
     renderizarDetalleOrdenReposicion(id);
@@ -2214,4 +2368,157 @@ function initPaginaVentas() {
     resetFormularioPedido();
     irASubvistaDesdeHash();
     window.addEventListener('hashchange', irASubvistaDesdeHash);
+}
+
+
+// ==========================================
+// REMITO DE ENTREGA A CLIENTE (RemitoCliente / DetalleRemitoCliente)
+// CU "Emitir remito de entrega a cliente": la orden debe estar "Confirmada" o "En preparación"; se descuenta el
+// stock y la orden pasa a "Despachado". Al registrar la firma de recepción, la orden pasa a "Entregado".
+// ==========================================
+let pedidoRemitoClienteId = null;
+
+function pedidosParaRemitoCliente() {
+    return listaPedidos.filter(p => ['Confirmada', 'En preparación'].includes(p.estado) && pedidoRequiereRemito(p));
+}
+
+function irARegistrarRemitoCliente(idPedido = null) {
+    pedidoRemitoClienteId = idPedido;
+    if (window.location.hash !== '#registrar-remito') window.location.hash = 'registrar-remito';
+    else irASubvistaDesdeHash();
+}
+
+function volverARemitosCliente() {
+    pedidoRemitoClienteId = null;
+    if (window.location.hash !== '#remitos') window.location.hash = 'remitos';
+    else irASubvistaDesdeHash();
+}
+
+function prepararFormularioRemitoCliente(idPedido = null) {
+    const select = document.getElementById('remito-cliente-pedido');
+    const pedidos = pedidosParaRemitoCliente();
+    select.innerHTML = `<option value="">${pedidos.length ? 'Elegí la orden de pedido' : 'No hay órdenes confirmadas o en preparación para despachar'}</option>` +
+        pedidos.map(p => `<option value="${p.id}">${formatearIdentificador('PED', p.id)} · ${p.clienteObj ? p.clienteObj.nombreMostrado : p.cliente} · ${tipoPedidoTexto(p)}${p.esDonacion ? ' (donación)' : ''}</option>`).join('');
+    select.value = idPedido && pedidos.some(p => p.id === idPedido) ? String(idPedido) : '';
+    const ahora = new Date();
+    document.getElementById('remito-cliente-fecha-entrega').value = ahora.toISOString().slice(0, 10);
+    document.getElementById('remito-cliente-hora-entrega').value = ahora.toTimeString().slice(0, 5);
+    document.getElementById('remito-cliente-observaciones').value = '';
+    mostrarPedidoRemitoCliente();
+}
+
+function mostrarPedidoRemitoCliente() {
+    const pedido = listaPedidos.find(p => p.id === Number(document.getElementById('remito-cliente-pedido').value));
+    const ficha = document.getElementById('ficha-remito-cliente');
+    const tbody = document.getElementById('tabla-items-remito-cliente');
+    if (!pedido) { ficha.classList.add('hidden'); tbody.innerHTML = '<tr><td colspan="3" class="px-4 py-6 text-center text-slate-400 text-sm">Elegí la orden de pedido.</td></tr>'; return; }
+    const c = pedido.clienteObj;
+    ficha.innerHTML = `<p><b class="text-slate-700">Cliente:</b> ${c ? c.nombreMostrado : pedido.cliente}</p>
+        <p><b class="text-slate-700">Domicilio de entrega:</b> ${pedido.calleEntregaObj ? direccionDesdeCalle(pedido.calleEntregaObj, pedido.alturaEntrega, pedido.pisoEntrega, pedido.departamentoEntrega) : (c ? c.direccionCompleta : '-')}</p>
+        <p><b class="text-slate-700">Entrega pactada:</b> ${pedido.fechaEntregaEstimada ? new Date(pedido.fechaEntregaEstimada + 'T00:00:00').toLocaleDateString('es-AR') : '-'} ${pedido.horaEntregaEstimada || ''}</p>`;
+    ficha.classList.remove('hidden');
+    tbody.innerHTML = pedido.detalle.map(i => {
+        const stock = stockDisponibleProducto(i.nombre);
+        return `<tr><td class="px-4 py-3">${i.nombre}</td><td class="px-4 py-3 text-center">${i.cantidad}</td><td class="px-4 py-3 text-center ${stock < i.cantidad ? 'text-red-600 font-semibold' : 'text-slate-500'}">${stock}</td></tr>`;
+    }).join('');
+}
+
+function guardarRemitoCliente() {
+    const pedido = listaPedidos.find(p => p.id === Number(document.getElementById('remito-cliente-pedido').value));
+    if (!pedido) return alert('Elegí la orden de pedido a despachar.');
+    if (!['Confirmada', 'En preparación'].includes(pedido.estado)) return alert('La orden debe estar "Confirmada" o "En preparación".');
+    const fechaEntrega = document.getElementById('remito-cliente-fecha-entrega').value;
+    const horaEntrega = document.getElementById('remito-cliente-hora-entrega').value;
+    if (!fechaEntrega || !horaEntrega) return alert('Completá la fecha y hora de entrega.');
+    // (E-1) Stock insuficiente para el despacho.
+    const faltante = pedido.detalle.find(i => i.cantidad > stockDisponibleProducto(i.nombre));
+    if (faltante && !pedido.stockDescontado) return alert(`No hay stock suficiente de "${faltante.nombre}": regularizá la disponibilidad antes de emitir el remito.`);
+    const ahora = new Date();
+    const remito = {
+        idRemitoCliente: numRemitoClienteContador++, idOrdenPedidoCliente: pedido.id,
+        fechaEmision: ahora.toISOString().slice(0, 10), horaEmision: ahora.toTimeString().slice(0, 5),
+        fechaEntrega, horaEntrega, firmaRecepcion: '',
+        observaciones: document.getElementById('remito-cliente-observaciones').value.trim(),
+        detalle: pedido.detalle.map(i => ({ nombre: i.nombre, cantidad: i.cantidad }))
+    };
+    descontarStockPedido(pedido);
+    pedido.estado = 'Despachado';
+    listaRemitosCliente.unshift(remito);
+    guardarDatos();
+    alert(`Remito ${formatearIdentificador('REM', String(remito.idRemitoCliente).padStart(4, '0'))} emitido: el pedido ${formatearIdentificador('PED', pedido.id)} pasó a "Despachado".`);
+    pedidoRemitoClienteId = null;
+    window.location.hash = `remito-detalle-${remito.idRemitoCliente}`;
+}
+
+// (S-1) Recepción firmada: se registra la firma y la orden pasa a "Entregado".
+function registrarFirmaRemitoCliente(id) {
+    const remito = listaRemitosCliente.find(r => r.idRemitoCliente === id);
+    if (!remito || remito.firmaRecepcion) return;
+    const firma = (prompt('Aclaración de la firma de recepción:') || '').trim();
+    if (!firma) return alert('Ingresá quién firmó la recepción.');
+    const pedido = listaPedidos.find(p => p.id === remito.idOrdenPedidoCliente);
+    if (pedido && tipoPedidoTexto(pedido) === 'Pedido especial') {
+        const senaMinima = calcularTotalOrdenPedido(pedido) * 0.5;
+        if (totalCobradoPedido(pedido.id) < senaMinima) return alert(`El pedido especial requiere la seña del 50% ($ ${senaMinima.toLocaleString()}) antes de entregarse.`);
+    }
+    remito.firmaRecepcion = firma;
+    if (pedido && pedido.estado === 'Despachado') {
+        pedido.estado = 'Entregado';
+        pedido.fechaEntrega = remito.fechaEntrega; pedido.horaEntrega = remito.horaEntrega;
+    }
+    guardarDatos();
+    renderizarTablaRemitosCliente();
+}
+
+function renderizarTablaRemitosCliente() {
+    const tbody = document.getElementById('tabla-remitos-cliente');
+    const termino = normalizarTexto(document.getElementById('buscar-remitos-cliente')?.value || '').trim();
+    const fecha = f => f ? new Date(f + 'T00:00:00').toLocaleDateString('es-AR') : '-';
+    document.getElementById('kpi-remitos-cliente-total').textContent = listaRemitosCliente.length;
+    document.getElementById('kpi-remitos-cliente-sin-firma').textContent = listaRemitosCliente.filter(r => !r.firmaRecepcion).length;
+    document.getElementById('kpi-remitos-cliente-firmados').textContent = listaRemitosCliente.filter(r => r.firmaRecepcion).length;
+    const filas = listaRemitosCliente.map(r => ({ r, pedido: listaPedidos.find(p => p.id === r.idOrdenPedidoCliente) })).filter(({ r, pedido }) => {
+        const texto = `${formatearIdentificador('REM', String(r.idRemitoCliente).padStart(4, '0'))} ${formatearIdentificador('PED', r.idOrdenPedidoCliente)} ${pedido && pedido.clienteObj ? pedido.clienteObj.nombreMostrado : ''}`;
+        return !termino || normalizarTexto(texto).includes(termino);
+    });
+    tbody.innerHTML = filas.length ? filas.map(({ r, pedido }) => `
+        <tr class="hover:bg-slate-50">
+            <td class="px-5 py-3 font-semibold text-slate-900">${formatearIdentificador('REM', String(r.idRemitoCliente).padStart(4, '0'))}</td>
+            <td class="px-5 py-3 text-slate-500">${formatearIdentificador('PED', r.idOrdenPedidoCliente)}</td>
+            <td class="px-5 py-3">${pedido && pedido.clienteObj ? pedido.clienteObj.nombreMostrado : '-'}</td>
+            <td class="px-5 py-3 text-slate-500 whitespace-nowrap">${fecha(r.fechaEmision)} ${r.horaEmision || ''}</td>
+            <td class="px-5 py-3 text-slate-500 whitespace-nowrap">${fecha(r.fechaEntrega)} ${r.horaEntrega || ''}</td>
+            <td class="px-5 py-3">${r.firmaRecepcion ? `<span class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full text-xs font-medium">${r.firmaRecepcion}</span>` : '<span class="bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full text-xs font-medium">Pendiente</span>'}</td>
+            <td class="px-4 py-3 text-center whitespace-nowrap">
+                <button onclick="window.location.hash='remito-detalle-${r.idRemitoCliente}'" title="Ver remito" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100"><i data-lucide="eye" class="w-4 h-4"></i></button>
+                ${r.firmaRecepcion ? '' : `<button onclick="registrarFirmaRemitoCliente(${r.idRemitoCliente})" title="Registrar firma de recepción" class="p-2 rounded-lg text-emerald-600 hover:bg-emerald-50"><i data-lucide="signature" class="w-4 h-4"></i></button>`}
+            </td>
+        </tr>`).join('') : '<tr><td colspan="7" class="px-6 py-10 text-center text-slate-400 text-sm">No hay remitos de entrega registrados.</td></tr>';
+    lucide.createIcons();
+}
+
+function renderizarDetalleRemitoCliente(id) {
+    const r = listaRemitosCliente.find(x => x.idRemitoCliente === id);
+    const area = document.getElementById('area-detalle-remito-cliente');
+    if (!r) { area.innerHTML = '<p class="text-slate-500">Remito no encontrado.</p>'; return; }
+    const pedido = listaPedidos.find(p => p.id === r.idOrdenPedidoCliente);
+    const c = pedido ? pedido.clienteObj : null;
+    const fecha = f => f ? new Date(f + 'T00:00:00').toLocaleDateString('es-AR') : '-';
+    area.innerHTML = `
+        <div class="flex justify-between items-start border-b border-slate-200 pb-4">
+            <div><h1 class="text-2xl font-bold text-red-600">FÁBRICA DE PASTAS</h1><p class="text-xs text-slate-500">Remito de Entrega a Cliente</p>
+            <p class="text-sm font-bold text-slate-800 mt-2">${formatearIdentificador('REM', String(r.idRemitoCliente).padStart(4, '0'))}</p></div>
+            <div class="text-right text-xs text-slate-500 space-y-0.5"><p><b class="text-slate-700">Emisión:</b> ${fecha(r.fechaEmision)} ${r.horaEmision || ''}</p>
+            <p><b class="text-slate-700">Entrega:</b> ${fecha(r.fechaEntrega)} ${r.horaEntrega || ''}</p>
+            <p><b class="text-slate-700">Orden de pedido:</b> ${formatearIdentificador('PED', r.idOrdenPedidoCliente)}</p></div>
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-lg p-4 text-xs space-y-1">
+            <p><b class="text-slate-700">Cliente:</b> ${c ? c.nombreMostrado : (pedido ? pedido.cliente : '-')}</p>
+            <p><b class="text-slate-700">Domicilio de entrega:</b> ${pedido && pedido.calleEntregaObj ? direccionDesdeCalle(pedido.calleEntregaObj, pedido.alturaEntrega, pedido.pisoEntrega, pedido.departamentoEntrega) : (c ? c.direccionCompleta : '-')}</p>
+        </div>
+        <table class="w-full text-xs text-left"><thead class="border-b border-slate-300 uppercase text-slate-500"><tr><th class="py-2">Producto</th><th class="py-2 text-center">Cantidad</th></tr></thead>
+        <tbody>${r.detalle.map(d => `<tr class="border-b border-slate-100"><td class="py-2">${d.nombre}</td><td class="py-2 text-center">${d.cantidad}</td></tr>`).join('')}</tbody></table>
+        ${r.observaciones ? `<p class="text-xs text-slate-600"><b>Observaciones:</b> ${r.observaciones}</p>` : ''}
+        <p class="text-xs text-slate-600 pt-6 border-t border-dashed border-slate-300"><b>Firma de recepción:</b> ${r.firmaRecepcion || '______________________'}</p>`;
+    lucide.createIcons();
 }

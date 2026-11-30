@@ -72,15 +72,17 @@ const TABLAS_SISTEMA = [
         clave: 'tiposPedido', slug: 'tipos-pedido', grupo: 'Ventas y Cobranzas', titulo: 'Tipos de Pedido', singular: 'Tipo de Pedido', entidad: 'Tipo_Pedido', icono: 'clipboard-list',
         filas: () => dbTiposPedido, id: 'id_tipo_pedido', nombre: f => f.tipo,
         campos: [{ k: 'tipo', label: 'Tipo', tipo: 'texto' }],
-        protegidos: ['Normal', 'Evento', 'Donación', 'Web'],
-        usos: f => contar(listaPedidos, p => tipoPedidoTexto(p) === f.tipo)
+        protegidos: ['Venta de mostrador', 'Venta mayorista', 'Pedido especial'],
+        usos: f => contar(listaPedidos, p => tipoPedidoTexto(p) === f.tipo),
+        renombrar: (viejo, nuevo) => renombrarEnRegistros([listaPedidos], 'tipo_pedido', viejo, nuevo)
     },
     {
         clave: 'tiposPresupuesto', slug: 'tipos-presupuesto', grupo: 'Ventas y Cobranzas', titulo: 'Tipos de Presupuesto', singular: 'Tipo de Presupuesto', entidad: 'Tipo_Presupuesto', icono: 'file-text',
         filas: () => dbTiposPresupuesto, id: 'id_tipo_presupuesto', nombre: f => f.tipo,
         campos: [{ k: 'tipo', label: 'Tipo', tipo: 'texto' }],
-        protegidos: ['Normal', 'Evento', 'Donación'],
-        usos: f => contar(listaPresupuestos, p => tipoPedidoTexto(p) === f.tipo)
+        protegidos: ['Evento', 'Cena', 'Fiesta'],
+        usos: f => contar(listaPresupuestos, p => (p.tipo_presupuesto || 'Evento') === f.tipo),
+        renombrar: (viejo, nuevo) => renombrarEnRegistros([listaPresupuestos], 'tipo_presupuesto', viejo, nuevo)
     },
     {
         clave: 'mediosPago', slug: 'medios-pago', grupo: 'Ventas y Cobranzas', titulo: 'Medios de Pago', singular: 'Medio de Pago', entidad: 'Medio_Pago', icono: 'wallet',

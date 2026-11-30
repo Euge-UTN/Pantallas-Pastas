@@ -65,7 +65,7 @@ function renderizarStatsInicio() {
     const stats = [];
 
     if ((ROLES_POR_MODULO.ventas || []).includes(rol)) {
-        const pedidosFacturables = listaPedidos.filter(p => p.estado !== 'Cancelado');
+        const pedidosFacturables = listaPedidos.filter(p => p.estado !== 'Cancelada');
         stats.push(tarjetaStatInicio({ icono: 'clock', color: 'amber', valor: listaPedidos.filter(p => p.estado === 'Pendiente').length, label: 'Pedidos Pendientes' }));
         stats.push(tarjetaStatInicio({ icono: 'banknote', color: 'red', valor: `$ ${pedidosFacturables.reduce((a, p) => a + p.total, 0).toLocaleString()}`, label: 'Facturado Total' }));
     }
@@ -118,7 +118,7 @@ function renderizarGraficosInicio() {
         dias.push(d.toISOString().slice(0, 10));
     }
     const totalesPorDia = dias.map(fecha =>
-        listaPedidos.filter(p => p.fecha === fecha && p.estado !== 'Cancelado').reduce((acc, p) => acc + p.total, 0)
+        listaPedidos.filter(p => p.fecha === fecha && p.estado !== 'Cancelada').reduce((acc, p) => acc + p.total, 0)
     );
     if (graficoVentasPeriodo) graficoVentasPeriodo.destroy();
     graficoVentasPeriodo = new Chart(document.getElementById('grafico-ventas-periodo'), {
@@ -132,7 +132,7 @@ function renderizarGraficosInicio() {
 
     // Pedidos por estado (incluye Cancelado).
     const estadosConCancelado = ESTADOS_PEDIDO;
-    const coloresEstado = { 'Pendiente': '#f59e0b', 'Confirmado': '#0ea5e9', 'Cancelado': '#94a3b8', 'En preparación': '#3b82f6', 'Despachado': '#6366f1', 'Entregado': '#10b981' };
+    const coloresEstado = { 'Pendiente': '#f59e0b', 'Confirmada': '#0ea5e9', 'Cancelada': '#94a3b8', 'En preparación': '#3b82f6', 'Despachado': '#6366f1', 'Entregado': '#10b981' };
     const conteoPorEstado = estadosConCancelado.map(e => listaPedidos.filter(p => p.estado === e).length);
     if (graficoPedidosEstado) graficoPedidosEstado.destroy();
     graficoPedidosEstado = new Chart(document.getElementById('grafico-pedidos-estado'), {
@@ -143,7 +143,7 @@ function renderizarGraficosInicio() {
 
     // Top 5 productos más vendidos (suma de cantidad por nombre de producto, en todos los pedidos no cancelados).
     const cantidadPorProducto = {};
-    listaPedidos.filter(p => p.estado !== 'Cancelado').forEach(p => {
+    listaPedidos.filter(p => p.estado !== 'Cancelada').forEach(p => {
         (p.detalle || []).forEach(i => { cantidadPorProducto[i.nombre] = (cantidadPorProducto[i.nombre] || 0) + i.cantidad; });
     });
     const topProductos = Object.entries(cantidadPorProducto).sort((a, b) => b[1] - a[1]).slice(0, 5);

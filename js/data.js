@@ -388,12 +388,14 @@ const dbTiposDocumento = [
 const dbTiposCliente = [
     { id_tipo_cliente: 1, tipo_cliente: 'Minorista' }, { id_tipo_cliente: 2, tipo_cliente: 'Mayorista' }
 ];
+// Tipo_Pedido: modalidades de la orden de pedido (CU "Registrar pedido de cliente"). La donación no es un tipo:
+// es el atributo esDonacion de la orden.
 const dbTiposPedido = [
-    { id_tipo_pedido: 1, tipo: 'Normal' }, { id_tipo_pedido: 2, tipo: 'Evento' },
-    { id_tipo_pedido: 3, tipo: 'Donación' }, { id_tipo_pedido: 4, tipo: 'Web' }
+    { id_tipo_pedido: 1, tipo: 'Venta de mostrador' }, { id_tipo_pedido: 2, tipo: 'Venta mayorista' }, { id_tipo_pedido: 3, tipo: 'Pedido especial' }
 ];
+// Tipo_Presupuesto: pedidos especiales para eventos, cenas o fiestas.
 const dbTiposPresupuesto = [
-    { id_tipo_presupuesto: 1, tipo: 'Normal' }, { id_tipo_presupuesto: 2, tipo: 'Evento' }, { id_tipo_presupuesto: 3, tipo: 'Donación' }
+    { id_tipo_presupuesto: 1, tipo: 'Evento' }, { id_tipo_presupuesto: 2, tipo: 'Cena' }, { id_tipo_presupuesto: 3, tipo: 'Fiesta' }
 ];
 const dbTiposMantenimiento = [
     { id_tipo_mantenimiento: 1, nombre_tipo: 'Preventivo' }, { id_tipo_mantenimiento: 2, nombre_tipo: 'Correctivo' }
@@ -405,7 +407,9 @@ const NOMBRES_TABLA_PARAMETRICA = {
     tiposIva: () => dbTiposIva.map(t => t.nombre_tipo_iva),
     tiposDocumento: () => dbTiposDocumento.map(t => t.tipo),
     tiposCliente: () => dbTiposCliente.map(t => t.tipo_cliente),
-    tiposMantenimiento: () => dbTiposMantenimiento.map(t => t.nombre_tipo)
+    tiposMantenimiento: () => dbTiposMantenimiento.map(t => t.nombre_tipo),
+    tiposPedido: () => dbTiposPedido.map(t => t.tipo),
+    tiposPresupuesto: () => dbTiposPresupuesto.map(t => t.tipo)
 };
 function poblarSelectParametrico(select) {
     const nombres = NOMBRES_TABLA_PARAMETRICA[select.dataset.tablaParametrica];
@@ -608,11 +612,11 @@ class ComprobanteDevolucionCliente {
     }
 }
 
-const ESTADOS_ORDEN_REPOSICION_CLIENTE = ['Pendiente', 'En preparación', 'Despachada', 'Entregada', 'Cancelada'];
+// Estados de la orden de reposición (ámbito OrdenReposicionCliente): Pendiente (sin stock, se entrega en la próxima
+// jornada de producción) y Entregada.
+const ESTADOS_ORDEN_REPOSICION_CLIENTE = ['Pendiente', 'Entregada'];
 const COLOR_ESTADO_ORDEN_REPOSICION_CLIENTE = {
-    'Pendiente': 'bg-amber-100 text-amber-800', 'En preparación': 'bg-blue-100 text-blue-800',
-    'Despachada': 'bg-indigo-100 text-indigo-800', 'Entregada': 'bg-emerald-100 text-emerald-800',
-    'Cancelada': 'bg-red-100 text-red-700'
+    'Pendiente': 'bg-amber-100 text-amber-800', 'Entregada': 'bg-emerald-100 text-emerald-800'
 };
 function nombreEstadoOrdenReposicion(idEstado) {
     return typeof idEstado === 'string' && ESTADOS_ORDEN_REPOSICION_CLIENTE.includes(idEstado)
@@ -649,10 +653,18 @@ class OrdenReposicionCliente {
     }
 }
 
-// Un pedido se puede editar mientras todavía no salió despachado.
-const ESTADOS_PEDIDO_EDITABLES = ['Pendiente', 'Confirmado', 'En preparación'];
+// Modificar pedido de cliente: solo en "Pendiente" o "Confirmada"; en los pedidos mayoristas y especiales,
+// con al menos 48 horas de antelación a la entrega.
+const ESTADOS_PEDIDO_EDITABLES = ['Pendiente', 'Confirmada'];
+function horasHastaEntregaPedido(pedido, ahora = new Date()) {
+    const fecha = pedido.fechaEntregaEstimada || pedido.fechaEntrega;
+    if (!fecha) return Infinity;
+    return (new Date(`${fecha}T${pedido.horaEntregaEstimada || pedido.horaEntrega || '00:00'}`) - ahora) / 3600000;
+}
 function pedidoEsEditable(pedido) {
-    return ESTADOS_PEDIDO_EDITABLES.includes(pedido.estado);
+    if (!ESTADOS_PEDIDO_EDITABLES.includes(pedido.estado)) return false;
+    const tipo = tipoPedidoTexto(pedido);
+    return tipo === 'Venta de mostrador' || horasHastaEntregaPedido(pedido) >= 48;
 }
 
 // Marca: entidad compartida entre Maquinaria y Materia Prima (Marca_Maquinaria / Materia_Prima -> Marca del diagrama).
@@ -727,11 +739,11 @@ class MateriaPrima {
     }
 }
 
-const ESTADOS_PEDIDO = ['Pendiente', 'Confirmado', 'Cancelado', 'En preparación', 'Despachado', 'Entregado'];
-const FLUJO_ESTADOS_PEDIDO = ['Pendiente', 'Confirmado', 'En preparación', 'Despachado', 'Entregado'];
+const ESTADOS_PEDIDO = ['Pendiente', 'Confirmada', 'Cancelada', 'En preparación', 'Despachado', 'Entregado'];
+const FLUJO_ESTADOS_PEDIDO = ['Pendiente', 'Confirmada', 'En preparación', 'Despachado', 'Entregado'];
 const COLOR_ESTADO_PEDIDO = {
-    'Pendiente': 'bg-amber-100 text-amber-800', 'Confirmado': 'bg-sky-100 text-sky-800',
-    'Cancelado': 'bg-slate-200 text-slate-600', 'En preparación': 'bg-blue-100 text-blue-800',
+    'Pendiente': 'bg-amber-100 text-amber-800', 'Confirmada': 'bg-sky-100 text-sky-800',
+    'Cancelada': 'bg-slate-200 text-slate-600', 'En preparación': 'bg-blue-100 text-blue-800',
     'Despachado': 'bg-indigo-100 text-indigo-800', 'Entregado': 'bg-emerald-100 text-emerald-800'
 };
 
@@ -759,19 +771,94 @@ function badgeTipoCliente(tipo) {
     return `<span class="text-xs ${COLOR_TIPO_CLIENTE[tipo] || 'bg-slate-100 text-slate-700'} px-2 py-1 rounded whitespace-nowrap">${tipo}</span>`;
 }
 
-// Clasificación de un Pedido (y, por extensión, de su Comprobante de Venta) en una sola etiqueta.
-// Prioridad Donación > Evento > Web > Normal: un pedido puede tildar varias banderas a la vez
-// (ej. evento + web), pero esta etiqueta muestra la que más condiciona su circuito administrativo.
-const COLOR_TIPO_PEDIDO = { 'Donación': 'bg-pink-100 text-pink-800', 'Evento': 'bg-violet-100 text-violet-800', 'Web': 'bg-sky-100 text-sky-800', 'Normal': 'bg-slate-100 text-slate-600' };
+// Tipo de pedido (Tipo_Pedido) de una orden; los comprobantes y pagos lo toman de su orden de pedido.
+// La donación (esDonacion) se muestra aparte, como una marca de la orden.
+const COLOR_TIPO_PEDIDO = { 'Venta de mostrador': 'bg-slate-100 text-slate-600', 'Venta mayorista': 'bg-indigo-100 text-indigo-800', 'Pedido especial': 'bg-violet-100 text-violet-800', 'Donación': 'bg-pink-100 text-pink-800' };
+function pedidoDeDocumento(obj) {
+    if (!obj) return {};
+    const id = obj.id_orden_pedido_cliente ?? obj.idOrdenPedidoCliente;
+    return (id && typeof listaPedidos !== 'undefined' && listaPedidos.find(p => p.id === Number(id))) || obj;
+}
 function tipoPedidoTexto(obj) {
-    if (obj.esDonacion) return 'Donación';
-    if (obj.esEvento) return 'Evento';
-    if (obj.esWeb) return 'Web';
-    return 'Normal';
+    const p = pedidoDeDocumento(obj);
+    if (p.tipo_pedido) return p.tipo_pedido;
+    if (p.esEvento) return 'Pedido especial';
+    return p.tipo === 'Mayorista' ? 'Venta mayorista' : 'Venta de mostrador';
+}
+function esDonacionDocumento(obj) { return !!pedidoDeDocumento(obj).esDonacion; }
+function coincideTipoPedido(obj, filtro) {
+    if (!filtro) return true;
+    return filtro === 'Donación' ? esDonacionDocumento(obj) : tipoPedidoTexto(obj) === filtro;
 }
 function badgeTipoPedido(obj) {
     const texto = tipoPedidoTexto(obj);
-    return `<span class="text-xs px-2 py-0.5 rounded-full whitespace-nowrap ${COLOR_TIPO_PEDIDO[texto]}">${texto}</span>`;
+    const donacion = esDonacionDocumento(obj) ? ` <span class="text-xs px-2 py-0.5 rounded-full whitespace-nowrap ${COLOR_TIPO_PEDIDO['Donación']}">Donación</span>` : '';
+    return `<span class="text-xs px-2 py-0.5 rounded-full whitespace-nowrap ${COLOR_TIPO_PEDIDO[texto] || 'bg-slate-100 text-slate-600'}">${texto}</span>${donacion}`;
+}
+
+// ---------- Patrón Strategy: valorización de la orden de pedido ----------
+// EstrategiaPrecio.calcula(precioUnitario, cantidad, porcentajeBonificacion), con tres estrategias concretas.
+const ESTRATEGIAS_PRECIO = {
+    PrecioMostrador: { calcula: (precioUnitario, cantidad) => precioUnitario * cantidad },
+    PrecioBonificacion: { calcula: (precioUnitario, cantidad, porcentaje) => precioUnitario * cantidad * (1 - porcentaje / 100) },
+    PrecioDonacion: { calcula: () => 0 }
+};
+// Elección de la estrategia al registrar el pedido: donación > bonificación del cliente > precio regular.
+function estrategiaPrecioPedido(pedido) {
+    if (pedido.esDonacion) return ESTRATEGIAS_PRECIO.PrecioDonacion;
+    if ((Number(pedido.bonificacion) || 0) > 0) return ESTRATEGIAS_PRECIO.PrecioBonificacion;
+    return ESTRATEGIAS_PRECIO.PrecioMostrador;
+}
+// calcularTotal(): suma, para cada renglón, estrategiaPrecio.calcula(precioUnitario, cantidad, porcentajeBonificacion).
+function calcularTotalOrdenPedido(pedido) {
+    const estrategia = estrategiaPrecioPedido(pedido);
+    const total = (pedido.detalle || []).reduce((acc, i) => acc + estrategia.calcula(Number(i.precioUnitario) || 0, Number(i.cantidad) || 0, Number(pedido.bonificacion) || 0), 0);
+    return Math.round(total * 100) / 100;
+}
+
+// ---------- Cuenta corriente del cliente (se calcula: no es atributo) ----------
+// El pago se imputa a la orden de pedido (ComprobantePagoCliente.idOrdenPedidoCliente).
+function pagosVigentesDePedido(idPedido) {
+    return (typeof listaComprobantesPago === 'undefined' ? [] : listaComprobantesPago)
+        .filter(cp => !cp.es_anulado && Number(cp.id_orden_pedido_cliente) === Number(idPedido));
+}
+function totalCobradoPedido(idPedido) {
+    return pagosVigentesDePedido(idPedido).reduce((acc, cp) => acc + (Number(cp.importe) || 0), 0);
+}
+function saldoPedido(pedido) {
+    if (!pedido || pedido.estado === 'Cancelada' || pedido.esDonacion) return 0;
+    return Math.max(0, Math.round((calcularTotalOrdenPedido(pedido) - totalCobradoPedido(pedido.id)) * 100) / 100);
+}
+function mismoCliente(a, b) { return !!a && !!b && String(a.numero_documento) === String(b.numero_documento); }
+function pedidosCuentaCorrienteCliente(cliente) {
+    return listaPedidos.filter(p => mismoCliente(p.clienteObj, cliente) && p.esCuentaCorriente && p.estado !== 'Cancelada' && !p.esDonacion);
+}
+function deudaCuentaCorrienteCliente(cliente) {
+    return pedidosCuentaCorrienteCliente(cliente).reduce((acc, p) => acc + saldoPedido(p), 0);
+}
+// Deuda vencida: saldo de pedidos en cuenta corriente despachados o entregados hace más de 30 días.
+const DIAS_VENCIMIENTO_CUENTA_CORRIENTE = 30;
+function deudaVencidaCliente(cliente, hoy = new Date()) {
+    return pedidosCuentaCorrienteCliente(cliente).filter(p => {
+        if (!['Despachado', 'Entregado'].includes(p.estado)) return false;
+        const fecha = p.fechaEntrega || p.fechaEntregaEstimada || p.fecha;
+        return fecha && (hoy - new Date(fecha + 'T00:00:00')) / 86400000 > DIAS_VENCIMIENTO_CUENTA_CORRIENTE;
+    }).reduce((acc, p) => acc + saldoPedido(p), 0);
+}
+
+// ---------- Stock de productos ----------
+function productoPorNombre(nombre) { return listaProductos.find(p => normalizarTexto(p.nombre) === normalizarTexto(nombre)) || null; }
+function stockDisponibleProducto(nombre) { const p = productoPorNombre(nombre); return p ? Number(p.stock_actual) || 0 : 0; }
+// La orden descuenta el stock una sola vez: al entregarse en el mostrador, al despacharse (remito) o al donarse.
+function descontarStockPedido(pedido) {
+    if (!pedido || pedido.stockDescontado) return;
+    moverStockProductos(pedido.detalle, -1);
+    pedido.stockDescontado = true;
+}
+function reincorporarStockPedido(pedido) {
+    if (!pedido || !pedido.stockDescontado) return;
+    moverStockProductos(pedido.detalle, +1);
+    pedido.stockDescontado = false;
 }
 
 // ---------- Compras: catálogo de materias primas y estados de Orden de Compra ----------
@@ -1024,11 +1111,12 @@ function generarComprobanteVenta(pedido) {
         id_empleado: pedido.empleado,
         fecha_emision: pedido.fecha,
         hora_emision: pedido.hora,
-        condicion_venta: pedido.tipo === 'Mayorista' ? 'Cuenta Corriente' : 'Contado',
+        condicion_venta: pedido.esCuentaCorriente ? 'Cuenta Corriente' : 'Contado',
         esEvento: !!pedido.esEvento,
         esDonacion: !!pedido.esDonacion,
         esWeb: !!pedido.esWeb,
         es_anulado: false,
+        motivo_anulacion: '',
         subtotal,
         porcentaje_bonificacion: pedido.esDonacion ? 100 : (pedido.bonificacion || 0),
         total: pedido.total,
@@ -1036,7 +1124,6 @@ function generarComprobanteVenta(pedido) {
         detalle: construirDetalleComprobanteVenta(pedido, idComprobante)
     };
     listaComprobantesVenta.unshift(comprobante);
-    moverStockProductos(comprobante.detalle, -1);
     return comprobante;
 }
 
@@ -1045,13 +1132,14 @@ function generarComprobanteVenta(pedido) {
 function actualizarComprobanteVenta(pedido) {
     const existente = obtenerComprobanteVentaPorPedido(pedido.id);
     if (!existente) return generarComprobanteVenta(pedido);
+    if (existente.es_anulado) return existente;
 
     existente.id_tipo_comprobante_venta = (pedido.clienteObj && pedido.clienteObj.condicion_iva === 'Responsable Inscripto') ? 1 : 2;
     existente.id_cliente = pedido.clienteObj ? pedido.clienteObj.numero_documento : null;
     existente.clienteObj = pedido.clienteObj;
     existente.cliente = pedido.cliente;
     existente.id_empleado = pedido.empleado;
-    existente.condicion_venta = pedido.tipo === 'Mayorista' ? 'Cuenta Corriente' : 'Contado';
+    existente.condicion_venta = pedido.esCuentaCorriente ? 'Cuenta Corriente' : 'Contado';
     existente.esEvento = !!pedido.esEvento;
     existente.esDonacion = !!pedido.esDonacion;
     existente.esWeb = !!pedido.esWeb;
@@ -1059,45 +1147,43 @@ function actualizarComprobanteVenta(pedido) {
     existente.porcentaje_bonificacion = pedido.esDonacion ? 100 : (pedido.bonificacion || 0);
     existente.total = pedido.total;
     existente.observaciones = pedido.observaciones || '';
-    if (!existente.es_anulado) moverStockProductos(existente.detalle, +1);
     existente.detalle = construirDetalleComprobanteVenta(pedido, existente.id_comprobante_venta_cliente);
-    if (!existente.es_anulado) moverStockProductos(existente.detalle, -1);
     return existente;
 }
 
 function obtenerComprobanteVentaPorPedido(idPedido) {
-    return listaComprobantesVenta.find(cv => cv.id_orden_pedido_cliente === idPedido);
+    return listaComprobantesVenta.find(cv => cv.id_orden_pedido_cliente === idPedido && !cv.es_anulado)
+        || listaComprobantesVenta.find(cv => cv.id_orden_pedido_cliente === idPedido);
 }
 
-function anularComprobanteVenta(comprobante) {
+// Anular comprobante de venta a cliente: se marca como anulado con el motivo en las observaciones;
+// luego puede emitirse un comprobante nuevo para la misma orden de pedido.
+function anularComprobanteVenta(comprobante, motivo = '') {
     if (!comprobante || comprobante.es_anulado) return;
     comprobante.es_anulado = true;
-    moverStockProductos(comprobante.detalle, +1);
+    comprobante.motivo_anulacion = motivo;
+    if (motivo) comprobante.observaciones = [comprobante.observaciones, `Anulado: ${motivo}`].filter(Boolean).join(' · ');
 }
 
-function anularComprobanteVentaDePedido(idPedido) {
-    anularComprobanteVenta(obtenerComprobanteVentaPorPedido(idPedido));
+function anularComprobanteVentaDePedido(idPedido, motivo = 'Pedido cancelado.') {
+    listaComprobantesVenta.filter(cv => cv.id_orden_pedido_cliente === idPedido && !cv.es_anulado).forEach(cv => anularComprobanteVenta(cv, motivo));
 }
 
-// Un pedido está cobrado cuando tiene al menos un Comprobante de Pago vigente asociado a su Comprobante de Venta.
+// El pago se imputa a la orden de pedido: la orden está cobrada cuando sus pagos vigentes cubren el total.
 function pedidoEstaCobrado(idPedido) {
-    const comprobante = obtenerComprobanteVentaPorPedido(idPedido);
-    if (!comprobante) return false;
-    return comprobanteVentaEstaCobrado(comprobante.id_comprobante_venta_cliente);
+    const pedido = listaPedidos.find(p => p.id === Number(idPedido));
+    return !!pedido && calcularTotalOrdenPedido(pedido) > 0 && saldoPedido(pedido) <= 0;
 }
 
-// Suma de los cobros vigentes (no anulados) asociados a un Comprobante de Venta. Permite cobros parciales
-// (ej. una seña) sin perder noción de cuánto falta cobrar todavía.
+// Cobrado del comprobante de venta = cobrado de su orden de pedido (permite pagos parciales, como la seña).
 function totalCobradoComprobanteVenta(idComprobanteVenta) {
-    return listaComprobantesPago
-        .filter(cp => cp.id_comprobante_venta_cliente === idComprobanteVenta && !cp.es_anulado)
-        .reduce((acc, cp) => acc + cp.importe, 0);
+    const cv = listaComprobantesVenta.find(c => c.id_comprobante_venta_cliente === idComprobanteVenta);
+    return cv ? totalCobradoPedido(cv.id_orden_pedido_cliente) : 0;
 }
 
 function comprobanteVentaEstaCobrado(idComprobanteVenta) {
     const cv = listaComprobantesVenta.find(c => c.id_comprobante_venta_cliente === idComprobanteVenta);
-    if (!cv) return false;
-    return totalCobradoComprobanteVenta(idComprobanteVenta) >= cv.total;
+    return !!cv && pedidoEstaCobrado(cv.id_orden_pedido_cliente);
 }
 
 // Estado de un Comprobante de Venta para el listado de Ventas > Comprobantes de Venta.
@@ -1182,6 +1268,8 @@ function crearPDFComprobanteEjemplo(nombre, proveedor, fecha, total) {
     return { nombre, tipo: 'application/pdf', datos: `data:application/pdf;base64,${btoa(pdf)}` };
 }
 
+function calcularTotalOrdenPedidoSemilla(p) { return calcularTotalOrdenPedido(p); }
+
 function crearDatosIniciales() {
     const clientes = [
         new Cliente('', '', 'CUIT', '30712345678', dbCalles[0], '450', '(02392) 456789', 'compras@hotelplaza.com', 'Responsable Inscripto', 'Mayorista', 150000, 'Hotel Plaza S.A.', '2023-02-10', true, [], 'hotelplaza', 'hotelplaza123'),
@@ -1263,7 +1351,7 @@ function crearDatosIniciales() {
         new DetalleReceta(4, 1, 1, 4.5), new DetalleReceta(4, 3, 1, 3.5)
     ];
     const pedidos = [
-        { id: 1052, clienteObj: clientes[1], cliente: 'Restaurante Don Mosa', tipo: 'Mayorista', esEvento: true, esDonacion: false, esWeb: true, bonificacion: 20,
+        { id: 1052, clienteObj: clientes[1], cliente: 'Restaurante Don Mosa', tipo: 'Mayorista', esDonacion: false, esWeb: true, bonificacion: 10,
           empleado: 'Sistema Web', observaciones: 'Pedido ingresado automáticamente desde tienda-online.html.', estado: 'Pendiente', fecha: '2026-10-09', hora: '20:15',
           fechaEntregaEstimada: '2026-10-18', horaEntregaEstimada: '19:00',
           detalle: [{ id: 1, nombre: 'Sorrentinos de Jamón y Queso', tipo: 'Pastas Rellenas', cantidad: 25, precioUnitario: 4200, subtotal: 105000 }], total: 84000 },
@@ -1335,7 +1423,7 @@ function crearDatosIniciales() {
           detalle: [{ id: 1, nombre: 'Ñoquis de Papa', tipo: 'Pastas Secas', cantidad: 5, precioUnitario: 3000, subtotal: 15000 }], total: 0 },
 
         { id: 1038, clienteObj: clientes[0], cliente: 'Hotel Plaza S.A.', tipo: 'Mayorista', esDonacion: false, bonificacion: 0,
-          empleado: 'Carlos Gómez', observaciones: '', estado: 'Cancelado', fecha: '2026-09-23', hora: '09:00',
+          empleado: 'Carlos Gómez', observaciones: '', estado: 'Cancelada', fecha: '2026-09-23', hora: '09:00',
           detalle: [{ id: 1, nombre: 'Salsa Fileto en Pote', tipo: 'Salsas', cantidad: 10, precioUnitario: 1200, subtotal: 12000 }], total: 12000 },
 
         { id: 1037, clienteObj: clientes[1], cliente: 'Restaurante Don Mosa', tipo: 'Mayorista', esDonacion: false, bonificacion: 10,
@@ -1364,6 +1452,17 @@ function crearDatosIniciales() {
               items: [{ nombre: 'Ñoquis de Papa', tipo: 'Pastas Secas', cantidad: 1 }], fecha: '2026-09-18', hora: '09:40' }] }
     ];
 
+    // Atributos de OrdenPedidoCliente: tipo de pedido, cuenta corriente, fecha y hora del pedido y de entrega,
+    // presupuesto vinculado y si la orden ya descontó el stock (entregada o despachada).
+    pedidos.forEach(p => {
+        p.tipo_pedido = p.esEvento ? 'Pedido especial' : (p.tipo === 'Mayorista' ? 'Venta mayorista' : 'Venta de mostrador');
+        p.esCuentaCorriente = !!(p.clienteObj && p.clienteObj.tiene_cuenta_corriente && p.tipo === 'Mayorista');
+        p.fechaPedido = p.fecha; p.horaPedido = p.hora;
+        if (!p.fechaEntregaEstimada) { p.fechaEntregaEstimada = p.fechaEntrega || p.fecha; p.horaEntregaEstimada = p.horaEntrega || p.hora; }
+        p.stockDescontado = ['Despachado', 'Entregado'].includes(p.estado);
+        p.total = calcularTotalOrdenPedidoSemilla(p);
+    });
+
     const pedidoConDevolucionEjemplo = pedidos.find(p => p.id === 1033);
     const comprobantesDevolucionCliente = [new ComprobanteDevolucionCliente(
         1, pedidoConDevolucionEjemplo.id, 0, '2026-09-18', '09:40', '2026-09-18', '09:40',
@@ -1382,11 +1481,11 @@ function crearDatosIniciales() {
     // Presupuestos: cotizaciones previas a confirmar un pedido. Algunos ya se convirtieron en una de las órdenes de arriba.
     const presupuestos = [
         { id: 7, clienteObj: clientes[2], cliente: 'María Gómez', tipo: 'Minorista', esEvento: false,
-          observaciones: '', estado: 'Pendiente', idPedidoGenerado: null, creadoPor: 'Eugenia Fernández', fecha: '2026-10-06', hora: '11:20', fecha_vencimiento: '2026-10-13',
+          observaciones: '', estado: 'Pendiente', idPedidoGenerado: null, creadoPor: 'Eugenia Fernández', fecha: '2026-11-26', hora: '11:20', fecha_vencimiento: '2026-12-20',
           detalle: [{ id: 1, nombre: 'Tallarines al Huevo', tipo: 'Pasta', subtipo: 'Seca', cantidad: 2, precioUnitario: 2800, subtotal: 5600 }], total: 5600 },
 
         { id: 6, clienteObj: clientes[1], cliente: 'Restaurante Don Mosa', tipo: 'Mayorista', esEvento: true,
-          observaciones: 'Presupuesto para evento de cumpleaños empresarial.', estado: 'Pendiente', idPedidoGenerado: null, creadoPor: 'Josefina Silva', fecha: '2026-10-05', hora: '16:40', fecha_vencimiento: '2026-10-25',
+          observaciones: 'Presupuesto para evento de cumpleaños empresarial.', estado: 'Pendiente', idPedidoGenerado: null, creadoPor: 'Josefina Silva', fecha: '2026-11-25', hora: '16:40', fecha_vencimiento: '2026-12-20',
           detalle: [
               { id: 1, nombre: 'Ravioles de Ricotta y Verdura', tipo: 'Pasta', subtipo: 'Rellena', cantidad: 25, precioUnitario: 3500, subtotal: 87500 },
               { id: 2, nombre: 'Salsa Fileto en Pote', tipo: 'Salsa', subtipo: 'Clásica', cantidad: 10, precioUnitario: 1200, subtotal: 12000 }
@@ -1419,9 +1518,23 @@ function crearDatosIniciales() {
           ], total: 150000 }
     ];
 
-    // El Comprobante de Venta se genera al despachar; los pedidos previos a ese estado no tienen uno.
+    // Presupuesto de cliente: tipo de presupuesto (evento, cena o fiesta) y estados Pendiente, Aceptado y Rechazado
+    // (vencido no es un estado: se calcula con la fecha de vencimiento).
+    presupuestos.forEach(pr => {
+        pr.tipo_presupuesto = pr.esEvento ? 'Evento' : 'Cena';
+        pr.esEvento = true;
+        if (pr.estado === 'Convertido') pr.estado = 'Aceptado';
+        if (pr.estado === 'Anulado') pr.estado = 'Rechazado';
+        pr.total = calcularTotalOrdenPedido(pr);
+    });
+    pedidos.filter(p => p.idPresupuestoOrigen).forEach(p => {
+        const pr = presupuestos.find(x => x.id === p.idPresupuestoOrigen);
+        if (pr) { pr.estado = 'Aceptado'; pr.idPedidoGenerado = p.id; }
+    });
+
+    // El Comprobante de Venta se emite al registrar la orden (inclusión): toda orden que no sea donación tiene uno.
     let contadorComprobanteVenta = 1;
-    const comprobantesVenta = pedidos.slice().reverse().filter(pedido => ['Despachado', 'Entregado', 'Cancelado'].includes(pedido.estado)).map(pedido => {
+    const comprobantesVenta = pedidos.slice().reverse().filter(pedido => !pedido.esDonacion).map(pedido => {
         const idComprobante = contadorComprobanteVenta++;
         return {
             id_comprobante_venta_cliente: idComprobante,
@@ -1433,11 +1546,12 @@ function crearDatosIniciales() {
             id_empleado: pedido.empleado,
             fecha_emision: pedido.fecha,
             hora_emision: pedido.hora,
-            condicion_venta: pedido.tipo === 'Mayorista' ? 'Cuenta Corriente' : 'Contado',
+            condicion_venta: pedido.esCuentaCorriente ? 'Cuenta Corriente' : 'Contado',
             esEvento: !!pedido.esEvento,
             esDonacion: !!pedido.esDonacion,
             esWeb: !!pedido.esWeb,
-            es_anulado: pedido.estado === 'Cancelado',
+            es_anulado: pedido.estado === 'Cancelada',
+            motivo_anulacion: pedido.estado === 'Cancelada' ? 'Pedido cancelado.' : '',
             subtotal: (pedido.detalle || []).reduce((acc, i) => acc + i.subtotal, 0),
             porcentaje_bonificacion: pedido.esDonacion ? 100 : (pedido.bonificacion || 0),
             total: pedido.total,
@@ -1448,6 +1562,18 @@ function crearDatosIniciales() {
             }))
         };
     }).reverse();
+
+    // Remitos de entrega a cliente (RemitoCliente): despachos con vehículo propio de pedidos mayoristas y especiales.
+    let contadorRemitoCliente = 1;
+    const remitosCliente = pedidos.slice().reverse()
+        .filter(p => ['Despachado', 'Entregado'].includes(p.estado) && ['Venta mayorista', 'Pedido especial'].includes(p.tipo_pedido))
+        .map(p => ({
+            idRemitoCliente: contadorRemitoCliente++, idOrdenPedidoCliente: p.id,
+            fechaEmision: p.fechaEntregaEstimada || p.fecha, horaEmision: '08:00',
+            fechaEntrega: p.fechaEntrega || p.fechaEntregaEstimada || p.fecha, horaEntrega: p.horaEntrega || p.horaEntregaEstimada || '10:00',
+            firmaRecepcion: p.estado === 'Entregado' ? 'Recibido por el cliente' : '', observaciones: '',
+            detalle: p.detalle.map(i => ({ nombre: i.nombre, cantidad: i.cantidad }))
+        }));
 
     // Pagos ya recibidos para los pedidos que llegaron a "Entregado" (simulan cobros históricos previos a esta sesión).
     let contadorComprobantePago = 1;
@@ -1466,7 +1592,9 @@ function crearDatosIniciales() {
         if (!cv || !cv.total) return;
         comprobantesPago.push({
             id_comprobante_pago_cliente: contadorComprobantePago++,
+            id_orden_pedido_cliente: pago.idPedido,
             id_comprobante_venta_cliente: cv.id_comprobante_venta_cliente,
+            fecha_emision: pago.fecha, hora_emision: pago.hora, fecha_anulacion: '', motivo_anulacion: '',
             id_cliente: cv.id_cliente,
             clienteObj: cv.clienteObj,
             cliente: cv.cliente,
@@ -1653,13 +1781,13 @@ function crearDatosIniciales() {
 
     return {
         clientes, proveedores, empleados, maquinaria, productos, materiasPrimas, recetas, detallesReceta, pedidos, comprobantesVenta, comprobantesPago, comprobantesDevolucionCliente, ordenesReposicionCliente,
-        presupuestos, presupuestosProveedor, pedidosMateriaPrima: [], comprobantesCompraProveedor, comprobantesPagoProveedor, comprobantesProveedorDemoInicializados: true, remitos,
+        presupuestos, remitosCliente, presupuestosProveedor, pedidosMateriaPrima: [], comprobantesCompraProveedor, comprobantesPagoProveedor, comprobantesProveedorDemoInicializados: true, remitos,
         ordenesProduccion, ordenesMantenimiento, ordenesCompra,
         cajaDiaria: 0,
         contadores: {
             recibo: 1, ordenCompra: 106, lote: 10, pedido: 1053, empleado: 9, maquinaria: 5, ordenMant: 6, ordenProduccion: 8,
             comprobanteVenta: contadorComprobanteVenta, comprobantePago: contadorComprobantePago, comprobanteDevolucionCliente: 2, ordenReposicionCliente: 2, presupuesto: 8, presupuestoProveedor: 7,
-            comprobanteCompraProveedor: 5, comprobantePagoProveedor: 4, pedidoMateriaPrima: 1, remito: 3,
+            comprobanteCompraProveedor: 5, comprobantePagoProveedor: 4, pedidoMateriaPrima: 1, remito: 3, remitoCliente: contadorRemitoCliente,
             producto: productos.length + 1, materiaPrima: materiasPrimas.length + 1, receta: recetas.length + 1
         }
     };
@@ -1886,6 +2014,7 @@ let listaPedidosMateriaPrima = DATOS.pedidosMateriaPrima || [];
 let listaComprobantesCompraProveedor = DATOS.comprobantesCompraProveedor || [];
 let listaComprobantesPagoProveedor = DATOS.comprobantesPagoProveedor || [];
 let listaRemitos = DATOS.remitos;
+let listaRemitosCliente = DATOS.remitosCliente || [];
 let totalCajaAcumulado = DATOS.cajaDiaria;
 
 let numReciboContador = DATOS.contadores.recibo;
@@ -1909,6 +2038,7 @@ let numPresupuestoProveedorContador = DATOS.contadores.presupuestoProveedor;
 let numComprobanteCompraProveedorContador = DATOS.contadores.comprobanteCompraProveedor;
 let numComprobantePagoProveedorContador = DATOS.contadores.comprobantePagoProveedor;
 let numRemitoContador = DATOS.contadores.remito;
+let numRemitoClienteContador = DATOS.contadores.remitoCliente || (listaRemitosCliente.length + 1);
 
 function guardarDatos() {
     const serializado = {
@@ -1935,7 +2065,7 @@ function guardarDatos() {
             presupuesto: numPresupuestoContador, presupuestoProveedor: numPresupuestoProveedorContador,
             comprobanteCompraProveedor: numComprobanteCompraProveedorContador, comprobantePagoProveedor: numComprobantePagoProveedorContador,
             pedidoMateriaPrima: numPedidoMateriaPrimaContador,
-            remito: numRemitoContador, producto: numProductoContador, materiaPrima: numMateriaPrimaContador,
+            remito: numRemitoContador, remitoCliente: numRemitoClienteContador, producto: numProductoContador, materiaPrima: numMateriaPrimaContador,
             receta: numRecetaContador
         },
         ordenesCompra: listaOrdenesCompra.map(oc => {
@@ -1953,6 +2083,7 @@ function guardarDatos() {
             const { proveedorObj, ...resto } = r;
             return { ...resto, proveedorDocumento: proveedorObj ? proveedorObj.numero_documento : null };
         }),
+        remitosCliente: listaRemitosCliente,
         pedidos: listaPedidos.map(p => {
             const { clienteObj, ...resto } = p;
             return { ...resto, clienteDocumento: clienteObj ? clienteObj.numero_documento : null };
