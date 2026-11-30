@@ -110,7 +110,7 @@ function movimientosTarjetaMonto(modo, desde, hasta) {
     if (modo === 'compras') {
         return listaOrdenesCompra
             .filter(oc => oc.estado !== 'Cancelada' && coincideRangoFecha(desde, hasta, oc.fecha_emision))
-            .map(oc => ({ monto: oc.total, grupo: oc.condicion_pago || 'Sin condición' }));
+            .map(oc => ({ monto: totalOrdenCompra(oc), grupo: oc.condicion_pago || 'Sin condición' }));
     }
     return listaComprobantesPago
         .filter(cp => !cp.es_anulado && coincideRangoFecha(desde, hasta, cp.fecha_pago))
@@ -726,18 +726,21 @@ class Producto {
     }
 }
 
+// MateriaPrima: factor_conversion = unidades de stock que trae cada unidad de compra (bolsa de 50 kg -> 50).
+// marcas = MarcaMateriaPrima (id de Marca) y proveedores = MateriaPrimaProveedor (documento del proveedor).
 class MateriaPrima {
-    constructor(id_materia_prima, id_unidad_medida, id_tipo_materia_prima, id_marca, nombre_materia_prima, descripcion, estado_activa, factor_conversion, stock_actual, stock_minimo, stock_maximo, tiene_vencimiento, fecha_vencimiento, precio_unitario) {
+    constructor(id_materia_prima, id_unidad_medida, id_tipo_materia_prima, marcas, nombre_materia_prima, descripcion, estado_activa, factor_conversion, stock_actual, stock_minimo, stock_maximo, tiene_vencimiento, proveedores) {
         this.id_materia_prima = id_materia_prima; this.id_unidad_medida = id_unidad_medida; this.id_tipo_materia_prima = id_tipo_materia_prima;
-        this.id_marca = id_marca || null;
+        this.marcas = Array.isArray(marcas) ? marcas : (marcas ? [marcas] : []);
         this.nombre_materia_prima = nombre_materia_prima; this.descripcion = descripcion || '';
         this.estado_activa = estado_activa === undefined ? true : !!estado_activa;
         this.factor_conversion = factor_conversion || 1;
         this.stock_actual = stock_actual || 0; this.stock_minimo = stock_minimo || 0; this.stock_maximo = stock_maximo || 0;
-        this.tiene_vencimiento = !!tiene_vencimiento; this.fecha_vencimiento = fecha_vencimiento || null;
-        this.precio_unitario = precio_unitario;
+        this.tiene_vencimiento = !!tiene_vencimiento;
+        this.proveedores = Array.isArray(proveedores) ? proveedores : [];
     }
 }
+const nombresMarcasMateriaPrima = mp => (mp.marcas || []).map(nombreMarca).join(', ') || '-';
 
 const ESTADOS_PEDIDO = ['Pendiente', 'Confirmada', 'Cancelada', 'En preparación', 'Despachado', 'Entregado'];
 const FLUJO_ESTADOS_PEDIDO = ['Pendiente', 'Confirmada', 'En preparación', 'Despachado', 'Entregado'];
@@ -875,41 +878,22 @@ function nombreTipoMateriaPrima(id_tipo_materia_prima) {
     return t ? t.nombre : '-';
 }
 
-// Catálogo de compra: Compras compra por envase. `id_materia_prima` indica a qué Materia Prima corresponde y
-// `contenido` cuántas unidades de su stock trae cada envase (2 Bolsas 50kg -> +100 kg al recibir el remito).
-const CATALOGO_MATERIAS_PRIMAS = [
-    { clave: 'harina', id_materia_prima: 1, contenido: 50, id_tipo_materia_prima: 1, id_marca: 5, nombre: 'Harina 0000 (Bolsa 50kg)', precio: 25000 },
-    { clave: 'huevos', id_materia_prima: 2, contenido: 30, id_tipo_materia_prima: 2, id_marca: 6, nombre: 'Huevos Frescos (Cajón 30 dzn)', precio: 18000 },
-    { clave: 'ricotta', id_materia_prima: 3, contenido: 10, id_tipo_materia_prima: 3, id_marca: 7, nombre: 'Ricotta Fresca (Balde 10kg)', precio: 14000 },
-    { clave: 'mozzarella', id_materia_prima: 4, contenido: 5, id_tipo_materia_prima: 3, id_marca: 7, nombre: 'Queso Mozzarella (Bloque 5kg)', precio: 22000 },
-    { clave: 'cajas', id_materia_prima: 5, contenido: 100, id_tipo_materia_prima: 4, id_marca: 7, nombre: 'Cajas para Ravioles (Pack x100)', precio: 8500 }
-];
-
-// Una materia prima nueva (dada de alta desde Producción o desde Compras) se suma al catálogo de compra con la
-// clave "mp-<id>", de a una unidad de stock por vez; la clave queda guardada en el objeto para volver a sumarla
-// al recargar (ver cargarDatos).
-function agregarMateriaPrimaAlCatalogoCompras(mp) {
-    mp.clave_catalogo = mp.clave_catalogo || `mp-${mp.id_materia_prima}`;
-    let item = CATALOGO_MATERIAS_PRIMAS.find(c => c.clave === mp.clave_catalogo);
-    if (!item) {
-        item = { clave: mp.clave_catalogo, id_materia_prima: mp.id_materia_prima, contenido: 1, id_tipo_materia_prima: mp.id_tipo_materia_prima, id_marca: mp.id_marca, nombre: mp.nombre_materia_prima, precio: mp.precio_unitario };
-        CATALOGO_MATERIAS_PRIMAS.push(item);
-    }
-    return CATALOGO_MATERIAS_PRIMAS.indexOf(item);
-}
-
-function itemCatalogoComprasDeMateriaPrima(mp) {
-    return CATALOGO_MATERIAS_PRIMAS.find(c => c.id_materia_prima === mp.id_materia_prima)
-        || CATALOGO_MATERIAS_PRIMAS[agregarMateriaPrimaAlCatalogoCompras(mp)];
-}
-
-// Suma al stock de cada Materia Prima lo recibido en un remito (ítems del catálogo de compra, en envases).
-function ingresarStockMateriaPrima(itemsRecibidos) {
-    itemsRecibidos.forEach(i => {
-        const item = CATALOGO_MATERIAS_PRIMAS.find(c => c.clave === i.clave);
-        const mp = item && listaMateriasPrimas.find(m => m.id_materia_prima === item.id_materia_prima);
-        if (mp) mp.stock_actual = +(mp.stock_actual + i.cantidad * item.contenido).toFixed(3);
+// ---------- Stock y costo de materia prima ----------
+// La recepción (DetalleRemitoProveedor) suma al stock cantidad × factor de conversión.
+function ingresarStockMateriaPrima(detalleRemito) {
+    (detalleRemito || []).forEach(d => {
+        const mp = listaMateriasPrimas.find(m => m.id_materia_prima === d.id_materia_prima);
+        if (mp) mp.stock_actual = +(mp.stock_actual + d.cantidad * mp.factor_conversion).toFixed(3);
     });
+}
+// Costo vigente de una unidad de stock: último precio de compra (DetalleOrdenCompraProveedor) / factor de conversión.
+function ultimoPrecioCompraMateriaPrima(idMateriaPrima) {
+    const mp = listaMateriasPrimas.find(m => m.id_materia_prima === idMateriaPrima);
+    const ordenes = listaOrdenesCompra.filter(oc => oc.estado !== 'Cancelada' && oc.detalle.some(d => d.id_materia_prima === idMateriaPrima))
+        .sort((a, b) => `${b.fecha_emision} ${b.hora_emision}`.localeCompare(`${a.fecha_emision} ${a.hora_emision}`));
+    if (!ordenes.length || !mp) return 0;
+    const d = ordenes[0].detalle.find(x => x.id_materia_prima === idMateriaPrima);
+    return +((d.precio_unitario * (1 - (ordenes[0].porcentaje_bonificacion || 0) / 100)) / mp.factor_conversion).toFixed(2);
 }
 
 // ---------- Selects compartidos de los formularios de Producto y Materia Prima ----------
@@ -949,25 +933,74 @@ function poblarSelectTipoMateriaPrima(selectId) {
 }
 
 function poblarSelectMarcaMateriaPrima(selectId) {
+    // Admite selección múltiple (MarcaMateriaPrima).
     const select = document.getElementById(selectId);
     if (!select) return;
     select.innerHTML = dbMarcas.map(m => `<option value="${m.id_marca}">${m.nombre}</option>`).join('');
 }
 
+// ---------- Compras: estados y cálculos ----------
+// PresupuestoProveedor.idEstado: Pendiente, Seleccionado, Descartado ("Vencido" se calcula con la fecha de vencimiento).
+const ESTADOS_PRESUPUESTO_PROVEEDOR = ['Pendiente', 'Seleccionado', 'Descartado'];
 const COLOR_ESTADO_PRESUPUESTO_PROVEEDOR = {
-    'Pendiente': 'bg-amber-100 text-amber-800', 'Confirmado': 'bg-blue-100 text-blue-800', 'Convertido': 'bg-emerald-100 text-emerald-800', 'Comprado': 'bg-violet-100 text-violet-800'
+    'Pendiente': 'bg-amber-100 text-amber-800', 'Seleccionado': 'bg-emerald-100 text-emerald-800', 'Descartado': 'bg-slate-200 text-slate-600', 'Vencido': 'bg-red-100 text-red-700'
 };
-
-const ESTADOS_ORDEN_COMPRA = ['Enviada', 'Recepción parcial', 'Recibida', 'Cancelada'];
+function estadoPresupuestoProveedor(pr) {
+    if (pr.estado === 'Pendiente' && pr.fecha_vencimiento && pr.fecha_vencimiento < new Date().toISOString().slice(0, 10)) return 'Vencido';
+    return pr.estado;
+}
+// OrdenCompraProveedor.idEstado: Emitida -> Pagada [exige pago anticipado] -> Finalizada (llega la mercadería);
+// Emitida -> Recibida [no exige pago anticipado] -> Finalizada (se registra el pago); Emitida -> Cancelada.
+const ESTADOS_ORDEN_COMPRA = ['Emitida', 'Pagada', 'Recibida', 'Finalizada', 'Cancelada'];
 const COLOR_ESTADO_ORDEN_COMPRA = {
-    'Enviada': 'bg-amber-100 text-amber-800', 'Recepción parcial': 'bg-blue-100 text-blue-800', 'Recibida': 'bg-emerald-100 text-emerald-800', 'Cancelada': 'bg-slate-200 text-slate-600'
+    'Emitida': 'bg-amber-100 text-amber-800', 'Pagada': 'bg-blue-100 text-blue-800', 'Recibida': 'bg-indigo-100 text-indigo-800',
+    'Finalizada': 'bg-emerald-100 text-emerald-800', 'Cancelada': 'bg-slate-200 text-slate-600'
 };
-const COLOR_CONDICION_COMPROBANTE_PAGO_PROVEEDOR = {
-    'Vigente': 'bg-emerald-100 text-emerald-800', 'Anulado': 'bg-slate-200 text-slate-600'
+// PedidoMateriaPrima.idEstado (nota de pedido de la orden de producción).
+const ESTADOS_PEDIDO_MATERIA_PRIMA = ['Con faltantes', 'Reservado', 'Consumido', 'Cancelado'];
+const COLOR_ESTADO_PEDIDO_MATERIA_PRIMA = {
+    'Con faltantes': 'bg-red-100 text-red-700', 'Reservado': 'bg-indigo-100 text-indigo-800', 'Consumido': 'bg-emerald-100 text-emerald-800', 'Cancelado': 'bg-slate-200 text-slate-600'
 };
-const COLOR_ESTADO_PAGO_ORDEN_COMPRA = {
-    'Pendiente de pago': 'bg-amber-100 text-amber-800', 'Pago parcial': 'bg-blue-100 text-blue-800', 'Pagada': 'bg-emerald-100 text-emerald-800'
-};
+function subtotalOrdenCompra(oc) { return oc.detalle.reduce((a, d) => a + d.cantidad * d.precio_unitario, 0); }
+function totalOrdenCompra(oc) { return Math.round(subtotalOrdenCompra(oc) * (1 - (oc.porcentaje_bonificacion || 0) / 100)); }
+function presupuestoDeOrdenCompra(oc) { return listaPresupuestosProveedor.find(p => p.id_presupuesto_proveedor === oc.id_presupuesto_proveedor) || null; }
+function remitoDeOrdenCompra(oc) { return listaRemitos.find(r => r.id_orden_compra_proveedor === oc.id) || null; }
+function comprobanteCompraDeOrdenCompra(oc) { return listaComprobantesCompraProveedor.find(c => c.id_orden_compra_proveedor === oc.id && !c.es_anulado) || null; }
+function pagoVigenteDeOrdenCompra(oc) { return listaComprobantesPagoProveedor.find(c => c.id_orden_compra_proveedor === oc.id && !c.es_anulado) || null; }
+function exigePagoAnticipadoOrden(oc) { return !!oc.proveedorObj?.exige_pago_anticipado; }
+// Un solo remito y un solo pago por orden: qué se puede registrar en cada estado.
+function ordenCompraAdmiteRemito(oc) { return oc.estado === 'Pagada' || (oc.estado === 'Emitida' && !exigePagoAnticipadoOrden(oc)); }
+function ordenCompraAdmitePago(oc) { return oc.estado === 'Recibida' || (oc.estado === 'Emitida' && exigePagoAnticipadoOrden(oc)); }
+function pedidoMateriaPrimaPorId(id) { return listaPedidosMateriaPrima.find(p => p.id_pedido_materia_prima === id) || null; }
+// Stock reservado de una materia prima: suma de las reservas vigentes (notas "Con faltantes" o "Reservado").
+function stockReservadoMateriaPrima(idMateriaPrima, exceptoNota = null) {
+    return listaPedidosMateriaPrima.filter(p => p !== exceptoNota && (p.estado === 'Con faltantes' || p.estado === 'Reservado'))
+        .reduce((a, p) => a + (p.detalle.find(d => d.id_materia_prima === idMateriaPrima)?.cantidad_reservada || 0), 0);
+}
+// Observer (GestorReservaMateriaPrima.actualiza -> reservarFaltantes): cuando ingresa materia prima, se reservan los
+// faltantes de las notas de pedido por orden de antigüedad; la nota completa pasa a "Reservado" y su orden de
+// producción, de "Con faltantes" a "Reservada".
+function reservarFaltantesNotasPedido() {
+    listaPedidosMateriaPrima.filter(p => p.estado === 'Con faltantes')
+        .sort((a, b) => `${a.fecha_emision}${a.hora_emision}`.localeCompare(`${b.fecha_emision}${b.hora_emision}`))
+        .forEach(nota => {
+            nota.detalle.forEach(d => {
+                const mp = listaMateriasPrimas.find(m => m.id_materia_prima === d.id_materia_prima);
+                const faltante = d.cantidad_requerida - d.cantidad_reservada;
+                if (!mp || faltante <= 0) return;
+                const libre = mp.stock_actual - stockReservadoMateriaPrima(d.id_materia_prima);
+                if (libre > 0) d.cantidad_reservada = +(d.cantidad_reservada + Math.min(faltante, libre)).toFixed(3);
+            });
+            if (nota.detalle.every(d => d.cantidad_reservada >= d.cantidad_requerida)) {
+                nota.estado = 'Reservado';
+                const op = listaOrdenesProduccion.find(o => o.id_orden_produccion === nota.id_orden_produccion);
+                if (op && op.estado === 'Con faltantes') op.estado = 'Reservada';
+            }
+        });
+}
+function faltantesPedidoMateriaPrima(pmp) {
+    return (pmp?.detalle || []).map(d => ({ ...d, faltante: +Math.max(0, d.cantidad_requerida - d.cantidad_reservada).toFixed(3) })).filter(d => d.faltante > 0);
+}
 
 // ---------- Comprobantes de venta y de pago (surgen de la Orden de Pedido) ----------
 // Medio_Pago: los inactivos dejan de ofrecerse al registrar un cobro, pero siguen apareciendo en los ya registrados.
@@ -1255,7 +1288,7 @@ function pedidosConSaldo(cliente = null) {
 // navegador. Al cerrar el navegador/pestaña los datos de prueba se
 // descartan y la próxima sesión vuelve a arrancar con los datos semilla.
 // ==========================================
-const CLAVE_ALMACENAMIENTO = 'fabricaPastasDB_v5';
+const CLAVE_ALMACENAMIENTO = 'fabricaPastasDB_v5_2';
 
 function crearPDFComprobanteEjemplo(nombre, proveedor, fecha, total) {
     const limpiar = texto => String(texto).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7E]/g, '?').replace(/[\\()]/g, '\\$&');
@@ -1285,6 +1318,7 @@ function crearPDFComprobanteEjemplo(nombre, proveedor, fecha, total) {
 }
 
 function calcularTotalOrdenPedidoSemilla(p) { return calcularTotalOrdenPedido(p); }
+function totalOrdenCompraSemilla(oc) { return Math.round(oc.detalle.reduce((a, d) => a + d.cantidad * d.precio_unitario, 0) * (1 - (oc.porcentaje_bonificacion || 0) / 100)); }
 
 function crearDatosIniciales() {
     const clientes = [
@@ -1337,13 +1371,14 @@ function crearDatosIniciales() {
         new Producto(8, 4, 4, 'Salsa Bolognesa en Pote', 'Salsa clásica con carne.', 1800, 8, 15, true),
         new Producto(9, 3, 1, 'Sorrentinos de Jamón y Queso (edición anterior)', 'Receta descontinuada, reemplazada por la actual.', 3900, 0, 10, false)
     ];
+    // MateriaPrima(id, unidad, tipo, marcas, nombre, descripción, activa, factor de conversión, stock actual, mínimo, máximo, tiene vencimiento, proveedores)
     const materiasPrimas = [
-        new MateriaPrima(1, 1, 1, 5, 'Harina 0000', 'Harina de trigo tipo 0000 para masas.', true, 1, 89.4, 30, 200, false, null, 500),
-        new MateriaPrima(2, 3, 2, 6, 'Huevos Frescos', 'Huevos de granja para pasta al huevo.', true, 12, 79.8, 20, 150, true, '2026-11-05', 1500),
-        new MateriaPrima(3, 1, 3, 7, 'Ricotta Fresca', 'Ricotta fresca para rellenos.', true, 1, 47, 15, 80, true, '2026-10-28', 2800),
-        new MateriaPrima(4, 1, 3, 7, 'Queso Mozzarella', 'Mozzarella en bloque para rellenos.', true, 1, 12, 15, 60, true, '2026-11-10', 4400),
-        new MateriaPrima(5, 2, 4, 7, 'Cajas para Ravioles', 'Packaging de cartón para pastas rellenas.', true, 100, 340, 100, 1000, false, null, 85),
-        new MateriaPrima(6, 1, 1, 5, 'Sémola de Trigo', 'Sémola para pastas secas de mayor cuerpo.', false, 1, 0, 20, 150, false, null, 550)
+        new MateriaPrima(1, 1, 1, [5], 'Harina 0000', 'Harina de trigo tipo 0000 para masas. Se compra en bolsas de 50 kg.', true, 50, 89.4, 30, 200, false, [proveedores[0].numero_documento]),
+        new MateriaPrima(2, 3, 2, [6], 'Huevos Frescos', 'Huevos de granja para pasta al huevo. Se compran por cajón de 30 docenas.', true, 30, 79.8, 20, 150, true, [proveedores[1].numero_documento]),
+        new MateriaPrima(3, 1, 3, [7], 'Ricotta Fresca', 'Ricotta fresca para rellenos. Se compra en baldes de 10 kg.', true, 10, 47, 15, 80, true, [proveedores[2].numero_documento]),
+        new MateriaPrima(4, 1, 3, [7], 'Queso Mozzarella', 'Mozzarella en bloque para rellenos. Se compra en bloques de 5 kg.', true, 5, 27, 15, 60, true, [proveedores[2].numero_documento]),
+        new MateriaPrima(5, 2, 4, [7], 'Cajas para Ravioles', 'Packaging de cartón para pastas rellenas. Se compran en packs de 100.', true, 100, 340, 100, 1000, false, [proveedores[3].numero_documento]),
+        new MateriaPrima(6, 1, 1, [5], 'Sémola de Trigo', 'Sémola para pastas secas de mayor cuerpo. Se compra en bolsas de 25 kg.', false, 25, 0, 20, 150, false, [proveedores[0].numero_documento])
     ];
     const recetas = [
         new Receta(1, 5, 'Receta Ravioles de Ricotta', 'Ravioles de Ricotta y Verdura', 10, 2, true,
@@ -1628,98 +1663,84 @@ function crearDatosIniciales() {
         });
     });
 
-    // Presupuestos de Proveedores: cotizaciones de materia prima previas a confirmar una orden de compra.
-    // (Los de ejemplo no traen archivo adjunto; los nuevos se cargan subiendo el archivo del proveedor.)
+    // Notas de pedido de materia prima (PedidoMateriaPrima): cantidades en la unidad de stock de cada materia prima.
+    const nota = (id, idOp, estado, fecha, hora, detalle, observaciones = '') => ({ id_pedido_materia_prima: id, id_orden_produccion: idOp, estado,
+        fecha_emision: fecha, hora_emision: hora, fecha_pedido: fecha, hora_pedido: hora, observaciones,
+        detalle: detalle.map(([id_materia_prima, cantidad_requerida, cantidad_disponible, cantidad_reservada]) => ({ id_materia_prima, cantidad_requerida, cantidad_disponible, cantidad_reservada })) });
+    const pedidosMateriaPrima = [
+        nota(4, 2, 'Con faltantes', '2026-10-02', '08:40', [[5, 500, 340, 340]], 'Faltan cajas para la producción de ravioles.'),
+        nota(3, 3, 'Con faltantes', '2026-11-17', '09:15', [[1, 120, 89.4, 89.4], [4, 20, 12, 20]]),
+        nota(2, 4, 'Reservado', '2026-10-04', '10:00', [[2, 60, 20, 60]]),
+        nota(1, 6, 'Consumido', '2026-09-28', '09:00', [[3, 40, 5, 40], [4, 10, 0, 10]])
+    ];
+
+    // Presupuestos de proveedores (PresupuestoProveedor): sin detalle; se adjunta el archivo del proveedor y se
+    // cargan el monto total y la condición de entrega. Materia prima -> nota de pedido; maquinaria -> orden de mantenimiento.
+    const presupuesto = (id, prov, idNota, estado, fecha, hora, vence, condicion, monto) => ({
+        id_presupuesto_proveedor: id, destino: 'Materia Prima', id_pedido_materia_prima: idNota, id_orden_mantenimiento: null,
+        proveedorObj: proveedores[prov], proveedor: proveedores[prov].nombreMostrado, estado,
+        fecha_emision: fecha, hora_emision: hora, fecha_vencimiento: vence, condicion_entrega: condicion, monto_total: monto,
+        archivo: crearPDFComprobanteEjemplo(`PRESUPUESTO-${String(id).padStart(4, '0')}.pdf`, proveedores[prov].nombreMostrado, fecha, monto)
+    });
     const presupuestosProveedor = [
-        { id_presupuesto_proveedor: 6, proveedorObj: proveedores[2], proveedor: proveedores[2].nombreMostrado,
-          fecha_emision: '2026-10-04', hora_emision: '10:00', condicion_entrega: 'Entrega en fábrica', fecha_vencimiento: '2026-10-25',
-          estado: 'Confirmado', fecha_confirmacion: '2026-10-06', empleado: 'Laura Rodríguez', idOrdenCompraGenerada: null, observaciones: '',
-          detalle: [{ clave: 'ricotta', tipo: 'Ricotta', marca: 'Lácteos Santa Rosa', nombre: 'Ricotta Fresca (Balde 10kg)', cantidad: 6, precio_unitario: 15000, subtotal: 90000 }],
-          total_estimado: 90000 },
-
-        { id_presupuesto_proveedor: 5, proveedorObj: proveedores[4], proveedor: proveedores[4].nombreMostrado,
-          fecha_emision: '2026-09-30', hora_emision: '15:40', condicion_entrega: 'Entrega en fábrica', fecha_vencimiento: '2026-10-18',
-          estado: 'Convertido', empleado: 'Carlos Gómez', idOrdenCompraGenerada: 104, observaciones: 'Reposición de condimentos para la línea de salsas.',
-          detalle: [{ clave: 'condimentos', tipo: 'Condimentos', marca: 'Condimentos Córdoba', nombre: 'Surtido de Especias (Caja 20kg)', cantidad: 2, precio_unitario: 45000, subtotal: 90000 }],
-          total_estimado: 90000 },
-
-        { id_presupuesto_proveedor: 4, proveedorObj: proveedores[3], proveedor: proveedores[3].nombreMostrado,
-          fecha_emision: '2026-09-18', hora_emision: '09:50', condicion_entrega: 'Retira el proveedor habitual', fecha_vencimiento: '2026-10-05',
-          estado: 'Pendiente', empleado: 'Martín Acosta', idOrdenCompraGenerada: null, observaciones: '',
-          detalle: [{ clave: 'embalajes', tipo: 'Embalajes', marca: 'Embalajes del Norte', nombre: 'Cajas de Packaging (Pack x200)', cantidad: 3, precio_unitario: 30000, subtotal: 90000 }],
-          total_estimado: 90000 },
-
-        { id_presupuesto_proveedor: 3, proveedorObj: proveedores[1], proveedor: proveedores[1].nombreMostrado,
-          fecha_emision: '2026-10-02', hora_emision: '09:30', condicion_entrega: 'Entrega en fábrica', fecha_vencimiento: '2026-10-20',
-          estado: 'Confirmado', fecha_confirmacion: '2026-10-03', fecha_notificacion: '2026-10-03', empleado: 'Laura Rodríguez', idOrdenCompraGenerada: null, observaciones: '',
-          detalle: [{ clave: 'huevos', tipo: 'Huevos', marca: 'Avícola Sur', nombre: 'Huevos Frescos (Cajón 30 dzn)', cantidad: 4, precio_unitario: 18000, subtotal: 72000 }],
-          total_estimado: 72000 },
-
-        { id_presupuesto_proveedor: 2, proveedorObj: proveedores[0], proveedor: proveedores[0].nombreMostrado,
-          fecha_emision: '2026-09-28', hora_emision: '11:00', condicion_entrega: 'Retira el proveedor habitual', fecha_vencimiento: '2026-10-15',
-          estado: 'Convertido', empleado: 'Carlos Gómez', idOrdenCompraGenerada: 102, observaciones: 'Pedido mensual de harina.',
-          detalle: [{ clave: 'harina', tipo: 'Harina', marca: 'Molinos Cañuelas', nombre: 'Harina 0000 (Bolsa 50kg)', cantidad: 10, precio_unitario: 25000, subtotal: 250000 }],
-          total_estimado: 250000 },
-
-        { id_presupuesto_proveedor: 1, proveedorObj: proveedores[0], proveedor: proveedores[0].nombreMostrado,
-          fecha_emision: '2026-09-15', hora_emision: '10:15', condicion_entrega: 'Entrega en fábrica', fecha_vencimiento: '2026-09-30',
-          estado: 'Pendiente', empleado: 'Martín Acosta', idOrdenCompraGenerada: null, observaciones: '',
-          detalle: [{ clave: 'harina', tipo: 'Harina', marca: 'Molinos Cañuelas', nombre: 'Harina 0000 (Bolsa 50kg)', cantidad: 5, precio_unitario: 25000, subtotal: 125000 }],
-          total_estimado: 125000 }
+        presupuesto(7, 0, 3, 'Seleccionado', '2026-11-18', '11:00', '2026-11-30', 'Entrega en fábrica en 7 días hábiles', 56000),
+        presupuesto(6, 3, 4, 'Pendiente', '2026-10-05', '15:30', '2026-10-20', 'Retiro en el depósito del proveedor', 90000),
+        presupuesto(5, 3, 4, 'Pendiente', '2026-11-27', '10:20', '2026-12-15', 'Entrega en fábrica en 5 días hábiles', 85000),
+        presupuesto(4, 2, 3, 'Seleccionado', '2026-11-24', '16:00', '2026-12-08', 'Entrega en fábrica en 72 h', 67500),
+        presupuesto(3, 0, 3, 'Seleccionado', '2026-11-24', '09:40', '2026-12-10', 'Entrega en fábrica en 7 días hábiles', 52000),
+        presupuesto(2, 1, 2, 'Seleccionado', '2026-10-04', '12:00', '2026-10-20', 'Entrega en fábrica en 48 h', 54000),
+        presupuesto(1, 2, 1, 'Seleccionado', '2026-09-29', '10:00', '2026-10-15', 'Entrega en fábrica en 72 h', 100000)
     ];
 
-    // Órdenes de Compra: algunas surgen de un presupuesto ya convertido, otras se emiten directamente.
+    // Órdenes de compra (OrdenCompraProveedor): toda orden nace de un presupuesto seleccionado; el detalle se carga en la orden.
+    const orden = (id, idPresupuesto, prov, estado, fecha, hora, fechaRecepcion, horaRecepcion, bonificacion, detalle, observaciones = '') => ({
+        id, id_presupuesto_proveedor: idPresupuesto, proveedorObj: proveedores[prov], proveedor: proveedores[prov].nombreMostrado, estado,
+        fecha_emision: fecha, hora_emision: hora, fecha_recepcion: fechaRecepcion, hora_recepcion: horaRecepcion,
+        condicion_pago: proveedores[prov].condicion_pago, porcentaje_bonificacion: bonificacion, observaciones,
+        detalle: detalle.map(([id_materia_prima, cantidad, precio_unitario]) => ({ id_materia_prima, cantidad, precio_unitario }))
+    });
     const ordenesCompra = [
-        { id: 105, id_presupuesto_proveedor: null, proveedorObj: proveedores[5], proveedor: proveedores[5].nombreMostrado,
-          fecha_emision: '2026-10-06', hora_emision: '08:30', condicion_pago: 'Contado', estado: 'Enviada', observaciones: 'Flete para distribución semanal.',
-          detalle: [{ clave: 'logistica', tipo: 'Servicio', marca: 'TransPastas', nombre: 'Flete de Distribución', cantidad: 1, precioUnitario: 45000, subtotal: 45000 }],
-          total: 45000 },
-
-        { id: 104, id_presupuesto_proveedor: 5, proveedorObj: proveedores[4], proveedor: proveedores[4].nombreMostrado,
-          fecha_emision: '2026-10-01', hora_emision: '16:00', condicion_pago: 'Cuenta Corriente', estado: 'Recibida', observaciones: 'Reposición de condimentos para la línea de salsas.',
-          detalle: [{ clave: 'condimentos', tipo: 'Condimentos', marca: 'Condimentos Córdoba', nombre: 'Surtido de Especias (Caja 20kg)', cantidad: 2, precioUnitario: 45000, subtotal: 90000 }],
-          total: 90000 },
-
-        { id: 103, id_presupuesto_proveedor: null, proveedorObj: proveedores[2], proveedor: proveedores[2].nombreMostrado,
-          fecha_emision: '2026-09-22', hora_emision: '11:30', condicion_pago: 'Contado', estado: 'Cancelada', observaciones: 'Se canceló por error en el pedido.',
-          detalle: [{ clave: 'ricotta', tipo: 'Ricotta', marca: 'Lácteos Santa Rosa', nombre: 'Ricotta Fresca (Balde 10kg)', cantidad: 4, precioUnitario: 15000, subtotal: 60000 }],
-          total: 60000 },
-
-        { id: 102, id_presupuesto_proveedor: 2, proveedorObj: proveedores[0], proveedor: proveedores[0].nombreMostrado,
-          fecha_emision: '2026-09-29', hora_emision: '09:00', condicion_pago: 'Cuenta Corriente', estado: 'Enviada', observaciones: 'Pedido mensual de harina.',
-          detalle: [{ clave: 'harina', tipo: 'Harina', marca: 'Molinos Cañuelas', nombre: 'Harina 0000 (Bolsa 50kg)', cantidad: 10, precioUnitario: 25000, subtotal: 250000 }],
-          total: 250000 },
-
-        { id: 101, id_presupuesto_proveedor: null, proveedorObj: proveedores[1], proveedor: proveedores[1].nombreMostrado,
-          fecha_emision: '2026-09-10', hora_emision: '15:20', condicion_pago: 'Contado', estado: 'Recibida', observaciones: '',
-          detalle: [{ clave: 'huevos', tipo: 'Huevos', marca: 'Avícola Sur', nombre: 'Huevos Frescos (Cajón 30 dzn)', cantidad: 2, precioUnitario: 18000, subtotal: 36000 }],
-          total: 36000 }
+        orden(105, 7, 0, 'Cancelada', '2026-11-19', '09:00', '2026-11-28', '09:00', 0, [[1, 2, 28000]], 'Se canceló: el proveedor actualizó el precio antes de la entrega.'),
+        orden(104, 4, 2, 'Recibida', '2026-11-25', '08:30', '2026-11-28', '10:00', 0, [[4, 3, 22500]]),
+        orden(103, 3, 0, 'Emitida', '2026-11-25', '09:00', '2026-12-02', '09:00', 5, [[1, 2, 26000]], 'Descargar en la puerta del depósito.'),
+        orden(102, 2, 1, 'Finalizada', '2026-10-05', '09:30', '2026-10-07', '08:00', 0, [[2, 3, 18000]]),
+        orden(101, 1, 2, 'Finalizada', '2026-10-01', '09:00', '2026-10-04', '10:00', 0, [[3, 4, 14000], [4, 2, 22000]])
     ];
 
-    // Comprobantes de ejemplo asociados a proveedores y compras existentes.
-    const comprobantesCompraProveedor = [
-        { id: 1, id_orden_compra_proveedor: 102, proveedorObj: proveedores[0], proveedor: proveedores[0].nombreMostrado, fecha_emision: '2026-09-29', total: 250000, empleado: 'Carlos Gómez', archivo: crearPDFComprobanteEjemplo('EJEMPLO-FC-0001.pdf', proveedores[0].nombreMostrado, '2026-09-29', 250000) },
-        { id: 2, id_orden_compra_proveedor: 101, proveedorObj: proveedores[1], proveedor: proveedores[1].nombreMostrado, fecha_emision: '2026-09-11', total: 36000, empleado: 'Laura Rodríguez', archivo: crearPDFComprobanteEjemplo('EJEMPLO-FC-0002.pdf', proveedores[1].nombreMostrado, '2026-09-11', 36000) },
-        { id: 3, id_orden_compra_proveedor: 104, proveedorObj: proveedores[4], proveedor: proveedores[4].nombreMostrado, fecha_emision: '2026-10-01', total: 90000, empleado: 'Carlos Gómez', archivo: crearPDFComprobanteEjemplo('EJEMPLO-FC-0003.pdf', proveedores[4].nombreMostrado, '2026-10-01', 90000) },
-        { id: 4, id_orden_compra_proveedor: 105, proveedorObj: proveedores[5], proveedor: proveedores[5].nombreMostrado, fecha_emision: '2026-10-06', total: 45000, empleado: 'Laura Rodríguez', archivo: crearPDFComprobanteEjemplo('EJEMPLO-FC-0004.pdf', proveedores[5].nombreMostrado, '2026-10-06', 45000) }
-    ];
-    const comprobantesPagoProveedor = [
-        { id: 1, id_comprobante_compra_proveedor: 1, proveedorObj: proveedores[0], proveedor: proveedores[0].nombreMostrado, fecha_emision: '2026-10-02', total: 250000, empleado: 'Carlos Gómez', condicion: 'Vigente', archivo: crearPDFComprobanteEjemplo('EJEMPLO-PAGO-0001.pdf', proveedores[0].nombreMostrado, '2026-10-02', 250000) },
-        { id: 2, id_comprobante_compra_proveedor: 2, proveedorObj: proveedores[1], proveedor: proveedores[1].nombreMostrado, fecha_emision: '2026-09-12', total: 36000, empleado: 'Laura Rodríguez', condicion: 'Vigente', archivo: crearPDFComprobanteEjemplo('EJEMPLO-PAGO-0002.pdf', proveedores[1].nombreMostrado, '2026-09-12', 36000) },
-        { id: 3, id_comprobante_compra_proveedor: 3, proveedorObj: proveedores[4], proveedor: proveedores[4].nombreMostrado, fecha_emision: '2026-10-05', total: 90000, empleado: 'Carlos Gómez', condicion: 'Vigente', archivo: crearPDFComprobanteEjemplo('EJEMPLO-PAGO-0003.pdf', proveedores[4].nombreMostrado, '2026-10-05', 90000) }
-    ];
-
-    // Remitos de Proveedores: mercadería ya recibida contra una Orden de Compra (las Órdenes "Enviada" todavía no tienen remito).
+    // Remitos (RemitoProveedor) y comprobantes de compra (ComprobanteCompraProveedor): uno por orden, con el archivo del proveedor.
+    const remito = (id, idOc, numero, fecha, hora, entrega, horaEntrega, detalle) => ({
+        id_remito_proveedor: id, id_orden_compra_proveedor: idOc, numero_remito: numero, fecha_emision: fecha, hora_emision: hora,
+        fecha_entrega: entrega, hora_entrega: horaEntrega,
+        archivo: crearPDFComprobanteEjemplo(`REMITO-${numero}.pdf`, ordenesCompra.find(o => o.id === idOc).proveedor, entrega, 0),
+        detalle: detalle.map(([id_materia_prima, cantidad]) => ({ id_materia_prima, cantidad }))
+    });
     const remitos = [
-        { id_remito_proveedor: 2, id_proveedor: proveedores[4].numero_documento, proveedorObj: proveedores[4], proveedor: proveedores[4].nombreMostrado,
-          id_orden_compra_proveedor: 104, fecha_emision: '2026-10-01', hora_emision: '16:05', fecha_entrega: '2026-10-02', hora_entrega: '10:30',
-          firma_recepcion: 'Carlos Gómez', observaciones: '',
-          detalle: [{ clave: 'condimentos', tipo: 'Condimentos', marca: 'Condimentos Córdoba', nombre: 'Surtido de Especias (Caja 20kg)', cantidad: 2 }] },
-
-        { id_remito_proveedor: 1, id_proveedor: proveedores[1].numero_documento, proveedorObj: proveedores[1], proveedor: proveedores[1].nombreMostrado,
-          id_orden_compra_proveedor: 101, fecha_emision: '2026-09-10', hora_emision: '15:25', fecha_entrega: '2026-09-11', hora_entrega: '09:00',
-          firma_recepcion: 'Laura Rodríguez', observaciones: 'Entrega completa, sin faltantes.',
-          detalle: [{ clave: 'huevos', tipo: 'Huevos', marca: 'Avícola Sur', nombre: 'Huevos Frescos (Cajón 30 dzn)', cantidad: 2 }] }
+        remito(3, 104, '0002-00018834', '2026-11-28', '10:40', '2026-11-28', '10:30', [[4, 3]]),
+        remito(2, 102, '0001-00004410', '2026-10-07', '08:20', '2026-10-07', '08:00', [[2, 3]]),
+        remito(1, 101, '0002-00017702', '2026-10-04', '10:45', '2026-10-04', '10:30', [[3, 4], [4, 2]])
+    ];
+    const comprobanteCompra = (id, idOc, numero, fecha, hora) => {
+        const oc = ordenesCompra.find(o => o.id === idOc);
+        const total = totalOrdenCompraSemilla(oc);
+        return { id, destino: 'Materia Prima', id_orden_compra_proveedor: idOc, id_presupuesto_proveedor: null, numero_comprobante: numero,
+            fecha_emision: fecha, hora_emision: hora, es_anulado: false, subtotal: Math.round(total / 1.21), total,
+            archivo: crearPDFComprobanteEjemplo(`FACTURA-${numero}.pdf`, oc.proveedor, fecha, total) };
+    };
+    const comprobantesCompraProveedor = [
+        comprobanteCompra(3, 104, 'A-0002-00009120', '2026-11-28', '10:45'),
+        comprobanteCompra(2, 102, 'A-0001-00003315', '2026-10-07', '08:25'),
+        comprobanteCompra(1, 101, 'A-0002-00008841', '2026-10-04', '10:50')
+    ];
+    // Pagos a proveedores (ComprobantePagoProveedor): uno por orden, con el medio de pago y el comprobante del proveedor.
+    const pagoProveedor = (id, idOc, medio, emision, horaEmision, fechaPago, horaPago) => {
+        const oc = ordenesCompra.find(o => o.id === idOc);
+        return { id, id_orden_compra_proveedor: idOc, id_medio_pago: medio, fecha_emision: emision, hora_emision: horaEmision,
+            fecha_pago: fechaPago, hora_pago: horaPago, es_anulado: false, importe: totalOrdenCompraSemilla(oc),
+            archivo: crearPDFComprobanteEjemplo(`PAGO-${String(id).padStart(4, '0')}.pdf`, oc.proveedor, fechaPago, totalOrdenCompraSemilla(oc)) };
+    };
+    const comprobantesPagoProveedor = [
+        pagoProveedor(2, 101, 3, '2026-10-18', '11:00', '2026-10-18', '10:45'),
+        pagoProveedor(1, 102, 1, '2026-10-05', '09:40', '2026-10-05', '09:35')
     ];
 
     // Órdenes de Producción: datos de prueba. Las Planificadas todavía no reservan stock; Reservada aparta MP,
@@ -1797,13 +1818,13 @@ function crearDatosIniciales() {
 
     return {
         clientes, proveedores, empleados, maquinaria, productos, materiasPrimas, recetas, detallesReceta, pedidos, comprobantesVenta, comprobantesPago, comprobantesDevolucionCliente, ordenesReposicionCliente,
-        presupuestos, remitosCliente, presupuestosProveedor, pedidosMateriaPrima: [], comprobantesCompraProveedor, comprobantesPagoProveedor, comprobantesProveedorDemoInicializados: true, remitos,
+        presupuestos, remitosCliente, presupuestosProveedor, pedidosMateriaPrima, comprobantesCompraProveedor, comprobantesPagoProveedor, remitos,
         ordenesProduccion, ordenesMantenimiento, ordenesCompra,
         cajaDiaria: 0,
         contadores: {
             recibo: 1, ordenCompra: 106, lote: 10, pedido: 1053, empleado: 9, maquinaria: 5, ordenMant: 6, ordenProduccion: 8,
-            comprobanteVenta: contadorComprobanteVenta, comprobantePago: contadorComprobantePago, comprobanteDevolucionCliente: 2, ordenReposicionCliente: 2, presupuesto: 8, presupuestoProveedor: 7,
-            comprobanteCompraProveedor: 5, comprobantePagoProveedor: 4, pedidoMateriaPrima: 1, remito: 3, remitoCliente: contadorRemitoCliente,
+            comprobanteVenta: contadorComprobanteVenta, comprobantePago: contadorComprobantePago, comprobanteDevolucionCliente: 2, ordenReposicionCliente: 2, presupuesto: 8, presupuestoProveedor: 8,
+            comprobanteCompraProveedor: 4, comprobantePagoProveedor: 3, pedidoMateriaPrima: 5, remito: 4, remitoCliente: contadorRemitoCliente,
             producto: productos.length + 1, materiaPrima: materiasPrimas.length + 1, receta: recetas.length + 1
         }
     };
@@ -1848,12 +1869,6 @@ function cargarDatos() {
     if (!crudo) return crearDatosIniciales();
     try {
         const datos = JSON.parse(crudo);
-        if (!datos.comprobantesProveedorDemoInicializados) {
-            const datosEjemploComprobantes = crearDatosIniciales();
-            if (!(datos.comprobantesCompraProveedor || []).length) datos.comprobantesCompraProveedor = datosEjemploComprobantes.comprobantesCompraProveedor;
-            if (!(datos.comprobantesPagoProveedor || []).length) datos.comprobantesPagoProveedor = datosEjemploComprobantes.comprobantesPagoProveedor;
-            datos.comprobantesProveedorDemoInicializados = true;
-        }
         restaurarTablasSistema(datos.tablasSistema);
         datos.clientes = datos.clientes.map(c => revivirPersona(c, Cliente));
         datos.proveedores = datos.proveedores.map(p => revivirPersona(p, Proveedor));
@@ -1933,29 +1948,13 @@ function cargarDatos() {
             return resto;
         });
         datos.pedidosMateriaPrima = datos.pedidosMateriaPrima || [];
-        // Completa presupuestos ya guardados en la sesión que no tengan empleado asignado.
-        datos.presupuestosProveedor.forEach((pr, indice) => {
-            if (!pr.empleado) pr.empleado = datos.empleados[indice % datos.empleados.length]?.nombreMostrado || datos.empleados[indice % datos.empleados.length]?.nombre || '-';
-            pr.destino = pr.destino || (pr.tipo === 'Maquinaria' ? 'Maquinaria' : 'Materia Prima');
-            delete pr.tipo;
-        });
-        datos.comprobantesCompraProveedor = (datos.comprobantesCompraProveedor || []).map(c => { const { proveedorDocumento, ...resto } = c; const documento = proveedorDocumento || resto.proveedorObj?.numero_documento; resto.proveedorObj = datos.proveedores.find(p => p.numero_documento === documento) || null; return resto; });
-        datos.comprobantesPagoProveedor = (datos.comprobantesPagoProveedor || []).map(c => {
-            const { proveedorDocumento, ...resto } = c;
-            const documento = proveedorDocumento || resto.proveedorObj?.numero_documento;
-            resto.proveedorObj = datos.proveedores.find(p => p.numero_documento === documento) || null;
-            resto.condicion = resto.condicion || resto.estado || 'Vigente';
-            delete resto.estado;
-            return resto;
-        });
-        datos.remitos = (datos.remitos || []).map(r => {
-            const { proveedorDocumento, ...resto } = r;
-            resto.proveedorObj = datos.proveedores.find(p => p.numero_documento === proveedorDocumento) || null;
-            return resto;
-        });
+        datos.comprobantesCompraProveedor = datos.comprobantesCompraProveedor || [];
+        datos.comprobantesPagoProveedor = datos.comprobantesPagoProveedor || [];
+        datos.remitos = datos.remitos || [];
         datos.maquinaria = datos.maquinaria || [];
         datos.productos = datos.productos && datos.productos.length ? datos.productos : crearDatosIniciales().productos;
-        datos.materiasPrimas = datos.materiasPrimas && datos.materiasPrimas.length ? datos.materiasPrimas : crearDatosIniciales().materiasPrimas;
+        datos.materiasPrimas = (datos.materiasPrimas && datos.materiasPrimas.length ? datos.materiasPrimas : crearDatosIniciales().materiasPrimas)
+            .map(m => Object.setPrototypeOf(m, MateriaPrima.prototype));
         // Las recetas guardadas con el formato anterior (sin versión ni ingredientes con cantidad) se reemplazan por las de ejemplo.
         const ejemplo = crearDatosIniciales();
         const recetasEjemplo = ejemplo.recetas;
@@ -2013,7 +2012,6 @@ let listaEmpleados = DATOS.empleados;
 let listaMaquinaria = DATOS.maquinaria;
 let listaProductos = DATOS.productos;
 let listaMateriasPrimas = DATOS.materiasPrimas;
-listaMateriasPrimas.filter(mp => mp.clave_catalogo && mp.estado_activa).forEach(agregarMateriaPrimaAlCatalogoCompras);
 let listaRecetas = DATOS.recetas;
 let listaDetallesReceta = DATOS.detallesReceta;
 let listaPedidos = DATOS.pedidos;
@@ -2093,12 +2091,9 @@ function guardarDatos() {
             return { ...resto, proveedorDocumento: proveedorObj ? proveedorObj.numero_documento : null };
         }),
         pedidosMateriaPrima: listaPedidosMateriaPrima,
-        comprobantesCompraProveedor: listaComprobantesCompraProveedor.map(c => { const { proveedorObj, ...resto } = c; return { ...resto, proveedorDocumento: proveedorObj ? proveedorObj.numero_documento : null }; }),
-        comprobantesPagoProveedor: listaComprobantesPagoProveedor.map(c => { const { proveedorObj, ...resto } = c; return { ...resto, proveedorDocumento: proveedorObj ? proveedorObj.numero_documento : null }; }),
-        remitos: listaRemitos.map(r => {
-            const { proveedorObj, ...resto } = r;
-            return { ...resto, proveedorDocumento: proveedorObj ? proveedorObj.numero_documento : null };
-        }),
+        comprobantesCompraProveedor: listaComprobantesCompraProveedor,
+        comprobantesPagoProveedor: listaComprobantesPagoProveedor,
+        remitos: listaRemitos,
         remitosCliente: listaRemitosCliente,
         pedidos: listaPedidos.map(p => {
             const { clienteObj, ...resto } = p;

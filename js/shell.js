@@ -50,18 +50,18 @@ const MODULOS = [
         { id: 'medios-pago', nombre: 'Medios de Pago', icono: 'credit-card' }
     ] },
     { id: 'compras', nombre: 'Compras', icono: 'shopping-basket', grupo: 'Módulo', submenu: [
-        { id: 'presupuestos', nombre: 'Presupuestos', icono: 'file-text' },
+        { id: 'presupuestos', nombre: 'Presupuestos de Proveedor', icono: 'file-text' },
         { id: 'ordenes-compra', nombre: 'Órdenes de Compra', icono: 'layout-dashboard' },
+        { id: 'remitos', nombre: 'Recepción de Materia Prima', icono: 'truck' },
         { id: 'comprobantes-compra', nombre: 'Comprobantes de Compra', icono: 'receipt' },
-        { id: 'comprobantes-pago', nombre: 'Comprobantes de Pago', icono: 'wallet' },
-        { id: 'remitos', nombre: 'Remitos', icono: 'truck' },
+        { id: 'comprobantes-pago', nombre: 'Pagos a Proveedores', icono: 'wallet' },
+        { id: 'materias-primas', nombre: 'Materias Primas', icono: 'wheat' },
         { id: 'historial', nombre: 'Proveedores', icono: 'warehouse', pagina: 'proveedores' }
     ] },
     { id: 'produccion', nombre: 'Producción', icono: 'chef-hat', grupo: 'Módulo', submenu: [
         { id: 'historial', nombre: 'Órdenes de Producción', icono: 'layout-dashboard' },
         { id: 'productos', nombre: 'Productos', icono: 'package' },
         { id: 'recetas', nombre: 'Recetas', icono: 'book-open' },
-        { id: 'materias-primas', nombre: 'Materias Primas', icono: 'wheat' },
         { id: 'maquinaria', nombre: 'Maquinarias', icono: 'cog' }
     ] },
     { id: 'mantenimiento', nombre: 'Mantenimiento', icono: 'wrench', grupo: 'Módulo', submenu: [
@@ -225,7 +225,7 @@ function togglePasswordInterno(btnEl) {
 function buscarUsuarioInterno(usuario, password) {
     const puestosConIngreso = ['Administrador', 'Vendedor', 'Encargado de producción'];
     let empleados = null;
-    try { empleados = (JSON.parse(sessionStorage.getItem('fabricaPastasDB_v5') || 'null') || {}).empleados; } catch (e) { empleados = null; }
+    try { empleados = (JSON.parse(sessionStorage.getItem('fabricaPastasDB_v5_2') || 'null') || {}).empleados; } catch (e) { empleados = null; }
     if (!Array.isArray(empleados)) return USUARIOS_INTERNOS.find(u => u.usuario === usuario && u.password === password) || null;
     const emp = empleados.find(e => (e.usuario || '') === usuario && e.contrasena === password && e.estado_activo !== false && puestosConIngreso.includes(e.cargo));
     return emp ? { usuario, rol: emp.cargo, nombre: `${emp.nombre} ${emp.apellido}`.trim(), inicial: (emp.nombre || '?')[0].toUpperCase() } : null;

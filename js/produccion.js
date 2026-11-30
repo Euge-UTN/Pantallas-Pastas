@@ -8,7 +8,6 @@ const SUBVISTAS_PRODUCCION = [
     'historial', 'nueva-orden', 'detalle-orden',
     'productos', 'registrar-producto',
     'recetas', 'registrar-receta',
-    'materias-primas', 'registrar-materia-prima',
     'maquinaria', 'registrar-maquinaria', 'historial-maquina'
 ];
 let itemsProductosProduccionActual = [];
@@ -69,12 +68,6 @@ function irASubvistaDesdeHashProduccion() {
     } else if (hash === 'registrar-receta') {
         if (!recetaEnEdicionId) resetFormularioReceta();
         mostrarSubvistaProduccion('registrar-receta');
-    } else if (hash === 'materias-primas') {
-        renderizarTablaMateriasPrimas();
-        mostrarSubvistaProduccion('materias-primas');
-    } else if (hash === 'registrar-materia-prima') {
-        if (!materiaPrimaEnEdicionId) resetFormularioMateriaPrima();
-        mostrarSubvistaProduccion('registrar-materia-prima');
     } else if (hash === 'maquinaria') {
         renderizarTablaMaquinaria();
         mostrarSubvistaProduccion('maquinaria');
@@ -275,31 +268,27 @@ function recalcularRequerimientoMP() {
     if (btnNota) btnNota.classList.toggle('hidden', !hayFaltante);
 }
 
-// El faltante (en la unidad de stock) se convierte a envases del catálogo de compra (ej. 30 kg de harina -> 1 Bolsa
-// 50kg) y se precarga en una nueva Orden de Compra.
+// Nota de pedido de materia prima (PedidoMateriaPrima): guarda por materia prima la cantidad requerida, la disponible
+// y la reservada. Con faltantes, Compras pide presupuestos a los proveedores a partir de esta nota.
 function generarNotaPedidoMP() {
-    const faltantes = ultimoRequerimientoMP
-        .map(d => {
-            const mp = materiaPrimaDeItem(d);
-            const faltante = d.cantidad_planificada - stockDisponibleMP(d);
-            if (faltante <= 0) return null;
-            const item = itemCatalogoComprasDeMateriaPrima(mp);
-            return { clave: item.clave, cantidad: Math.ceil(faltante / item.contenido) };
-        })
-        .filter(Boolean);
-    if (!faltantes.length) return;
-    const pedidoMateriaPrima = {
-        id_pedido_materia_prima: numPedidoMateriaPrimaContador++,
-        fecha_emision: new Date().toISOString().slice(0, 10),
-        estado: 'Pendiente',
-        id_orden_produccion: ultimoRequerimientoMP.id_orden_produccion || null,
-        detalle: faltantes.map(f => ({ ...f }))
+    const detalle = ultimoRequerimientoMP.map(d => {
+        const mp = materiaPrimaDeItem(d);
+        if (!mp) return null;
+        const disponible = Math.max(0, stockDisponibleMP(d));
+        return { id_materia_prima: mp.id_materia_prima, cantidad_requerida: d.cantidad_planificada, cantidad_disponible: disponible, cantidad_reservada: Math.min(disponible, d.cantidad_planificada) };
+    }).filter(Boolean);
+    if (!detalle.some(d => d.cantidad_reservada < d.cantidad_requerida)) return;
+    const ahora = new Date();
+    const nota = {
+        id_pedido_materia_prima: numPedidoMateriaPrimaContador++, id_orden_produccion: ultimoRequerimientoMP.id_orden_produccion || null,
+        estado: 'Con faltantes', fecha_emision: ahora.toISOString().slice(0, 10), hora_emision: ahora.toTimeString().slice(0, 5),
+        fecha_pedido: ahora.toISOString().slice(0, 10), hora_pedido: ahora.toTimeString().slice(0, 5), observaciones: '', detalle
     };
-    listaPedidosMateriaPrima.unshift(pedidoMateriaPrima);
+    listaPedidosMateriaPrima.unshift(nota);
     guardarDatos();
-    sessionStorage.setItem('notaPedidoMPPendiente', JSON.stringify(faltantes));
-    alert('Se generó la Nota de Pedido de Materia Prima. Te llevamos a Compras para elegir el proveedor y confirmar la Orden de Compra.');
-    window.location.href = 'compras.html#registrar-orden-compra';
+    sessionStorage.setItem('notaPedidoMPId', nota.id_pedido_materia_prima);
+    alert('Se generó la nota de pedido de materia prima. Te llevamos a Compras para registrar los presupuestos de los proveedores.');
+    window.location.href = 'compras.html#registrar-presupuesto';
 }
 
 // ==========================================
@@ -1415,7 +1404,7 @@ function poblarSelectMateriaPrimaReceta() {
     const select = document.getElementById('rec-ing-mp');
     select.innerHTML = `<option value="" disabled selected>Elegí una materia prima</option>` +
         listaMateriasPrimas.filter(m => m.estado_activa)
-            .map(m => `<option value="${m.id_materia_prima}">${m.nombre_materia_prima} (${nombreTipoMateriaPrima(m.id_tipo_materia_prima)} · ${nombreMarca(m.id_marca)})</option>`).join('');
+            .map(m => `<option value="${m.id_materia_prima}">${m.nombre_materia_prima} (${nombreTipoMateriaPrima(m.id_tipo_materia_prima)} · ${nombresMarcasMateriaPrima(m)})</option>`).join('');
     actualizarUnidadIngredienteReceta();
 }
 
@@ -1605,221 +1594,9 @@ function cerrarModalVerReceta() {
     document.getElementById('modal-ver-receta').classList.add('hidden');
 }
 
-// ==========================================
-// MATERIAS PRIMAS: su stock_actual es el único stock de MP (lo suman los Remitos, lo descuentan las Órdenes de
-// Producción). Compras las compra por envase a través de CATALOGO_MATERIAS_PRIMAS.
-// ==========================================
-let ordenListadoMateriasPrimas = { campo: '', direccion: '' };
-let filtroTipoMateriaPrimaListado = '';
-let filtroEstadoMateriaPrimaListado = '';
-let materiaPrimaEnEdicionId = null;
-
-function irAMateriasPrimas() {
-    if (window.location.hash !== '#materias-primas') window.location.hash = 'materias-primas';
-    else irASubvistaDesdeHashProduccion();
-}
-function irARegistrarMateriaPrima() {
-    materiaPrimaEnEdicionId = null;
-    if (window.location.hash !== '#registrar-materia-prima') window.location.hash = 'registrar-materia-prima';
-    else irASubvistaDesdeHashProduccion();
-}
-function volverAMateriasPrimas() {
-    irAMateriasPrimas();
-}
-
-function ordenarListadoMateriasPrimas(campo) {
-    ordenListadoMateriasPrimas.direccion = ordenListadoMateriasPrimas.campo === campo && ordenListadoMateriasPrimas.direccion === 'asc' ? 'desc' : 'asc';
-    ordenListadoMateriasPrimas.campo = campo;
-    renderizarTablaMateriasPrimas();
-}
-
-function elegirFiltroEstadoMateriaPrima(valor) {
-    filtroEstadoMateriaPrimaListado = valor;
-    document.getElementById('pop-mp-estado')?.classList.add('hidden');
-    renderizarTablaMateriasPrimas();
-}
-
-function elegirFiltroTipoMateriaPrima(id) {
-    filtroTipoMateriaPrimaListado = id;
-    document.getElementById('pop-mp-tipo')?.classList.add('hidden');
-    renderizarTablaMateriasPrimas();
-}
-
-function poblarPopoverTipoMateriaPrima() {
-    const cont = document.getElementById('pop-mp-tipo');
-    if (!cont || cont.children.length) return;
-    cont.innerHTML = `<button type="button" onclick="elegirFiltroTipoMateriaPrima('')" class="block w-full text-left px-2 py-1 text-xs hover:bg-slate-100">Todos</button>` +
-        dbTiposMateriaPrima.map(t => `<button type="button" onclick="elegirFiltroTipoMateriaPrima(${t.id_tipo_materia_prima})" class="block w-full text-left px-2 py-1 text-xs hover:bg-slate-100">${t.nombre}</button>`).join('');
-}
-
-function actualizarVisibilidadVencimientoMP() {
-    const tiene = document.getElementById('mpn-tiene-vencimiento').checked;
-    document.getElementById('wrap-mpn-vencimiento').classList.toggle('hidden', !tiene);
-    if (!tiene) document.getElementById('mpn-fecha-vencimiento').value = '';
-}
-
-function resetFormularioMateriaPrima() {
-    materiaPrimaEnEdicionId = null;
-    document.getElementById('mpn-nombre').value = '';
-    poblarSelectTipoMateriaPrima('mpn-tipo');
-    poblarSelectMarcaMateriaPrima('mpn-marca');
-    poblarSelectUnidadMedida('mpn-unidad');
-    document.getElementById('mpn-factor').value = 1;
-    document.getElementById('mpn-precio').value = '';
-    document.getElementById('mpn-stock-actual').value = 0;
-    document.getElementById('mpn-stock-minimo').value = 0;
-    document.getElementById('mpn-stock-maximo').value = 0;
-    document.getElementById('mpn-estado').value = 'true';
-    document.getElementById('mpn-tiene-vencimiento').checked = false;
-    document.getElementById('mpn-fecha-vencimiento').value = '';
-    document.getElementById('wrap-mpn-vencimiento').classList.add('hidden');
-    document.getElementById('titulo-registrar-materia-prima').innerText = 'Registrar Materia Prima';
-}
-
 function diasHasta(fechaStr) {
     if (!fechaStr) return Infinity;
     return Math.ceil((new Date(fechaStr + 'T00:00:00') - new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00')) / 86400000);
-}
-
-function renderizarTablaMateriasPrimas() {
-    const tbody = document.getElementById('tabla-materias-primas');
-    if (!tbody) return;
-    poblarPopoverTipoMateriaPrima();
-
-    const set = (id, valor) => { const el = document.getElementById(id); if (el) el.textContent = valor; };
-    set('kpi-mp-total', listaMateriasPrimas.length);
-    set('kpi-mp-activas', listaMateriasPrimas.filter(m => m.estado_activa).length);
-    set('kpi-mp-stock-bajo', listaMateriasPrimas.filter(m => m.stock_actual <= m.stock_minimo).length);
-    set('kpi-mp-por-vencer', listaMateriasPrimas.filter(m => m.tiene_vencimiento && diasHasta(m.fecha_vencimiento) <= 15 && diasHasta(m.fecha_vencimiento) >= 0).length);
-
-    const terminoNumero = normalizarTexto(document.getElementById('buscar-mp-numero')?.value || '').trim();
-    const terminoNombre = normalizarTexto(document.getElementById('buscar-mp-nombre')?.value || '').trim();
-    const fechaVencimiento = document.getElementById('buscar-mp-vencimiento')?.value || '';
-
-    let materias = listaMateriasPrimas.filter(m => {
-        return (!terminoNumero || String(m.id_materia_prima).includes(terminoNumero)) &&
-            (!terminoNombre || normalizarTexto(m.nombre_materia_prima).includes(terminoNombre)) &&
-            (!filtroTipoMateriaPrimaListado || m.id_tipo_materia_prima === filtroTipoMateriaPrimaListado) &&
-            (!filtroEstadoMateriaPrimaListado || (filtroEstadoMateriaPrimaListado === 'activa' ? m.estado_activa : !m.estado_activa)) &&
-            coincideFechaExacta(fechaVencimiento, m.fecha_vencimiento);
-    });
-
-    if (ordenListadoMateriasPrimas.campo) {
-        const campo = ordenListadoMateriasPrimas.campo;
-        materias.sort((a, b) => {
-            const va = a[campo], vb = b[campo];
-            const cmp = typeof va === 'number' ? va - vb : String(va || '').localeCompare(String(vb || ''), 'es');
-            return ordenListadoMateriasPrimas.direccion === 'asc' ? cmp : -cmp;
-        });
-    }
-
-    if (!materias.length) {
-        tbody.innerHTML = `<tr><td colspan="12" class="p-6 text-center text-slate-400">No se encontraron materias primas con ese criterio.</td></tr>`;
-    } else {
-        tbody.innerHTML = materias.map(m => {
-            const idx = listaMateriasPrimas.indexOf(m);
-            return `
-            <tr class="hover:bg-slate-50 border-b border-slate-100">
-                <td class="px-6 py-3 font-semibold text-slate-500">${formatearIdentificador("MP", String(m.id_materia_prima).padStart(4, '0'))}</td>
-                <td class="px-6 py-3 font-semibold text-slate-800">${m.nombre_materia_prima}</td>
-                <td class="px-6 py-3 text-slate-600">${nombreTipoMateriaPrima(m.id_tipo_materia_prima)}</td>
-                <td class="px-6 py-3 text-slate-600">${nombreMarca(m.id_marca)}</td>
-                <td class="px-6 py-3 text-slate-500">${nombreUnidadMedida(m.id_unidad_medida)}</td>
-                <td class="px-6 py-3 text-right text-slate-500">${m.factor_conversion}</td>
-                <td class="px-6 py-3 text-right ${m.stock_actual <= m.stock_minimo ? 'text-red-600 font-semibold' : 'text-slate-700'}">${m.stock_actual}</td>
-                <td class="px-6 py-3 text-right text-slate-500">${m.stock_minimo}</td>
-                <td class="px-6 py-3 text-right text-slate-500">${m.stock_maximo}</td>
-                <td class="px-6 py-3 text-slate-500 whitespace-nowrap">${m.tiene_vencimiento ? formatearFechaLatina(m.fecha_vencimiento) : 'No aplica'}</td>
-                <td class="px-6 py-3 text-right whitespace-nowrap">$ ${m.precio_unitario.toLocaleString()}</td>
-                <td class="px-6 py-3 text-center"><span class="text-xs px-2.5 py-1 rounded-full font-semibold whitespace-nowrap ${m.estado_activa ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}">${m.estado_activa ? 'Activa' : 'Inactiva'}</span></td>
-                <td class="px-6 py-3 text-center whitespace-nowrap">
-                    <button type="button" onclick="verMateriaPrima(${idx})" title="Ver materia prima" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition"><i data-lucide="eye" class="w-4 h-4"></i></button>
-                    <button type="button" onclick="editarMateriaPrima(${idx})" title="Editar" class="p-2 rounded-lg text-amber-600 hover:bg-amber-50 transition"><i data-lucide="pencil" class="w-4 h-4"></i></button>
-                </td>
-            </tr>`;
-        }).join('');
-    }
-    if (typeof lucide !== 'undefined') lucide.createIcons();
-}
-
-function verMateriaPrima(idx) {
-    const m = listaMateriasPrimas[idx];
-    if (!m) return;
-    abrirModalVerRegistro('wheat', `Materia Prima ${formatearIdentificador("MP", String(m.id_materia_prima).padStart(4, '0'))}`, m.nombre_materia_prima,
-        m.estado_activa, m.estado_activa ? 'Activa' : 'Inactiva',
-        [
-            ['Tipo de Materia Prima', nombreTipoMateriaPrima(m.id_tipo_materia_prima)],
-            ['Marca', nombreMarca(m.id_marca)],
-            ['Unidad de Medida', nombreUnidadMedida(m.id_unidad_medida)],
-            ['Factor de Conversión', m.factor_conversion],
-            ['Precio Unitario', `$ ${m.precio_unitario.toLocaleString()}`],
-            ['Stock Actual', stockConAviso(m.stock_actual, m.stock_minimo)],
-            ['Stock Mínimo', m.stock_minimo],
-            ['Stock Máximo', m.stock_maximo],
-            ['Fecha de Vencimiento', m.tiene_vencimiento ? formatearFechaLatina(m.fecha_vencimiento) : 'No aplica']
-        ]);
-}
-
-function editarMateriaPrima(idx) {
-    const m = listaMateriasPrimas[idx];
-    if (!m) return;
-    materiaPrimaEnEdicionId = m.id_materia_prima;
-    poblarSelectTipoMateriaPrima('mpn-tipo');
-    poblarSelectMarcaMateriaPrima('mpn-marca');
-    poblarSelectUnidadMedida('mpn-unidad');
-    document.getElementById('mpn-nombre').value = m.nombre_materia_prima;
-    document.getElementById('mpn-tipo').value = m.id_tipo_materia_prima;
-    document.getElementById('mpn-marca').value = m.id_marca || '';
-    document.getElementById('mpn-unidad').value = m.id_unidad_medida;
-    document.getElementById('mpn-factor').value = m.factor_conversion;
-    document.getElementById('mpn-precio').value = m.precio_unitario;
-    document.getElementById('mpn-stock-actual').value = m.stock_actual;
-    document.getElementById('mpn-stock-minimo').value = m.stock_minimo;
-    document.getElementById('mpn-stock-maximo').value = m.stock_maximo;
-    document.getElementById('mpn-estado').value = String(m.estado_activa);
-    document.getElementById('mpn-tiene-vencimiento').checked = m.tiene_vencimiento;
-    document.getElementById('wrap-mpn-vencimiento').classList.toggle('hidden', !m.tiene_vencimiento);
-    document.getElementById('mpn-fecha-vencimiento').value = m.fecha_vencimiento || '';
-    document.getElementById('titulo-registrar-materia-prima').innerText = `Editar ${formatearIdentificador("MP", String(m.id_materia_prima).padStart(4, '0'))}`;
-    if (window.location.hash !== '#registrar-materia-prima') window.location.hash = 'registrar-materia-prima';
-    else mostrarSubvistaProduccion('registrar-materia-prima');
-}
-
-function guardarMateriaPrima() {
-    const nombre = document.getElementById('mpn-nombre').value.trim();
-    const idTipo = parseInt(document.getElementById('mpn-tipo').value);
-    const idMarca = parseInt(document.getElementById('mpn-marca').value);
-    const idUnidad = parseInt(document.getElementById('mpn-unidad').value);
-    const factor = parseFloat(document.getElementById('mpn-factor').value) || 1;
-    const precio = parseFloat(document.getElementById('mpn-precio').value);
-    const stockActual = parseFloat(document.getElementById('mpn-stock-actual').value) || 0;
-    const stockMinimo = parseFloat(document.getElementById('mpn-stock-minimo').value) || 0;
-    const stockMaximo = parseFloat(document.getElementById('mpn-stock-maximo').value) || 0;
-    const estadoActiva = document.getElementById('mpn-estado').value === 'true';
-    const tieneVencimiento = document.getElementById('mpn-tiene-vencimiento').checked;
-    const fechaVencimiento = document.getElementById('mpn-fecha-vencimiento').value || null;
-
-    if (!nombre) return alert('Ingrese el nombre de la materia prima.');
-    if (!idTipo) return alert('Seleccione el tipo de materia prima.');
-    if (!idMarca) return alert('Seleccione la marca.');
-    if (!idUnidad) return alert('Seleccione la unidad de medida.');
-    if (!precio || precio <= 0) return alert('Ingrese un precio unitario válido.');
-    if (tieneVencimiento && !fechaVencimiento) return alert('Ingrese la fecha de vencimiento.');
-
-    if (materiaPrimaEnEdicionId) {
-        const m = listaMateriasPrimas.find(x => x.id_materia_prima === materiaPrimaEnEdicionId);
-        Object.assign(m, { nombre_materia_prima: nombre, id_tipo_materia_prima: idTipo, id_marca: idMarca, id_unidad_medida: idUnidad, factor_conversion: factor, precio_unitario: precio, stock_actual: stockActual, stock_minimo: stockMinimo, stock_maximo: stockMaximo, estado_activa: estadoActiva, tiene_vencimiento: tieneVencimiento, fecha_vencimiento: tieneVencimiento ? fechaVencimiento : null });
-        guardarDatos();
-        alert(`¡Materia prima "${nombre}" actualizada con éxito!`);
-    } else {
-        const idNuevo = numMateriaPrimaContador++;
-        const nueva = new MateriaPrima(idNuevo, idUnidad, idTipo, idMarca, nombre, '', estadoActiva, factor, stockActual, stockMinimo, stockMaximo, tieneVencimiento, tieneVencimiento ? fechaVencimiento : null, precio);
-        listaMateriasPrimas.push(nueva);
-        if (estadoActiva) agregarMateriaPrimaAlCatalogoCompras(nueva);
-        guardarDatos();
-        alert(`¡Materia prima "${nombre}" registrada con éxito!`);
-    }
-    volverAMateriasPrimas();
 }
 
 // ==========================================

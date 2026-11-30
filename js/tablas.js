@@ -129,7 +129,7 @@ const TABLAS_SISTEMA = [
         clave: 'marcas', slug: 'marcas', grupo: 'Producción y Compras', titulo: 'Marcas', singular: 'Marca', entidad: 'Marca', icono: 'tag',
         filas: () => dbMarcas, id: 'id_marca', nombre: f => f.nombre,
         campos: [{ k: 'nombre', label: 'Nombre', tipo: 'texto' }],
-        usos: f => contar(listaMaquinaria, m => m.id_marca === f.id_marca) + contar(listaMateriasPrimas, m => m.id_marca === f.id_marca)
+        usos: f => contar(listaMaquinaria, m => m.id_marca === f.id_marca) + contar(listaMateriasPrimas, m => (m.marcas || []).includes(f.id_marca))
     },
 
     // ---------- Mantenimiento ----------

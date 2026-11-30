@@ -21,16 +21,16 @@ const CATALOGO_ACCESOS_INICIO = [
     { id: 'clientes-nuevo', modulo: 'clientes', nombre: 'Nuevo Cliente', descripcion: 'Dar de alta un cliente.', icono: 'user-plus', color: 'sky', href: 'clientes.html', porDefecto: true },
     { id: 'produccion-orden', modulo: 'produccion', nombre: 'Orden de Producción', descripcion: 'Planificar una nueva producción.', icono: 'chef-hat', color: 'blue', href: 'produccion.html', porDefecto: true },
     { id: 'mantenimiento-orden', modulo: 'mantenimiento', nombre: 'Orden de Mantenimiento', descripcion: 'Registrar un mantenimiento.', icono: 'wrench', color: 'violet', href: 'mantenimiento.html', porDefecto: true },
-    { id: 'compras-orden', modulo: 'compras', nombre: 'Orden de Compra', descripcion: 'Generar un pedido a proveedores.', icono: 'shopping-basket', color: 'emerald', href: 'compras.html', porDefecto: true },
+    { id: 'compras-orden', modulo: 'compras', nombre: 'Orden de Compra', descripcion: 'Emitir una orden desde un presupuesto seleccionado.', icono: 'shopping-basket', color: 'emerald', href: 'compras.html#registrar-orden-compra', porDefecto: true },
     { id: 'proveedores-nuevo', modulo: 'proveedores', nombre: 'Nuevo Proveedor', descripcion: 'Dar de alta un proveedor.', icono: 'warehouse', color: 'indigo', href: 'proveedores.html', porDefecto: true },
 
     { id: 'ventas-dashboard', modulo: 'ventas', nombre: 'Dashboard de Ventas', descripcion: 'Ver estadísticas e historial de pedidos.', icono: 'layout-dashboard', color: 'red', href: 'ventas.html#dashboard', porDefecto: false },
     { id: 'clientes-ver', modulo: 'clientes', nombre: 'Ver Clientes', descripcion: 'Listado completo de clientes.', icono: 'users-round', color: 'sky', href: 'clientes.html', porDefecto: false },
     { id: 'proveedores-ver', modulo: 'proveedores', nombre: 'Ver Proveedores', descripcion: 'Listado completo de proveedores.', icono: 'warehouse', color: 'indigo', href: 'proveedores.html', porDefecto: false },
     { id: 'empleados-ver', modulo: 'empleados', nombre: 'Ver Empleados', descripcion: 'Nómina completa del personal.', icono: 'id-card', color: 'rose', href: 'empleados.html', porDefecto: false },
-    { id: 'produccion-stock', modulo: 'produccion', nombre: 'Stock de Materia Prima', descripcion: 'Ver existencias disponibles.', icono: 'boxes', color: 'blue', href: 'produccion.html', porDefecto: false },
+    { id: 'produccion-stock', modulo: 'compras', nombre: 'Stock de Materia Prima', descripcion: 'Ver existencias disponibles.', icono: 'boxes', color: 'blue', href: 'compras.html#materias-primas', porDefecto: false },
     { id: 'mantenimiento-maquinaria', modulo: 'mantenimiento', nombre: 'Ver Maquinaria', descripcion: 'Estado de las máquinas de la fábrica.', icono: 'cog', color: 'violet', href: 'mantenimiento.html', porDefecto: false },
-    { id: 'compras-ver', modulo: 'compras', nombre: 'Ver Órdenes de Compra', descripcion: 'Historial de compras a proveedores.', icono: 'shopping-basket', color: 'emerald', href: 'compras.html', porDefecto: false },
+    { id: 'compras-ver', modulo: 'compras', nombre: 'Ver Órdenes de Compra', descripcion: 'Historial de compras a proveedores.', icono: 'shopping-basket', color: 'emerald', href: 'compras.html#ordenes-compra', porDefecto: false },
     { id: 'tienda-online', modulo: null, nombre: 'Ir a la Tienda Online', descripcion: 'Abrir la tienda para clientes.', icono: 'external-link', color: 'slate', href: 'tienda-online.html', target: '_blank', porDefecto: false }
 ];
 
