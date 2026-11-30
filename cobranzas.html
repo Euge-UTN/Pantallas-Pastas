@@ -85,7 +85,7 @@
                                             <option value="Contado">Contado</option>
                                             <option id="cobro-condicion-cuenta-corriente" value="Cuenta Corriente">Cuenta Corriente</option>
                                         </select>
-                                        <p id="nota-condicion-pago-mostrador" class="hidden text-[11px] text-slate-400 mt-1">Clientes Mostrador solo pueden pagar al Contado.</p>
+                                        <p id="nota-condicion-pago-mostrador" class="hidden text-[11px] text-slate-400 mt-1">Clientes minoristas solo pueden pagar al Contado.</p>
                                     </div>
                                     <div>
                                         <label class="block text-xs font-semibold text-slate-600 mb-1">Monto a Cobrar ($) *</label>
@@ -247,7 +247,7 @@
                                             <button type="button" id="btn-filtro-tipo-cliente-pago" onclick="togglePopoverColumna('pop-tipo-cliente-pago')" title="Filtrar por tipo de cliente" class="text-slate-400 hover:text-slate-700 normal-case"><i data-lucide="list-filter" class="w-3.5 h-3.5"></i></button>
                                             <div id="pop-tipo-cliente-pago" class="popover-columna hidden z-20 bg-white border border-slate-200 rounded-lg shadow-lg p-1 min-w-[9rem] normal-case">
                                                 <button type="button" onclick="elegirFiltroTipoClientePagos('')" class="opcion-filtro-tipo-cliente-pago block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="">Todos los tipos</button>
-                                                <button type="button" onclick="elegirFiltroTipoClientePagos('Mostrador')" class="opcion-filtro-tipo-cliente-pago block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Mostrador">Mostrador</button>
+                                                <button type="button" onclick="elegirFiltroTipoClientePagos('Minorista')" class="opcion-filtro-tipo-cliente-pago block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Mostrador">Minorista</button>
                                                 <button type="button" onclick="elegirFiltroTipoClientePagos('Mayorista')" class="opcion-filtro-tipo-cliente-pago block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Mayorista">Mayorista</button>
                                             </div>
                                         </div>

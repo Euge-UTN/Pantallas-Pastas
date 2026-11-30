@@ -133,12 +133,12 @@ function elegirClienteCobro(idx) {
     comprobanteVentaSeleccionadoCobro = null;
 }
 
-// Los clientes Mostrador solo pueden pagar al Contado: se oculta "Cuenta Corriente" y, si estaba elegida, se fuerza a "Contado".
+// Los clientes minoristas solo pueden pagar al Contado: se oculta "Cuenta Corriente" y, si estaba elegida, se fuerza a "Contado".
 function aplicarRestriccionCondicionPagoCobro() {
     const opcionCtaCte = document.getElementById('cobro-condicion-cuenta-corriente');
     const selectCondicion = document.getElementById('cobro-condicion');
     const nota = document.getElementById('nota-condicion-pago-mostrador');
-    const esMostrador = !!clienteSeleccionadoCobro && clienteSeleccionadoCobro.tipo_cliente === 'Mostrador';
+    const esMostrador = !!clienteSeleccionadoCobro && clienteSeleccionadoCobro.tipo_cliente === 'Minorista';
 
     opcionCtaCte.classList.toggle('hidden', esMostrador);
     opcionCtaCte.disabled = esMostrador;

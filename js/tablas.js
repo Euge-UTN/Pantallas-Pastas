@@ -62,7 +62,7 @@ const TABLAS_SISTEMA = [
         clave: 'tiposCliente', slug: 'tipos-cliente', grupo: 'Personas', titulo: 'Tipos de Cliente', singular: 'Tipo de Cliente', entidad: 'Tipo_Cliente', icono: 'users-round',
         filas: () => dbTiposCliente, id: 'id_tipo_cliente', nombre: f => f.tipo_cliente,
         campos: [{ k: 'tipo_cliente', label: 'Tipo de cliente', tipo: 'texto' }],
-        protegidos: ['Mostrador', 'Mayorista'],
+        protegidos: ['Minorista', 'Mayorista'],
         usos: f => contar(listaClientes, c => c.tipo_cliente === f.tipo_cliente),
         renombrar: (viejo, nuevo) => renombrarEnRegistros([listaClientes], 'tipo_cliente', viejo, nuevo)
     },
@@ -144,13 +144,6 @@ const TABLAS_SISTEMA = [
         protegidos: ['Preventivo', 'Correctivo'],
         usos: f => contar(listaOrdenesMantenimiento, o => o.id_tipo_mantenimiento === f.nombre_tipo),
         renombrar: (viejo, nuevo) => renombrarEnRegistros([listaOrdenesMantenimiento], 'id_tipo_mantenimiento', viejo, nuevo)
-    },
-    {
-        clave: 'unidadesTiempo', slug: 'unidades-tiempo', grupo: 'Mantenimiento', titulo: 'Unidades de Tiempo', singular: 'Unidad de Tiempo', entidad: 'Unidad_Tiempo', icono: 'timer',
-        filas: () => dbUnidadesTiempo, id: 'id_unidad_tiempo', nombre: f => f.nombre_unidad_tiempo,
-        campos: [{ k: 'nombre_unidad_tiempo', label: 'Nombre', tipo: 'texto' }],
-        usos: f => contar(listaMaquinaria, m => m.id_unidad_tiempo === f.nombre_unidad_tiempo),
-        renombrar: (viejo, nuevo) => renombrarEnRegistros([listaMaquinaria], 'id_unidad_tiempo', viejo, nuevo)
     },
 
     // ---------- Ubicaciones ----------

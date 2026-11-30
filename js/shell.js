@@ -8,7 +8,7 @@
 const USUARIOS_INTERNOS = [
     { usuario: 'admin', password: '1234', rol: 'Administrador', nombre: 'Josefina Silva', inicial: 'J' },
     { usuario: 'vendedor', password: '1234', rol: 'Vendedor', nombre: 'Eugenia Fernández', inicial: 'E' },
-    { usuario: 'produccion', password: '1234', rol: 'Encargado de Producción', nombre: 'Carlos Gómez', inicial: 'C' }
+    { usuario: 'produccion', password: '1234', rol: 'Encargado de producción', nombre: 'Carlos Gómez', inicial: 'C' }
 ];
 
 const CLAVE_SESION = 'fabricaPastasSesion_v1';
@@ -16,12 +16,12 @@ let usuarioInternoActual = null;
 let onLoginExitoso = null;
 
 const ROLES_POR_MODULO = {
-    inicio: ['Administrador', 'Vendedor', 'Encargado de Producción'],
+    inicio: ['Administrador', 'Vendedor', 'Encargado de producción'],
     ventas: ['Administrador', 'Vendedor'],
     cobranzas: ['Administrador', 'Vendedor'],
     compras: ['Administrador'],
-    produccion: ['Administrador', 'Encargado de Producción'],
-    mantenimiento: ['Administrador', 'Encargado de Producción'],
+    produccion: ['Administrador', 'Encargado de producción'],
+    mantenimiento: ['Administrador', 'Encargado de producción'],
     administracion: ['Administrador'],
     tablas: ['Administrador'],
     clientes: ['Administrador', 'Vendedor'],
@@ -216,10 +216,21 @@ function togglePasswordInterno(btnEl) {
     lucide.createIcons();
 }
 
+// Validar usuario: el usuario y la contraseña son de Persona, así que se buscan entre los empleados activos
+// cuyo puesto ingresa al sistema. Si todavía no hay datos cargados en la sesión, se usan los de ejemplo.
+function buscarUsuarioInterno(usuario, password) {
+    const puestosConIngreso = ['Administrador', 'Vendedor', 'Encargado de producción'];
+    let empleados = null;
+    try { empleados = (JSON.parse(sessionStorage.getItem('fabricaPastasDB_v5') || 'null') || {}).empleados; } catch (e) { empleados = null; }
+    if (!Array.isArray(empleados)) return USUARIOS_INTERNOS.find(u => u.usuario === usuario && u.password === password) || null;
+    const emp = empleados.find(e => (e.usuario || '') === usuario && e.contrasena === password && e.estado_activo !== false && puestosConIngreso.includes(e.cargo));
+    return emp ? { usuario, rol: emp.cargo, nombre: `${emp.nombre} ${emp.apellido}`.trim(), inicial: (emp.nombre || '?')[0].toUpperCase() } : null;
+}
+
 function validarUsuarioInterno() {
     const usuario = document.getElementById('login-interno-usuario').value.trim().toLowerCase();
     const password = document.getElementById('login-interno-password').value;
-    const encontrado = USUARIOS_INTERNOS.find(u => u.usuario === usuario && u.password === password);
+    const encontrado = buscarUsuarioInterno(usuario, password);
     if (!encontrado) { document.getElementById('login-interno-error').classList.remove('hidden'); return; }
 
     usuarioInternoActual = encontrado;

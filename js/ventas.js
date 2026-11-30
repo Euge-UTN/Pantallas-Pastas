@@ -917,7 +917,7 @@ function actualizarIconoFiltroEstado() {
 }
 
 function pedidoMostradorEntregaInmediata(pedido) {
-    return pedido.tipo === 'Mostrador' && !pedido.esEvento && !pedido.esDonacion && !pedido.esWeb;
+    return pedido.tipo === 'Minorista' && !pedido.esEvento && !pedido.esDonacion && !pedido.esWeb;
 }
 
 function siguienteEstadoPedido(pedido) {

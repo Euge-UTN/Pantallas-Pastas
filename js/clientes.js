@@ -84,7 +84,8 @@ function construirFichaCliente(cli) {
             ${bloque('briefcase', 'Datos comerciales', [
                 fila('Condición frente al IVA', cli.condicion_iva),
                 fila('Cuenta Corriente', cli.tiene_cuenta_corriente ? 'Sí' : 'No'),
-                fila('Límite de Crédito', cli.tiene_cuenta_corriente ? `$ ${cli.limite_credito.toLocaleString()}` : 'No aplica')
+                fila('Límite de Crédito', cli.tiene_cuenta_corriente ? `$ ${cli.limite_credito.toLocaleString()}` : 'No aplica'),
+                fila('Porcentaje de Bonificación', `${Number(cli.porcentaje_bonificacion || 0)} %`)
             ])}
         </div>`;
 }
@@ -115,6 +116,8 @@ function editarCliente(idx) {
     document.getElementById('cli-numero-documento').value = cli.numero_documento || '';
     precargarUbicacionCascada('cli', cli.calleObj);
     document.getElementById('cli-altura').value = cli.altura || '';
+    cargarPisoDepartamento('cli', cli);
+    document.getElementById('cli-bonificacion').value = cli.porcentaje_bonificacion || 0;
     document.getElementById('cli-telefono').value = cli.telefono || '';
     precargarTelefonosAdicionales('cli', cli.telefonos_adicionales);
     document.getElementById('cli-email').value = cli.email || '';
@@ -175,7 +178,7 @@ function renderizarTablaClientes(lista) {
 
 function renderizarStatsClientes() {
     const total = listaClientes.length;
-    const mostrador = listaClientes.filter(cli => cli.tipo_cliente === 'Mostrador').length;
+    const mostrador = listaClientes.filter(cli => cli.tipo_cliente === 'Minorista').length;
     const mayorista = listaClientes.filter(cli => cli.tipo_cliente === 'Mayorista').length;
     const limiteTotal = listaClientes.reduce((acc, cli) => acc + (Number(cli.limite_credito) || 0), 0);
     const sinEmail = listaClientes.filter(cli => !cli.email).length;
@@ -289,6 +292,8 @@ function guardarNuevoCliente() {
     const limite = parseFloat(document.getElementById('cli-limite').value) || 0;
     const usuario = document.getElementById('cli-usuario').value.trim();
     const contrasena = document.getElementById('cli-contrasena').value;
+    const { piso, departamento } = leerPisoDepartamento('cli');
+    const porcentajeBonificacion = parseFloat(document.getElementById('cli-bonificacion').value) || 0;
 
     if (!numeroDocumento) { alert('Por favor complete el Número de Documento del cliente.'); return; }
     if (tipo !== 'Mayorista' && (!nombre || !apellido)) {
@@ -307,12 +312,13 @@ function guardarNuevoCliente() {
         return;
     }
     if (tipo === 'Mayorista' && !razonSocial) { alert('La Razón Social es obligatoria para clientes Mayoristas.'); return; }
+    if (porcentajeBonificacion < 0 || porcentajeBonificacion > 100) { alert('El porcentaje de bonificación debe estar entre 0 y 100.'); return; }
     if (!usuario) { alert('Por favor complete el Nombre de Usuario.'); return; }
     if (!contrasena) { alert('Por favor complete la Contraseña.'); return; }
 
     if (clienteEnEdicionIdx !== null) {
         const cli = listaClientes[clienteEnEdicionIdx];
-        Object.assign(cli, { nombre, apellido, razon_social: razonSocial, tipo_documento: tipoDocumento, numero_documento: numeroDocumento, calleObj, altura, telefono, telefonos_adicionales: telefonosAdicionales, email, condicion_iva: iva, tipo_cliente: tipo, fecha_alta: fechaAlta, tiene_cuenta_corriente: cuentaCorriente, limite_credito: limite, usuario, contrasena });
+        Object.assign(cli, { nombre, apellido, razon_social: razonSocial, tipo_documento: tipoDocumento, numero_documento: numeroDocumento, calleObj, altura, piso, departamento, telefono, telefonos_adicionales: telefonosAdicionales, email, condicion_iva: iva, tipo_cliente: tipo, fecha_alta: fechaAlta, tiene_cuenta_corriente: cuentaCorriente, limite_credito: limite, porcentaje_bonificacion: porcentajeBonificacion, usuario, contrasena });
         guardarDatos();
         clienteEnEdicionIdx = null;
         renderizarClientesUI();
@@ -322,6 +328,7 @@ function guardarNuevoCliente() {
     }
 
     const nuevoCliente = new Cliente(nombre, apellido, tipoDocumento, numeroDocumento, calleObj, altura, telefono, email, iva, tipo, limite, razonSocial, fechaAlta, cuentaCorriente, telefonosAdicionales, usuario, contrasena);
+    Object.assign(nuevoCliente, { piso, departamento, porcentaje_bonificacion: porcentajeBonificacion });
     listaClientes.unshift(nuevoCliente);
     guardarDatos();
 
@@ -336,6 +343,8 @@ function resetFormularioCliente() {
     document.getElementById('cli-razon-social').value = '';
     document.getElementById('cli-numero-documento').value = '';
     document.getElementById('cli-altura').value = '';
+    cargarPisoDepartamento('cli');
+    document.getElementById('cli-bonificacion').value = 0;
     document.getElementById('cli-cp').value = '';
     document.getElementById('cli-telefono').value = '';
     limpiarCamposTelefono('cli');

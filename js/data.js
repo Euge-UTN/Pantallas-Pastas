@@ -337,7 +337,7 @@ function codigoPostalDeCalle(id_calle, altura) {
 // Arma un domicilio legible (calle, altura, localidad, provincia y CP) a partir de una calleObj + altura sueltas.
 // Compartida entre Persona.direccionCompleta y cualquier domicilio "suelto" que no pertenezca a una Persona
 // (ej. el domicilio de entrega propio de un Pedido, cuando difiere del domicilio registrado del cliente).
-function direccionDesdeCalle(calleObj, altura) {
+function direccionDesdeCalle(calleObj, altura, piso, departamento) {
     if (!calleObj) return altura || '-';
     const loc = dbLocalidades.find(l => l.id_localidad === calleObj.id_localidad);
     const prov = loc ? dbProvincias.find(p => p.id_provincia === loc.id_provincia) : null;
@@ -345,7 +345,8 @@ function direccionDesdeCalle(calleObj, altura) {
     const nomProv = prov ? prov.nombre : '';
     const codigo = codigoPostalDeCalle(calleObj.id_calle, altura) || calleObj.codigo_postal;
     const cp = codigo ? ` - CP ${codigo}` : '';
-    return `${calleObj.nombre} ${altura || ''}, ${nomLoc} (${nomProv})${cp}`.trim();
+    const pisoDepto = [piso ? `piso ${piso}` : '', departamento ? `depto. ${departamento}` : ''].filter(Boolean).join(' ');
+    return `${calleObj.nombre} ${altura || ''}${pisoDepto ? ' ' + pisoDepto : ''}, ${nomLoc} (${nomProv})${cp}`.trim();
 }
 
 const dbProvincias = [
@@ -385,7 +386,7 @@ const dbTiposDocumento = [
     { id_tipo_documento: 1, tipo: 'DNI' }, { id_tipo_documento: 2, tipo: 'CUIT' }, { id_tipo_documento: 3, tipo: 'CUIL' }
 ];
 const dbTiposCliente = [
-    { id_tipo_cliente: 1, tipo_cliente: 'Mostrador' }, { id_tipo_cliente: 2, tipo_cliente: 'Mayorista' }
+    { id_tipo_cliente: 1, tipo_cliente: 'Minorista' }, { id_tipo_cliente: 2, tipo_cliente: 'Mayorista' }
 ];
 const dbTiposPedido = [
     { id_tipo_pedido: 1, tipo: 'Normal' }, { id_tipo_pedido: 2, tipo: 'Evento' },
@@ -397,10 +398,6 @@ const dbTiposPresupuesto = [
 const dbTiposMantenimiento = [
     { id_tipo_mantenimiento: 1, nombre_tipo: 'Preventivo' }, { id_tipo_mantenimiento: 2, nombre_tipo: 'Correctivo' }
 ];
-const dbUnidadesTiempo = [
-    { id_unidad_tiempo: 1, nombre_unidad_tiempo: 'Horas' }, { id_unidad_tiempo: 2, nombre_unidad_tiempo: 'Turnos' },
-    { id_unidad_tiempo: 3, nombre_unidad_tiempo: 'Días' }
-];
 
 // Llena un <select> con los nombres de una tabla paramétrica (value = nombre, que es lo que guardan los registros).
 // Conserva la primera opción si es un "Elegí..." deshabilitado y el valor elegido si sigue existiendo.
@@ -408,8 +405,7 @@ const NOMBRES_TABLA_PARAMETRICA = {
     tiposIva: () => dbTiposIva.map(t => t.nombre_tipo_iva),
     tiposDocumento: () => dbTiposDocumento.map(t => t.tipo),
     tiposCliente: () => dbTiposCliente.map(t => t.tipo_cliente),
-    tiposMantenimiento: () => dbTiposMantenimiento.map(t => t.nombre_tipo),
-    unidadesTiempo: () => dbUnidadesTiempo.map(t => t.nombre_unidad_tiempo)
+    tiposMantenimiento: () => dbTiposMantenimiento.map(t => t.nombre_tipo)
 };
 function poblarSelectParametrico(select) {
     const nombres = NOMBRES_TABLA_PARAMETRICA[select.dataset.tablaParametrica];
@@ -424,6 +420,21 @@ function poblarSelectsParametricos() {
 }
 
 // ---------- Modelo de personas (Cliente / Proveedor / Empleado) ----------
+// Piso y departamento del Domicilio (diagrama de clases): se leen y cargan igual en todos los formularios.
+function leerPisoDepartamento(prefijo) {
+    const valor = campo => (document.getElementById(`${prefijo}-${campo}`)?.value || '').trim();
+    return { piso: valor('piso'), departamento: valor('departamento') };
+}
+function cargarPisoDepartamento(prefijo, origen = {}) {
+    ['piso', 'departamento'].forEach(campo => {
+        const input = document.getElementById(`${prefijo}-${campo}`);
+        if (input) input.value = origen[campo] || '';
+    });
+}
+
+// Puestos de los actores que ingresan al sistema con "Validar usuario".
+const ROLES_CON_INGRESO = ['Administrador', 'Vendedor', 'Encargado de producción'];
+
 class Persona {
     constructor(nombre, apellido, tipo_documento, numero_documento, calleObj, altura, telefono, email, condicion_iva, telefonos_adicionales) {
         this.nombre = nombre;
@@ -451,7 +462,7 @@ class Persona {
     }
 
     get direccionCompleta() {
-        return direccionDesdeCalle(this.calleObj, this.altura);
+        return direccionDesdeCalle(this.calleObj, this.altura, this.piso, this.departamento);
     }
 }
 
@@ -465,6 +476,7 @@ class Cliente extends Persona {
         this.tiene_cuenta_corriente = !!tiene_cuenta_corriente;
         this.usuario = usuario || '';
         this.contrasena = contrasena || '';
+        this.porcentaje_bonificacion = 0;
     }
 
     get nombreMostrado() {
@@ -739,10 +751,10 @@ const COLOR_ESTADO_ORDEN_MANTENIMIENTO = {
     'Suspendida': 'bg-orange-100 text-orange-800', 'Finalizada': 'bg-emerald-100 text-emerald-800', 'Cancelada': 'bg-red-100 text-red-700'
 };
 
-// Badge de categoría de cliente: el pill principal lleva solo la categoría (Mostrador/Mayorista);
+// Badge de categoría de cliente: el pill principal lleva solo la categoría (Minorista/Mayorista);
 // Evento y Donación se muestran aparte como íconos chicos con tooltip, para que nunca desborden la columna.
 // Se usa en las tablas de Pedidos, Presupuestos y Comprobantes de Venta.
-const COLOR_TIPO_CLIENTE = { 'Mayorista': 'bg-indigo-100 text-indigo-800', 'Mostrador': 'bg-teal-100 text-teal-800' };
+const COLOR_TIPO_CLIENTE = { 'Mayorista': 'bg-indigo-100 text-indigo-800', 'Minorista': 'bg-teal-100 text-teal-800' };
 function badgeTipoCliente(tipo) {
     return `<span class="text-xs ${COLOR_TIPO_CLIENTE[tipo] || 'bg-slate-100 text-slate-700'} px-2 py-1 rounded whitespace-nowrap">${tipo}</span>`;
 }
@@ -1141,7 +1153,7 @@ function registrarComprobantePago({ comprobanteVenta, idMedioPago, condicionPago
 // navegador. Al cerrar el navegador/pestaña los datos de prueba se
 // descartan y la próxima sesión vuelve a arrancar con los datos semilla.
 // ==========================================
-const CLAVE_ALMACENAMIENTO = 'fabricaPastasDB_v1';
+const CLAVE_ALMACENAMIENTO = 'fabricaPastasDB_v5';
 
 function crearPDFComprobanteEjemplo(nombre, proveedor, fecha, total) {
     const limpiar = texto => String(texto).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7E]/g, '?').replace(/[\\()]/g, '\\$&');
@@ -1174,9 +1186,11 @@ function crearDatosIniciales() {
     const clientes = [
         new Cliente('', '', 'CUIT', '30712345678', dbCalles[0], '450', '(02392) 456789', 'compras@hotelplaza.com', 'Responsable Inscripto', 'Mayorista', 150000, 'Hotel Plaza S.A.', '2023-02-10', true, [], 'hotelplaza', 'hotelplaza123'),
         new Cliente('', '', 'CUIT', '30889911224', dbCalles[2], '890', '11-4567-1234', 'donmosa@gmail.com', 'Responsable Inscripto', 'Mayorista', 80000, 'Restaurante Don Mosa', '2023-06-18', true, [], 'donmosa', 'donmosa123'),
-        new Cliente('María', 'Gómez', 'DNI', '28554433', dbCalles[1], '245', '11-2233-4455', 'mariagomez@gmail.com', 'Consumidor Final', 'Mostrador', 0, '', '2024-01-05', false, [], 'mariagomez', 'mariagomez123'),
-        new Cliente('Lucas', 'Fernández', 'DNI', '35667788', dbCalles[4], '120', '0351-556677', 'lucasf@gmail.com', 'Consumidor Final', 'Mostrador', 0, '', '2024-03-22', false, [], 'lucasf', 'lucasf123')
+        new Cliente('María', 'Gómez', 'DNI', '28554433', dbCalles[1], '245', '11-2233-4455', 'mariagomez@gmail.com', 'Consumidor Final', 'Minorista', 0, '', '2024-01-05', false, [], 'mariagomez', 'mariagomez123'),
+        new Cliente('Lucas', 'Fernández', 'DNI', '35667788', dbCalles[4], '120', '0351-556677', 'lucasf@gmail.com', 'Consumidor Final', 'Minorista', 0, '', '2024-03-22', false, [], 'lucasf', 'lucasf123')
     ];
+    clientes[0].porcentaje_bonificacion = 15;
+    clientes[1].porcentaje_bonificacion = 10;
     const proveedores = [
         new Proveedor('Jorge', 'Funes', 'CUIT', '30501234567', dbCalles[3], '100', '(0341) 4321000', 'ventas@molinos.com', 'Responsable Inscripto', 'Harinas y Sémolas', 'Molinos Cañuelas S.A.', '2021-05-03', '5 días hábiles', true),
         new Proveedor('Marcela', 'Díaz', 'CUIT', '30612398742', dbCalles[1], '1200', '(02392) 489112', 'pedidos@avicolasur.com', 'Responsable Inscripto', 'Huevos Frescos', 'Distribuidora Avícola Sur', '2022-01-20', '2 días hábiles', true),
@@ -1185,14 +1199,23 @@ function crearDatosIniciales() {
         new Proveedor('Sofía', 'Molina', 'CUIT', '30667788990', dbCalles[4], '910', '0351-478-2233', 'pedidos@condimentoscba.com', 'Responsable Inscripto', 'Condimentos y Especias', 'Condimentos Córdoba S.A.', '2019-08-25', '4 días hábiles', false),
         new Proveedor('Ramiro', 'Suárez', 'CUIT', '30889900112', dbCalles[1], '560', '011-4890-3344', 'logistica@transpastas.com', 'Responsable Inscripto', 'Logística y Transporte', 'TransPastas Logística', '2022-06-30', '1 día hábil', true)
     ];
+    // Condición de pago y pago anticipado (Proveedor del diagrama de clases).
+    [['30 días', false], ['Contado', true], ['15 días', false], ['Contado', false], ['30 días', false], ['Contado', true]]
+        .forEach(([condicion, anticipado], i) => Object.assign(proveedores[i], { condicion_pago: condicion, exige_pago_anticipado: anticipado }));
     const empleados = [
-        new Empleado('Carlos', 'Gómez', 'CUIL', '20334455669', '1988-05-14', dbCalles[0], '1234', '(02392) 15-443322', 'cgomez@pastas.com', 'EMP-0001', 'Maestro Pastero (Producción)', '2021-03-15', 450000, '2021-03-10', 'Mañana'),
-        new Empleado('Laura', 'Rodríguez', 'CUIL', '27389900114', '1995-11-20', dbCalles[1], '567', '(02392) 15-887766', 'lrodriguez@pastas.com', 'EMP-0002', 'Atención al Cliente / Mostrador', '2022-08-01', 380000, '2022-07-28', 'Tarde'),
-        new Empleado('Martín', 'Acosta', 'CUIL', '23456789012', '1992-02-18', dbCalles[2], '233', '0341-555-9988', 'macosta@pastas.com', 'EMP-0003', 'Ayudante de Cocina', '2022-11-05', 350000, '2022-11-01', 'Mañana'),
-        new Empleado('Valentina', 'Suárez', 'CUIL', '28901234567', '1998-07-09', dbCalles[3], '45', '0341-444-1122', 'vsuarez@pastas.com', 'EMP-0004', 'Atención al Cliente / Mostrador', '2023-02-20', 360000, '2023-02-15', 'Tarde'),
-        new Empleado('Franco', 'Benítez', 'CUIL', '21345678901', '1985-09-30', dbCalles[4], '820', '0351-333-7766', 'fbenitez@pastas.com', 'EMP-0005', 'Repartidor / Logística', '2020-05-10', 400000, '2020-05-05', 'Mañana'),
-        new Empleado('Camila', 'Torres', 'CUIL', '26789012345', '2000-01-25', dbCalles[0], '150', '02392-556-4433', 'ctorres@pastas.com', 'EMP-0006', 'Administrador / Contador', '2024-03-01', 470000, '2024-02-25', 'Noche', [], false)
+        new Empleado('Carlos', 'Gómez', 'CUIL', '20334455669', '1988-05-14', dbCalles[0], '1234', '(02392) 15-443322', 'cgomez@pastas.com', 'EMP-0001', 'Encargado de producción', '2021-03-15', 450000, '2021-03-10', 'Mañana'),
+        new Empleado('Laura', 'Rodríguez', 'CUIL', '27389900114', '1995-11-20', dbCalles[1], '567', '(02392) 15-887766', 'lrodriguez@pastas.com', 'EMP-0002', 'Vendedor', '2022-08-01', 380000, '2022-07-28', 'Tarde'),
+        new Empleado('Martín', 'Acosta', 'CUIL', '23456789012', '1992-02-18', dbCalles[2], '233', '0341-555-9988', 'macosta@pastas.com', 'EMP-0003', 'Ayudante de cocina', '2022-11-05', 350000, '2022-11-01', 'Mañana'),
+        new Empleado('Valentina', 'Suárez', 'CUIL', '28901234567', '1998-07-09', dbCalles[3], '45', '0341-444-1122', 'vsuarez@pastas.com', 'EMP-0004', 'Vendedor', '2023-02-20', 360000, '2023-02-15', 'Tarde'),
+        new Empleado('Franco', 'Benítez', 'CUIL', '21345678901', '1985-09-30', dbCalles[4], '820', '0351-333-7766', 'fbenitez@pastas.com', 'EMP-0005', 'Repartidor', '2020-05-10', 400000, '2020-05-05', 'Mañana'),
+        new Empleado('Camila', 'Torres', 'CUIL', '26789012345', '2000-01-25', dbCalles[0], '150', '02392-556-4433', 'ctorres@pastas.com', 'EMP-0006', 'Administrador', '2024-03-01', 470000, '2024-02-25', 'Noche', [], false)
     ];
+    // Empleados que ingresan al sistema (Persona.usuario / Persona.password): los tres actores internos.
+    empleados.push(
+        new Empleado('Josefina', 'Silva', 'CUIL', '27401234565', '1999-04-12', dbCalles[0], '980', '(02392) 15-112233', 'jsilva@pastas.com', 'EMP-0007', 'Administrador', '2023-01-09', 520000, '2023-01-05', 'Mañana'),
+        new Empleado('Eugenia', 'Fernández', 'CUIL', '27412345676', '2000-08-03', dbCalles[1], '410', '(02392) 15-445566', 'efernandez@pastas.com', 'EMP-0008', 'Vendedor', '2023-05-15', 390000, '2023-05-10', 'Tarde')
+    );
+    [[0, 'produccion'], [6, 'admin'], [7, 'vendedor']].forEach(([i, usuario]) => Object.assign(empleados[i], { usuario, contrasena: '1234' }));
     const maquinaria = [
         new Maquinaria(1, 'Sobadora Industrial', 'Laminadora de masa para pastas secas y rellenas', '2019-03-10', 'Horas', 'Operativa', 1, 'IM-450'),
         new Maquinaria(2, 'Envasadora al Vacío', 'Envasado de productos frescos para conservación', '2021-07-22', 'Turnos', 'Operativa', 2, 'VMS-25'),
@@ -1245,7 +1268,7 @@ function crearDatosIniciales() {
           fechaEntregaEstimada: '2026-10-18', horaEntregaEstimada: '19:00',
           detalle: [{ id: 1, nombre: 'Sorrentinos de Jamón y Queso', tipo: 'Pastas Rellenas', cantidad: 25, precioUnitario: 4200, subtotal: 105000 }], total: 84000 },
 
-        { id: 1051, clienteObj: clientes[2], cliente: 'María Gómez', tipo: 'Mostrador', esDonacion: false, esWeb: true, bonificacion: 0,
+        { id: 1051, clienteObj: clientes[2], cliente: 'María Gómez', tipo: 'Minorista', esDonacion: false, esWeb: true, bonificacion: 0,
           empleado: 'Sistema Web', observaciones: 'Pedido ingresado automáticamente desde tienda-online.html.', estado: 'Despachado', fecha: '2026-10-08', hora: '21:40',
           detalle: [{ id: 1, nombre: 'Tallarines al Huevo', tipo: 'Pastas Secas', cantidad: 3, precioUnitario: 2800, subtotal: 8400 }], total: 8400 },
 
@@ -1263,11 +1286,11 @@ function crearDatosIniciales() {
           detalle: [{ id: 1, nombre: 'Tallarines al Huevo', tipo: 'Pastas Secas', cantidad: 8, precioUnitario: 2800, subtotal: 22400 }], total: 20160 },
 
         // Mostrador normal (ni evento ni donación): nace Pendiente y se entrega en el momento.
-        { id: 1048, clienteObj: clientes[2], cliente: 'María Gómez', tipo: 'Mostrador', esDonacion: false, bonificacion: 0,
+        { id: 1048, clienteObj: clientes[2], cliente: 'María Gómez', tipo: 'Minorista', esDonacion: false, bonificacion: 0,
           empleado: 'Laura Rodríguez', observaciones: '', estado: 'Pendiente', fecha: '2026-10-06', hora: '10:45',
           detalle: [{ id: 1, nombre: 'Ñoquis de Papa', tipo: 'Pastas Secas', cantidad: 6, precioUnitario: 3000, subtotal: 18000 }], total: 18000 },
 
-        { id: 1047, clienteObj: clientes[3], cliente: 'Lucas Fernández', tipo: 'Mostrador', esDonacion: false, bonificacion: 0,
+        { id: 1047, clienteObj: clientes[3], cliente: 'Lucas Fernández', tipo: 'Minorista', esDonacion: false, bonificacion: 0,
           empleado: 'Laura Rodríguez', observaciones: '', estado: 'Despachado', fecha: '2026-10-04', hora: '16:20',
           detalle: [{ id: 1, nombre: 'Ravioles de Ricotta y Verdura', tipo: 'Pastas Rellenas', cantidad: 5, precioUnitario: 3500, subtotal: 17500 }], total: 17500 },
 
@@ -1278,15 +1301,15 @@ function crearDatosIniciales() {
               { id: 2, nombre: 'Ravioles de Ricotta y Verdura', tipo: 'Pastas Rellenas', cantidad: 8, precioUnitario: 3500, subtotal: 28000 }
           ], total: 54400 },
 
-        { id: 1045, clienteObj: clientes[3], cliente: 'Lucas Fernández', tipo: 'Mostrador', esDonacion: false, bonificacion: 0,
+        { id: 1045, clienteObj: clientes[3], cliente: 'Lucas Fernández', tipo: 'Minorista', esDonacion: false, bonificacion: 0,
           empleado: 'Laura Rodríguez', observaciones: '', estado: 'Despachado', fecha: '2026-10-01', hora: '11:00',
           detalle: [{ id: 1, nombre: 'Ñoquis de Papa', tipo: 'Pastas Secas', cantidad: 4, precioUnitario: 3000, subtotal: 12000 }], total: 12000 },
 
-        { id: 1044, clienteObj: clientes[2], cliente: 'María Gómez', tipo: 'Mostrador', esDonacion: false, bonificacion: 0,
+        { id: 1044, clienteObj: clientes[2], cliente: 'María Gómez', tipo: 'Minorista', esDonacion: false, bonificacion: 0,
           empleado: 'Laura Rodríguez', observaciones: '', estado: 'En preparación', fecha: '2026-09-30', hora: '09:15',
           detalle: [{ id: 1, nombre: 'Tallarines al Huevo', tipo: 'Pastas Secas', cantidad: 2, precioUnitario: 2800, subtotal: 5600 }], total: 5600 },
 
-        { id: 1043, clienteObj: clientes[3], cliente: 'Lucas Fernández', tipo: 'Mostrador', esDonacion: false, bonificacion: 0,
+        { id: 1043, clienteObj: clientes[3], cliente: 'Lucas Fernández', tipo: 'Minorista', esDonacion: false, bonificacion: 0,
           empleado: 'Laura Rodríguez', observaciones: '', estado: 'En preparación', fecha: '2026-09-29', hora: '17:40',
           detalle: [{ id: 1, nombre: 'Ñoquis de Papa', tipo: 'Pastas Secas', cantidad: 3, precioUnitario: 3000, subtotal: 9000 }], total: 9000 },
 
@@ -1306,7 +1329,7 @@ function crearDatosIniciales() {
           fechaEntrega: '2026-09-25', horaEntrega: '14:00',
           detalle: [{ id: 1, nombre: 'Ravioles de Ricotta y Verdura', tipo: 'Pastas Rellenas', cantidad: 20, precioUnitario: 3500, subtotal: 70000 }], total: 56000 },
 
-        { id: 1039, clienteObj: clientes[2], cliente: 'María Gómez', tipo: 'Mostrador', esDonacion: true, bonificacion: 0,
+        { id: 1039, clienteObj: clientes[2], cliente: 'María Gómez', tipo: 'Minorista', esDonacion: true, bonificacion: 0,
           empleado: 'Laura Rodríguez', observaciones: 'Donación para comedor comunitario.', estado: 'Entregado', fecha: '2026-09-30', hora: '12:00',
           fechaEntrega: '2026-09-30', horaEntrega: '13:15',
           detalle: [{ id: 1, nombre: 'Ñoquis de Papa', tipo: 'Pastas Secas', cantidad: 5, precioUnitario: 3000, subtotal: 15000 }], total: 0 },
@@ -1319,7 +1342,7 @@ function crearDatosIniciales() {
           empleado: 'Carlos Gómez', observaciones: '', estado: 'Despachado', fecha: '2026-09-21', hora: '10:00',
           detalle: [{ id: 1, nombre: 'Ravioles de Ricotta y Verdura', tipo: 'Pastas Rellenas', cantidad: 12, precioUnitario: 3500, subtotal: 42000 }], total: 37800 },
 
-        { id: 1036, clienteObj: clientes[2], cliente: 'María Gómez', tipo: 'Mostrador', esDonacion: false, bonificacion: 0,
+        { id: 1036, clienteObj: clientes[2], cliente: 'María Gómez', tipo: 'Minorista', esDonacion: false, bonificacion: 0,
           empleado: 'Laura Rodríguez', observaciones: '', estado: 'Despachado', fecha: '2026-09-20', hora: '13:20',
           detalle: [{ id: 1, nombre: 'Salsa Fileto en Pote', tipo: 'Salsas', cantidad: 4, precioUnitario: 1200, subtotal: 4800 }], total: 4800 },
 
@@ -1327,13 +1350,13 @@ function crearDatosIniciales() {
           empleado: 'Carlos Gómez', observaciones: 'Retira el proveedor habitual del hotel.', estado: 'Despachado', fecha: '2026-09-19', hora: '09:40',
           detalle: [{ id: 1, nombre: 'Ñoquis de Papa', tipo: 'Pastas Secas', cantidad: 20, precioUnitario: 3000, subtotal: 60000 }], total: 57000 },
 
-        { id: 1034, clienteObj: clientes[3], cliente: 'Lucas Fernández', tipo: 'Mostrador', esDonacion: false, bonificacion: 0,
+        { id: 1034, clienteObj: clientes[3], cliente: 'Lucas Fernández', tipo: 'Minorista', esDonacion: false, bonificacion: 0,
           empleado: 'Laura Rodríguez', observaciones: '', estado: 'Entregado', fecha: '2026-09-18', hora: '16:00',
           fechaEntrega: '2026-09-18', horaEntrega: '18:30',
           detalle: [{ id: 1, nombre: 'Tallarines al Huevo', tipo: 'Pastas Secas', cantidad: 1, precioUnitario: 2800, subtotal: 2800 }], total: 2800 },
 
         // Pedido entregado con una devolución parcial registrada en su historial.
-        { id: 1033, clienteObj: clientes[2], cliente: 'María Gómez', tipo: 'Mostrador', esDonacion: false, bonificacion: 0,
+        { id: 1033, clienteObj: clientes[2], cliente: 'María Gómez', tipo: 'Minorista', esDonacion: false, bonificacion: 0,
           empleado: 'Laura Rodríguez', observaciones: '', estado: 'Entregado', devuelto: true, fecha: '2026-09-17', hora: '10:30',
           fechaEntrega: '2026-09-17', horaEntrega: '11:15',
           detalle: [{ id: 1, nombre: 'Ñoquis de Papa', tipo: 'Pastas Secas', cantidad: 4, precioUnitario: 3000, subtotal: 12000 }], total: 12000,
@@ -1358,7 +1381,7 @@ function crearDatosIniciales() {
 
     // Presupuestos: cotizaciones previas a confirmar un pedido. Algunos ya se convirtieron en una de las órdenes de arriba.
     const presupuestos = [
-        { id: 7, clienteObj: clientes[2], cliente: 'María Gómez', tipo: 'Mostrador', esEvento: false,
+        { id: 7, clienteObj: clientes[2], cliente: 'María Gómez', tipo: 'Minorista', esEvento: false,
           observaciones: '', estado: 'Pendiente', idPedidoGenerado: null, creadoPor: 'Eugenia Fernández', fecha: '2026-10-06', hora: '11:20', fecha_vencimiento: '2026-10-13',
           detalle: [{ id: 1, nombre: 'Tallarines al Huevo', tipo: 'Pasta', subtipo: 'Seca', cantidad: 2, precioUnitario: 2800, subtotal: 5600 }], total: 5600 },
 
@@ -1376,11 +1399,11 @@ function crearDatosIniciales() {
               { id: 2, nombre: 'Salsa Bolognesa en Pote', tipo: 'Salsa', subtipo: 'Clásica', cantidad: 15, precioUnitario: 1800, subtotal: 27000 }
           ], total: 90000 },
 
-        { id: 4, clienteObj: clientes[3], cliente: 'Lucas Fernández', tipo: 'Mostrador', esEvento: true,
+        { id: 4, clienteObj: clientes[3], cliente: 'Lucas Fernández', tipo: 'Minorista', esEvento: true,
           observaciones: 'Reunión familiar de cumpleaños.', estado: 'Pendiente', idPedidoGenerado: null, creadoPor: 'Eugenia Fernández', fecha: '2026-09-25', hora: '14:00', fecha_vencimiento: '2026-10-30',
           detalle: [{ id: 1, nombre: 'Ñoquis de Papa', tipo: 'Pasta', subtipo: 'Seca', cantidad: 6, precioUnitario: 3000, subtotal: 18000 }], total: 18000 },
 
-        { id: 3, clienteObj: clientes[2], cliente: 'María Gómez', tipo: 'Mostrador', esEvento: false,
+        { id: 3, clienteObj: clientes[2], cliente: 'María Gómez', tipo: 'Minorista', esEvento: false,
           observaciones: '', estado: 'Pendiente', idPedidoGenerado: null, creadoPor: 'Josefina Silva', fecha: '2026-09-23', hora: '10:05', fecha_vencimiento: '2026-10-20',
           detalle: [{ id: 1, nombre: 'Salsa Fileto en Pote', tipo: 'Salsa', subtipo: 'Clásica', cantidad: 3, precioUnitario: 1200, subtotal: 3600 }], total: 3600 },
 
@@ -1634,7 +1657,7 @@ function crearDatosIniciales() {
         ordenesProduccion, ordenesMantenimiento, ordenesCompra,
         cajaDiaria: 0,
         contadores: {
-            recibo: 1, ordenCompra: 106, lote: 10, pedido: 1053, empleado: 7, maquinaria: 5, ordenMant: 6, ordenProduccion: 8,
+            recibo: 1, ordenCompra: 106, lote: 10, pedido: 1053, empleado: 9, maquinaria: 5, ordenMant: 6, ordenProduccion: 8,
             comprobanteVenta: contadorComprobanteVenta, comprobantePago: contadorComprobantePago, comprobanteDevolucionCliente: 2, ordenReposicionCliente: 2, presupuesto: 8, presupuestoProveedor: 7,
             comprobanteCompraProveedor: 5, comprobantePagoProveedor: 4, pedidoMateriaPrima: 1, remito: 3,
             producto: productos.length + 1, materiaPrima: materiasPrimas.length + 1, receta: recetas.length + 1
@@ -1655,7 +1678,7 @@ const TABLAS_SISTEMA_PERSISTIDAS = {
     tiposProducto: [dbTiposProducto, TipoProducto], subtiposProducto: [dbSubtiposProducto, SubtipoProducto],
     unidadesMedida: [dbUnidadesMedida], tiposMateriaPrima: [dbTiposMateriaPrima], marcas: [dbMarcas],
     mediosPago: [MEDIOS_PAGO], tiposComprobanteVenta: [TIPOS_COMPROBANTE_VENTA],
-    tiposMantenimiento: [dbTiposMantenimiento], unidadesTiempo: [dbUnidadesTiempo]
+    tiposMantenimiento: [dbTiposMantenimiento]
 };
 
 function restaurarTablasSistema(guardadas) {

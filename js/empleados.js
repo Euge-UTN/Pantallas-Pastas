@@ -95,6 +95,9 @@ function editarEmpleado(idx) {
     document.getElementById('emp-fecha-nacimiento').value = emp.fecha_nacimiento || '';
     precargarUbicacionCascada('emp', emp.calleObj);
     document.getElementById('emp-altura').value = emp.altura || '';
+    cargarPisoDepartamento('emp', emp);
+    document.getElementById('emp-usuario').value = emp.usuario || '';
+    document.getElementById('emp-contrasena').value = emp.contrasena || '';
     document.getElementById('emp-telefono').value = emp.telefono || '';
     precargarTelefonosAdicionales('emp', emp.telefonos_adicionales);
     document.getElementById('emp-email').value = emp.email || '';
@@ -290,6 +293,9 @@ function guardarNuevoEmpleado() {
     const fecha = document.getElementById('emp-fecha').value;
     const fechaAlta = document.getElementById('emp-fecha-alta').value;
     const sueldo = parseFloat(document.getElementById('emp-sueldo').value) || 0;
+    const { piso, departamento } = leerPisoDepartamento('emp');
+    const usuario = document.getElementById('emp-usuario').value.trim().toLowerCase();
+    const contrasena = document.getElementById('emp-contrasena').value;
 
     // Todos los campos del empleado son estrictamente obligatorios.
     if (!nombre || !apellido || !numeroDocumento || !fechaNacimiento) {
@@ -306,10 +312,13 @@ function guardarNuevoEmpleado() {
     if (!fechaAlta) { alert('Por favor seleccione la Fecha de Alta.'); return; }
     if (!fecha) { alert('Por favor seleccione la Fecha de Ingreso.'); return; }
     if (!sueldo) { alert('Por favor complete el Sueldo Básico.'); return; }
+    // Ingresan al sistema (Validar usuario) el administrador, el vendedor y el encargado de producción.
+    if (ROLES_CON_INGRESO.includes(cargo) && (!usuario || !contrasena)) { alert('Completá el usuario y la contraseña: este puesto ingresa al sistema.'); return; }
+    if (usuario && listaEmpleados.some((e, i) => i !== empleadoEnEdicionIdx && e.usuario === usuario)) { alert('Ese nombre de usuario ya está en uso.'); return; }
 
     if (empleadoEnEdicionIdx !== null) {
         const emp = listaEmpleados[empleadoEnEdicionIdx];
-        Object.assign(emp, { nombre, apellido, tipo_documento: tipoDocumento, numero_documento: numeroDocumento, fecha_nacimiento: fechaNacimiento, calleObj, altura, telefono, telefonos_adicionales: telefonosAdicionales, email, cargo, turno, fecha_ingreso: fecha, sueldo, fecha_alta: fechaAlta });
+        Object.assign(emp, { nombre, apellido, tipo_documento: tipoDocumento, numero_documento: numeroDocumento, fecha_nacimiento: fechaNacimiento, calleObj, altura, piso, departamento, telefono, telefonos_adicionales: telefonosAdicionales, email, cargo, turno, fecha_ingreso: fecha, sueldo, fecha_alta: fechaAlta, usuario, contrasena });
         guardarDatos();
         empleadoEnEdicionIdx = null;
         renderizarEmpleadosUI();
@@ -320,6 +329,7 @@ function guardarNuevoEmpleado() {
 
     const legajo = numEmpleadoContador++;
     const nuevoEmpleado = new Empleado(nombre, apellido, tipoDocumento, numeroDocumento, fechaNacimiento, calleObj, altura, telefono, email, legajo, cargo, fecha, sueldo, fechaAlta, turno, telefonosAdicionales);
+    Object.assign(nuevoEmpleado, { piso, departamento, usuario, contrasena });
     listaEmpleados.unshift(nuevoEmpleado);
     guardarDatos();
 
@@ -334,6 +344,9 @@ function resetFormularioEmpleado() {
     document.getElementById('emp-numero-documento').value = '';
     document.getElementById('emp-fecha-nacimiento').value = '';
     document.getElementById('emp-altura').value = '';
+    cargarPisoDepartamento('emp');
+    document.getElementById('emp-usuario').value = '';
+    document.getElementById('emp-contrasena').value = '';
     document.getElementById('emp-cp').value = '';
     document.getElementById('emp-telefono').value = '';
     limpiarCamposTelefono('emp');

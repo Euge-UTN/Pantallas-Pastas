@@ -122,7 +122,7 @@
                                             <button type="button" id="btn-filtro-tipo" onclick="togglePopoverColumna('pop-tipo')" title="Filtrar por tipo de cliente" class="text-slate-400 hover:text-slate-700 normal-case"><i data-lucide="list-filter" class="w-3.5 h-3.5"></i></button>
                                             <div id="pop-tipo" class="popover-columna hidden z-20 bg-white border border-slate-200 rounded-lg shadow-lg p-1 min-w-[9rem] normal-case">
                                                 <button type="button" onclick="elegirFiltroTipoHistorial('')" class="opcion-filtro-tipo block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="">Todos los tipos</button>
-                                                <button type="button" onclick="elegirFiltroTipoHistorial('Mostrador')" class="opcion-filtro-tipo block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Mostrador">Mostrador</button>
+                                                <button type="button" onclick="elegirFiltroTipoHistorial('Minorista')" class="opcion-filtro-tipo block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Mostrador">Minorista</button>
                                                 <button type="button" onclick="elegirFiltroTipoHistorial('Mayorista')" class="opcion-filtro-tipo block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Mayorista">Mayorista</button>
                                             </div>
                                         </div>
@@ -314,6 +314,14 @@
                                         <input type="text" id="pedEntrega-altura" placeholder="Ej: 450" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none">
                                     </div>
                                     <div>
+                                        <label class="block text-xs font-semibold text-slate-600 mb-1">Piso</label>
+                                        <input type="text" id="pedEntrega-piso" placeholder="Ej: 2" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-600 mb-1">Departamento</label>
+                                        <input type="text" id="pedEntrega-departamento" placeholder="Ej: B" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none">
+                                    </div>
+                                    <div>
                                         <label class="block text-xs font-semibold text-slate-600 mb-1">Código Postal</label>
                                         <input type="text" id="pedEntrega-cp" readonly placeholder="Se completa según la calle" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none bg-slate-100 text-slate-500">
                                     </div>
@@ -454,7 +462,7 @@
                                             <button type="button" id="btn-filtro-tipo-presupuesto" onclick="togglePopoverColumna('pop-tipo-presupuesto')" title="Filtrar por tipo de cliente" class="text-slate-400 hover:text-slate-700 normal-case"><i data-lucide="list-filter" class="w-3.5 h-3.5"></i></button>
                                             <div id="pop-tipo-presupuesto" class="popover-columna hidden z-20 bg-white border border-slate-200 rounded-lg shadow-lg p-1 min-w-[9rem] normal-case">
                                                 <button type="button" onclick="elegirFiltroTipoPresupuestos('')" class="opcion-filtro-tipo-presupuesto block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="">Todos los tipos</button>
-                                                <button type="button" onclick="elegirFiltroTipoPresupuestos('Mostrador')" class="opcion-filtro-tipo-presupuesto block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Mostrador">Mostrador</button>
+                                                <button type="button" onclick="elegirFiltroTipoPresupuestos('Minorista')" class="opcion-filtro-tipo-presupuesto block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Mostrador">Minorista</button>
                                                 <button type="button" onclick="elegirFiltroTipoPresupuestos('Mayorista')" class="opcion-filtro-tipo-presupuesto block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Mayorista">Mayorista</button>
                                             </div>
                                         </div>
@@ -870,7 +878,7 @@
                                             <button type="button" id="btn-filtro-tipo-cv" onclick="togglePopoverColumna('pop-tipo-cv')" title="Filtrar por tipo de cliente" class="text-slate-400 hover:text-slate-700 normal-case"><i data-lucide="list-filter" class="w-3.5 h-3.5"></i></button>
                                             <div id="pop-tipo-cv" class="popover-columna hidden z-20 bg-white border border-slate-200 rounded-lg shadow-lg p-1 min-w-[9rem] normal-case">
                                                 <button type="button" onclick="elegirFiltroTipoComprobantesVenta('')" class="opcion-filtro-tipo-cv block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="">Todos los tipos</button>
-                                                <button type="button" onclick="elegirFiltroTipoComprobantesVenta('Mostrador')" class="opcion-filtro-tipo-cv block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Mostrador">Mostrador</button>
+                                                <button type="button" onclick="elegirFiltroTipoComprobantesVenta('Minorista')" class="opcion-filtro-tipo-cv block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Mostrador">Minorista</button>
                                                 <button type="button" onclick="elegirFiltroTipoComprobantesVenta('Mayorista')" class="opcion-filtro-tipo-cv block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Mayorista">Mayorista</button>
                                             </div>
                                         </div>
@@ -1128,7 +1136,7 @@
                                 <label class="block text-xs font-semibold text-slate-600 mb-1">Tipo de Cliente *</label>
                                 <select id="mcli-tipo-cliente" data-tabla-parametrica="tiposCliente" onchange="actualizarVisibilidadRazonSocialCliente('mcli')" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500">
                                     <option value="" disabled selected>Elegí un tipo</option>
-                                    <option value="Mostrador">Mostrador</option>
+                                    <option value="Minorista">Minorista</option>
                                     <option value="Mayorista">Mayorista</option>
                                 </select>
                             </div>
@@ -1186,6 +1194,14 @@
                             <div>
                                 <label class="block text-xs font-semibold text-slate-600 mb-1">Altura *</label>
                                 <input type="text" id="mcli-altura" placeholder="Ej: 450" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Piso</label>
+                                <input type="text" id="mcli-piso" placeholder="Ej: 2" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Departamento</label>
+                                <input type="text" id="mcli-departamento" placeholder="Ej: B" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none">
                             </div>
                             <div>
                                 <label class="block text-xs font-semibold text-slate-600 mb-1">Código Postal</label>

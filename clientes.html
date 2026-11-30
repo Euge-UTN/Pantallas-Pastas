@@ -37,7 +37,7 @@
                         </div>
                         <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center space-x-3">
                             <div class="p-2.5 bg-amber-100 text-amber-600 rounded-lg"><i data-lucide="store" class="w-5 h-5"></i></div>
-                            <div><p id="kpi-clientes-mostrador" class="text-xl font-bold text-slate-900">0</p><p class="text-xs text-slate-500">Mostrador</p></div>
+                            <div><p id="kpi-clientes-mostrador" class="text-xl font-bold text-slate-900">0</p><p class="text-xs text-slate-500">Minorista</p></div>
                         </div>
                         <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center space-x-3">
                             <div class="p-2.5 bg-emerald-100 text-emerald-600 rounded-lg"><i data-lucide="building-2" class="w-5 h-5"></i></div>
@@ -116,7 +116,7 @@
                                             <button type="button" id="btn-filtro-cli-tipo" onclick="togglePopoverColumna('pop-cli-tipo')" title="Filtrar por tipo de cliente" class="text-slate-400 hover:text-slate-700 normal-case"><i data-lucide="list-filter" class="w-3.5 h-3.5"></i></button>
                                             <div id="pop-cli-tipo" class="popover-columna hidden z-20 bg-white border border-slate-200 rounded-lg shadow-lg p-1 min-w-[9rem] normal-case">
                                                 <button type="button" onclick="elegirFiltroCliTipo('')" class="opcion-filtro-cli-tipo block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="">Todos los tipos</button>
-                                                <button type="button" onclick="elegirFiltroCliTipo('Mostrador')" class="opcion-filtro-cli-tipo block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Mostrador">Mostrador</button>
+                                                <button type="button" onclick="elegirFiltroCliTipo('Minorista')" class="opcion-filtro-cli-tipo block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Mostrador">Minorista</button>
                                                 <button type="button" onclick="elegirFiltroCliTipo('Mayorista')" class="opcion-filtro-cli-tipo block w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-slate-100" data-valor="Mayorista">Mayorista</button>
                                             </div>
                                         </div>
@@ -221,6 +221,14 @@
                                 <input type="text" id="cli-altura" placeholder="Ej: 450" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none">
                             </div>
                             <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Piso</label>
+                                <input type="text" id="cli-piso" placeholder="Ej: 2" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Departamento</label>
+                                <input type="text" id="cli-departamento" placeholder="Ej: B" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none">
+                            </div>
+                            <div>
                                 <label class="block text-xs font-semibold text-slate-600 mb-1">Código Postal</label>
                                 <input type="text" id="cli-cp" readonly placeholder="Se completa según la calle" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none bg-slate-100 text-slate-500">
                             </div>
@@ -251,7 +259,7 @@
                                 <label class="block text-xs font-semibold text-slate-600 mb-1">Tipo de Cliente *</label>
                                 <select id="cli-tipo" data-tabla-parametrica="tiposCliente" onchange="actualizarVisibilidadRazonSocialCliente()" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none">
                                     <option value="Mayorista">Mayorista (Restaurante / Hotel)</option>
-                                    <option value="Mostrador">Consumidor Final (Mostrador)</option>
+                                    <option value="Minorista">Minorista (Consumidor Final)</option>
                                 </select>
                             </div>
                             <div>
@@ -265,6 +273,10 @@
                             <div id="wrap-cli-limite" class="hidden">
                                 <label class="block text-xs font-semibold text-slate-600 mb-1">Límite de Crédito Permitido ($) *</label>
                                 <input type="number" id="cli-limite" placeholder="50000" value="50000" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Porcentaje de Bonificación (%)</label>
+                                <input type="number" id="cli-bonificacion" min="0" max="100" step="0.5" value="0" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none">
                             </div>
                             <div>
                                 <label class="block text-xs font-semibold text-slate-600 mb-1">Nombre de Usuario *</label>

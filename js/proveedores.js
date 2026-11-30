@@ -8,6 +8,7 @@ let filtroProvIvaSeleccionado = '';
 let filtroProvEstadoSeleccionado = '';
 let filtroProvRubroSeleccionado = '';
 let filtroProvTipoDocumentoSeleccionado = '';
+let proveedorEnEdicionIdx = null;
 
 function mostrarSubvistaProveedores(subvista) {
     SUBVISTAS_PROVEEDORES.forEach(v => document.getElementById(`vista-${v}`).classList.add('hidden'));
@@ -27,6 +28,8 @@ function irASubvistaDesdeHashProveedores() {
 }
 
 function irARegistrarProveedor() {
+    proveedorEnEdicionIdx = null;
+    resetFormularioProveedor();
     if (window.location.hash !== '#registrar') window.location.hash = 'registrar'; else irASubvistaDesdeHashProveedores();
 }
 
@@ -40,7 +43,7 @@ function renderizarTablaProveedores(lista) {
     tbody.innerHTML = '';
 
     if (!lista.length) {
-        tbody.innerHTML = `<tr><td colspan="12" class="p-6 text-center text-slate-400">No se encontraron proveedores con ese criterio.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="13" class="p-6 text-center text-slate-400">No se encontraron proveedores con ese criterio.</td></tr>`;
         return;
     }
 
@@ -57,10 +60,12 @@ function renderizarTablaProveedores(lista) {
             <td class="px-6 py-3 whitespace-nowrap">${prov.condicion_iva}</td>
             <td class="px-6 py-3 whitespace-nowrap">${prov.fecha_alta ? new Date(prov.fecha_alta + 'T00:00:00').toLocaleDateString('es-AR') : '-'}</td>
             <td class="px-6 py-3 whitespace-nowrap">${prov.tiempo_entrega_estimado || '-'}</td>
+            <td class="px-6 py-3 whitespace-nowrap">${prov.condicion_pago || '-'}${prov.exige_pago_anticipado ? ' <span class="bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full text-[11px] font-medium">Pago anticipado</span>' : ''}</td>
             <td class="px-6 py-3">${badgeTelefonos(prov)}</td>
             <td class="px-6 py-3 text-slate-600">${prov.email || '-'}</td>
             <td class="px-6 py-3 text-center"><span class="${prov.estado_activo ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'} px-2 py-0.5 rounded-full font-medium whitespace-nowrap">${prov.estado_activo ? 'Activo' : 'Inactivo'}</span></td>
-            <td class="px-6 py-3">
+            <td class="px-6 py-3 whitespace-nowrap">
+                <button onclick="editarProveedor(${idx})" title="Modificar proveedor" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition"><i data-lucide="pencil" class="w-4 h-4"></i></button>
                 <button onclick="toggleEstadoProveedor(${idx})" title="${prov.estado_activo ? 'Desactivar proveedor' : 'Activar proveedor'}" class="p-2 rounded-lg ${prov.estado_activo ? 'text-slate-500 hover:bg-red-50 hover:text-red-600' : 'text-slate-500 hover:bg-emerald-50 hover:text-emerald-600'} transition"><i data-lucide="${prov.estado_activo ? 'power-off' : 'power'}" class="w-4 h-4"></i></button>
             </td>
         `;
@@ -76,6 +81,34 @@ function toggleEstadoProveedor(idx) {
     prov.estado_activo = !prov.estado_activo;
     guardarDatos();
     aplicarFiltroProveedores();
+}
+
+// Administrar proveedor (S-2): modificación de un proveedor existente con el mismo formulario del alta.
+function editarProveedor(idx) {
+    const prov = listaProveedores[idx];
+    if (!prov) return;
+    resetFormularioProveedor();
+    proveedorEnEdicionIdx = idx;
+    document.getElementById('prov-razon-social').value = prov.razon_social || '';
+    document.getElementById('prov-nombre').value = prov.nombre || '';
+    document.getElementById('prov-apellido').value = prov.apellido || '';
+    document.getElementById('prov-tipo-documento').value = prov.tipo_documento || 'CUIT';
+    document.getElementById('prov-numero-documento').value = prov.numero_documento || '';
+    precargarUbicacionCascada('prov', prov.calleObj);
+    document.getElementById('prov-altura').value = prov.altura || '';
+    cargarPisoDepartamento('prov', prov);
+    document.getElementById('prov-telefono').value = prov.telefono || '';
+    precargarTelefonosAdicionales('prov', prov.telefonos_adicionales);
+    document.getElementById('prov-email').value = prov.email || '';
+    document.getElementById('prov-iva').value = prov.condicion_iva || '';
+    document.getElementById('prov-rubro').value = prov.rubro || '';
+    document.getElementById('prov-fecha-alta').value = prov.fecha_alta || '';
+    document.getElementById('prov-tiempo-entrega').value = prov.tiempo_entrega_estimado || '';
+    document.getElementById('prov-condicion-pago').value = prov.condicion_pago || '';
+    document.getElementById('prov-exige-pago-anticipado').checked = !!prov.exige_pago_anticipado;
+    const titulo = document.getElementById('titulo-form-proveedor');
+    if (titulo) titulo.textContent = 'Modificar Proveedor';
+    if (window.location.hash !== '#registrar') window.location.hash = 'registrar'; else irASubvistaDesdeHashProveedores();
 }
 
 function renderizarStatsProveedores() {
@@ -192,6 +225,9 @@ function guardarNuevoProveedor() {
     const rubro = document.getElementById('prov-rubro').value.trim();
     const fechaAlta = document.getElementById('prov-fecha-alta').value;
     const tiempoEntrega = document.getElementById('prov-tiempo-entrega').value.trim();
+    const condicionPago = document.getElementById('prov-condicion-pago').value.trim();
+    const exigePagoAnticipado = document.getElementById('prov-exige-pago-anticipado').checked;
+    const { piso, departamento } = leerPisoDepartamento('prov');
 
     if (!razonSocial || !numeroDocumento) {
         alert('Por favor complete el Nombre y el Número de Documento del proveedor.');
@@ -206,9 +242,26 @@ function guardarNuevoProveedor() {
     if (!rubro) { alert('Por favor complete el Rubro.'); return; }
     if (!fechaAlta) { alert('Por favor seleccione la Fecha de Alta.'); return; }
     if (!tiempoEntrega) { alert('Por favor complete el Tiempo de Entrega Estimado.'); return; }
+    if (!condicionPago) { alert('Por favor complete la Condición de Pago.'); return; }
+    const repetido = listaProveedores.some((p, i) => i !== proveedorEnEdicionIdx && String(p.numero_documento) === numeroDocumento);
+    if (repetido) { alert('Ya existe un proveedor con ese número de documento.'); return; }
+
+    if (proveedorEnEdicionIdx !== null) {
+        const prov = listaProveedores[proveedorEnEdicionIdx];
+        Object.assign(prov, { nombre, apellido, razon_social: razonSocial, tipo_documento: tipoDocumento, numero_documento: numeroDocumento, calleObj, altura, piso, departamento,
+            telefono, telefonos_adicionales: telefonosAdicionales, email, condicion_iva: iva, rubro, fecha_alta: fechaAlta, tiempo_entrega_estimado: tiempoEntrega,
+            condicion_pago: condicionPago, exige_pago_anticipado: exigePagoAnticipado });
+        proveedorEnEdicionIdx = null;
+        guardarDatos();
+        renderizarProveedoresUI();
+        alert(`¡Proveedor "${prov.nombreMostrado}" actualizado con éxito!`);
+        volverAlHistorialProveedores();
+        return;
+    }
 
     // Un proveedor siempre se crea Activo; desactivarlo es una acción exclusiva del Historial.
     const nuevoProveedor = new Proveedor(nombre, apellido, tipoDocumento, numeroDocumento, calleObj, altura, telefono, email, iva, rubro, razonSocial, fechaAlta, tiempoEntrega, true, telefonosAdicionales);
+    Object.assign(nuevoProveedor, { piso, departamento, condicion_pago: condicionPago, exige_pago_anticipado: exigePagoAnticipado });
     listaProveedores.unshift(nuevoProveedor);
     guardarDatos();
 
@@ -230,6 +283,11 @@ function resetFormularioProveedor() {
     document.getElementById('prov-rubro').value = '';
     document.getElementById('prov-fecha-alta').value = new Date().toISOString().slice(0, 10);
     document.getElementById('prov-tiempo-entrega').value = '';
+    document.getElementById('prov-condicion-pago').value = '';
+    document.getElementById('prov-exige-pago-anticipado').checked = false;
+    cargarPisoDepartamento('prov');
+    const titulo = document.getElementById('titulo-form-proveedor');
+    if (titulo) titulo.textContent = 'Registrar Proveedor';
 }
 
 function initPaginaProveedores() {
