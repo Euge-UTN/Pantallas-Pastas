@@ -607,19 +607,33 @@ function irAReporteCaja() {
     if (window.location.hash !== '#reporte-caja') history.replaceState(null, '', '#reporte-caja');
 }
 
+function imprimirCierreCaja() {
+    const input = document.getElementById('cierre-caja-fecha');
+    if (!input.value) input.value = new Date().toISOString().slice(0, 10);
+    renderizarCierreCaja();
+    requestAnimationFrame(() => requestAnimationFrame(() => window.print()));
+}
+
 function renderizarCierreCaja() {
     const fecha = document.getElementById('cierre-caja-fecha').value || new Date().toISOString().slice(0, 10);
     const totales = totalesCobradosPorMedio(fecha);
     const totalGeneral = totales.reduce((acc, t) => acc + t.total, 0);
+    const cobrosDelDia = listaComprobantesPago.filter(cp => !cp.es_anulado && cp.fecha_pago === fecha)
+        .sort((a, b) => String(a.hora_pago || '').localeCompare(String(b.hora_pago || '')));
+    const generado = new Date();
     document.getElementById('reporte-caja-fecha').innerText = `Fecha: ${new Date(fecha + 'T00:00:00').toLocaleDateString('es-AR')}`;
+    document.getElementById('reporte-caja-responsable').innerText = `Responsable: ${usuarioInternoActual?.nombre || 'No identificado'}${usuarioInternoActual?.rol ? ` (${usuarioInternoActual.rol})` : ''}`;
+    document.getElementById('reporte-caja-generado').innerText = `Generado: ${generado.toLocaleDateString('es-AR')} ${generado.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}`;
     document.getElementById('reporte-caja-body').innerHTML = totales.map(t => `
         <tr><td class="py-2">${t.medio}</td><td class="py-2 text-right">$ ${t.total.toLocaleString()}</td></tr>
     `).join('');
+    document.getElementById('reporte-caja-movimientos').innerHTML = cobrosDelDia.length ? cobrosDelDia.map(cp => `
+        <tr><td class="py-2">${formatearIdentificador('CP', String(cp.id_comprobante_pago_cliente).padStart(4, '0'))}</td><td class="py-2">${cp.hora_pago || '-'}</td><td class="py-2">${formatearIdentificador('PED', cp.id_orden_pedido_cliente)}</td><td class="py-2">${cp.cliente || '-'}</td><td class="py-2">${nombreMedioPago(cp.id_medio_pago)}</td><td class="py-2">${cp.empleado || '-'}</td><td class="py-2 text-right">$ ${Number(cp.importe || 0).toLocaleString()}</td></tr>
+    `).join('') : '<tr><td colspan="7" class="py-3 text-center text-slate-400">No hay movimientos de cobro para esta fecha.</td></tr>';
     document.getElementById('reporte-caja-total').innerText = `$ ${totalGeneral.toLocaleString()}`;
     // (E-1) Sin cobros en la fecha.
     document.getElementById('cierre-caja-sin-cobros').classList.toggle('hidden', totalGeneral > 0);
     // Comparación con las órdenes de pedido registradas en la fecha.
-    const cobrosDelDia = listaComprobantesPago.filter(cp => !cp.es_anulado && cp.fecha_pago === fecha);
     const pedidosDelDia = listaPedidos.filter(p => p.fecha === fecha && p.estado !== 'Cancelada' && !p.esDonacion);
     document.getElementById('cierre-caja-pedidos').innerHTML = pedidosDelDia.length ? pedidosDelDia.map(p => {
         const total = calcularTotalOrdenPedido(p);

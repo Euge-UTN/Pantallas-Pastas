@@ -2493,6 +2493,7 @@ function renderizarTablaRemitosCliente() {
             <td class="px-5 py-3">${r.firmaRecepcion ? `<span class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full text-xs font-medium">${r.firmaRecepcion}</span>` : '<span class="bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full text-xs font-medium">Pendiente</span>'}</td>
             <td class="px-4 py-3 text-center whitespace-nowrap">
                 <button onclick="window.location.hash='remito-detalle-${r.idRemitoCliente}'" title="Ver remito" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100"><i data-lucide="eye" class="w-4 h-4"></i></button>
+                <button onclick="imprimirRemitoCliente(${r.idRemitoCliente})" title="Imprimir remito" class="p-2 rounded-lg text-blue-600 hover:bg-blue-50"><i data-lucide="printer" class="w-4 h-4"></i></button>
                 ${r.firmaRecepcion ? '' : `<button onclick="registrarFirmaRemitoCliente(${r.idRemitoCliente})" title="Registrar firma de recepción" class="p-2 rounded-lg text-emerald-600 hover:bg-emerald-50"><i data-lucide="signature" class="w-4 h-4"></i></button>`}
             </td>
         </tr>`).join('') : '<tr><td colspan="7" class="px-6 py-10 text-center text-slate-400 text-sm">No hay remitos de entrega registrados.</td></tr>';
@@ -2523,4 +2524,11 @@ function renderizarDetalleRemitoCliente(id) {
         ${r.observaciones ? `<p class="text-xs text-slate-600"><b>Observaciones:</b> ${r.observaciones}</p>` : ''}
         <p class="text-xs text-slate-600 pt-6 border-t border-dashed border-slate-300"><b>Firma de recepción:</b> ${r.firmaRecepcion || '______________________'}</p>`;
     lucide.createIcons();
+}
+
+function imprimirRemitoCliente(id) {
+    renderizarDetalleRemitoCliente(id);
+    mostrarSubvistaVentas('remito-cliente-detalle');
+    if (window.location.hash !== `#remito-detalle-${id}`) window.location.hash = `remito-detalle-${id}`;
+    requestAnimationFrame(() => requestAnimationFrame(() => window.print()));
 }

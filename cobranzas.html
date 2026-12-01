@@ -357,15 +357,17 @@
                             </button>
                             <h2 class="text-2xl font-bold text-slate-900">Cierre de caja</h2>
                         </div>
-                        <button onclick="window.print()" class="bg-slate-900 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-slate-800 flex items-center space-x-2">
+                        <button onclick="imprimirCierreCaja()" class="bg-slate-900 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-slate-800 flex items-center space-x-2">
                             <i data-lucide="printer" class="w-4 h-4"></i><span>Imprimir</span>
                         </button>
                     </div>
-                    <div class="max-w-2xl mx-auto bg-white border border-slate-200 p-10 rounded-xl shadow-lg space-y-6">
+                    <div id="area-cierre-caja" class="max-w-2xl mx-auto bg-white border border-slate-200 p-10 rounded-xl shadow-lg space-y-6">
                         <div class="border-b border-slate-200 pb-4">
                             <h1 class="text-2xl font-bold text-red-600">FÁBRICA DE PASTAS</h1>
                             <p class="text-xs text-slate-500">Cierre diario: total recaudado por medio de pago y comparación con las órdenes de pedido del día</p>
                             <p id="reporte-caja-fecha" class="text-xs text-slate-400 mt-1"></p>
+                            <p id="reporte-caja-responsable" class="text-xs text-slate-500 mt-1"></p>
+                            <p id="reporte-caja-generado" class="text-xs text-slate-400 mt-1"></p>
                             <div class="no-print mt-3 flex items-center gap-2"><label class="text-xs font-semibold text-slate-600">Fecha del cierre</label><input id="cierre-caja-fecha" type="date" onchange="renderizarCierreCaja()" class="border border-slate-300 rounded-lg px-2 py-1.5 text-sm"></div>
                         </div>
                         <p id="cierre-caja-sin-cobros" class="hidden text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-3">No hay cobros registrados en la fecha para cerrar.</p>
@@ -375,6 +377,10 @@
                             </thead>
                             <tbody id="reporte-caja-body" class="divide-y divide-slate-100"></tbody>
                         </table>
+                        <div class="space-y-2">
+                            <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider">Movimientos de cobro</h3>
+                            <div class="overflow-x-auto"><table class="w-full text-xs text-left"><thead class="border-b border-slate-300 uppercase text-slate-500"><tr><th class="py-2">Comprobante</th><th class="py-2">Hora</th><th class="py-2">Pedido</th><th class="py-2">Cliente</th><th class="py-2">Medio</th><th class="py-2">Responsable</th><th class="py-2 text-right">Importe</th></tr></thead><tbody id="reporte-caja-movimientos" class="divide-y divide-slate-100"></tbody></table></div>
+                        </div>
                         <div class="border-t border-slate-200 pt-4 flex items-baseline gap-2">
                             <span class="text-sm font-semibold text-slate-500">Total:</span>
                             <span id="reporte-caja-total" class="text-lg font-bold text-slate-900">$ 0</span>

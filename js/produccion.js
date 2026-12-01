@@ -155,7 +155,11 @@ function registrarOrdenProduccion() {
         id_orden_produccion: numOrdenProduccionContador++, id_empleado: document.getElementById('prod-empleado').value,
         estado: 'Planificada', fecha_emision: hoyProd(), hora_emision: horaProd(), fecha_inicio: '', hora_inicio: '', fecha_fin: '', hora_fin: '',
         numero_lote: null, observaciones: document.getElementById('prod-observaciones').value.trim(),
-        detalle: itemsOrdenProduccion.map(i => ({ id_producto: i.id_producto, cantidad_planificada: i.cantidad_planificada, cantidad_producida_real: null, fecha_vencimiento: null, consumo: [] }))
+        detalle: itemsOrdenProduccion.map(i => {
+            const receta = recetaActivaDeProducto(i.id_producto);
+            return { id_producto: i.id_producto, id_receta: receta.id_receta, nombre_receta: receta.nombre_receta, version_receta: receta.version,
+                cantidad_planificada: i.cantidad_planificada, cantidad_producida_real: null, fecha_vencimiento: null, consumo: [] };
+        })
     };
     const detalleNota = requerimientoMateriaPrima(itemsOrdenProduccion).map(d => {
         const libre = stockLibreMateriaPrima(d.id_materia_prima);
@@ -206,7 +210,7 @@ function renderizarHistorialProduccion() {
             <td class="px-5 py-3 whitespace-nowrap">${nota ? `${idNP(nota.id_pedido_materia_prima)} ${badgeEstadoNota(nota.estado)}` : '-'}</td>
             <td class="px-5 py-3 text-slate-500 whitespace-nowrap">${o.numero_lote ? `LOTE-${o.numero_lote}` : '-'}</td>
             <td class="px-5 py-3 text-center">${badgeEstadoOP(o.estado)}</td>
-            <td class="px-5 py-3 text-center whitespace-nowrap"><button type="button" onclick="verDetalleOrdenProduccion(${o.id_orden_produccion})" title="Ver orden" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100"><i data-lucide="eye" class="w-4 h-4"></i></button></td></tr>`;
+            <td class="px-5 py-3 text-center whitespace-nowrap"><button type="button" onclick="verDetalleOrdenProduccion(${o.id_orden_produccion})" title="Ver orden" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100"><i data-lucide="eye" class="w-4 h-4"></i></button><button type="button" onclick="imprimirOrdenProduccion(${o.id_orden_produccion})" title="Imprimir orden" class="p-2 rounded-lg text-blue-600 hover:bg-blue-50"><i data-lucide="printer" class="w-4 h-4"></i></button></td></tr>`;
     }).join('') : '<tr><td colspan="8" class="px-5 py-8 text-center text-slate-400">No hay órdenes para los filtros aplicados.</td></tr>';
     if (typeof lucide !== 'undefined') lucide.createIcons();
 }
@@ -218,6 +222,12 @@ function verDetalleOrdenProduccion(id) {
     ordenDetalleActualId = id;
     renderizarDetalleOrdenProduccion();
     mostrarSubvistaProduccion('detalle-orden');
+}
+function imprimirOrdenProduccion(id = ordenDetalleActualId) {
+    const orden = listaOrdenesProduccion.find(o => Number(o.id_orden_produccion) === Number(id));
+    if (!orden) return;
+    verDetalleOrdenProduccion(orden.id_orden_produccion);
+    requestAnimationFrame(() => requestAnimationFrame(() => window.print()));
 }
 function volverDesdeDetalleOrden() { volverAlHistorialProduccion(); }
 
@@ -252,8 +262,8 @@ function renderizarDetalleOrdenProduccion() {
         ${o.observaciones ? `<p class="text-xs text-slate-500"><b class="text-slate-700">Observaciones:</b> ${o.observaciones}</p>` : ''}
         <div>
             <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Productos</h3>
-            <table class="w-full text-sm text-left border border-slate-200 rounded-lg overflow-hidden"><thead class="bg-slate-100 text-xs text-slate-600 uppercase"><tr><th class="p-3">Producto</th><th class="p-3 text-center">Planificado</th><th class="p-3 text-center">Producido</th><th class="p-3 text-center">Vencimiento</th><th class="p-3 text-right">Costo unitario real</th></tr></thead>
-            <tbody class="divide-y divide-slate-100">${o.detalle.map(d => { const costo = costoRealProducto(d); return `<tr><td class="p-3 font-medium">${nombreProductoId(d.id_producto)}</td><td class="p-3 text-center">${formatearCantidad(d.cantidad_planificada)} ${unidadProductoId(d.id_producto)}</td><td class="p-3 text-center">${d.cantidad_producida_real != null ? formatearCantidad(d.cantidad_producida_real) : '-'}</td><td class="p-3 text-center">${formatearFechaLatina(d.fecha_vencimiento)}</td><td class="p-3 text-right">${costo != null ? `$ ${Math.round(costo).toLocaleString()}` : '-'}</td></tr>`; }).join('')}</tbody></table>
+            <table class="w-full text-sm text-left border border-slate-200 rounded-lg overflow-hidden"><thead class="bg-slate-100 text-xs text-slate-600 uppercase"><tr><th class="p-3">Producto</th><th class="p-3">Receta</th><th class="p-3 text-center">Planificado</th><th class="p-3 text-center">Producido</th><th class="p-3 text-center">Vencimiento</th><th class="p-3 text-right">Costo unitario real</th></tr></thead>
+            <tbody class="divide-y divide-slate-100">${o.detalle.map(d => { const costo = costoRealProducto(d); const receta = d.nombre_receta ? `${d.nombre_receta} v${d.version_receta || ''}` : (recetaActivaDeProducto(d.id_producto)?.nombre_receta || '-'); return `<tr><td class="p-3 font-medium">${nombreProductoId(d.id_producto)}</td><td class="p-3">${receta}</td><td class="p-3 text-center">${formatearCantidad(d.cantidad_planificada)} ${unidadProductoId(d.id_producto)}</td><td class="p-3 text-center">${d.cantidad_producida_real != null ? formatearCantidad(d.cantidad_producida_real) : '-'}</td><td class="p-3 text-center">${formatearFechaLatina(d.fecha_vencimiento)}</td><td class="p-3 text-right">${costo != null ? `$ ${Math.round(costo).toLocaleString()}` : '-'}</td></tr>`; }).join('')}</tbody></table>
         </div>
         ${o.detalle.some(d => d.consumo.length) ? `<div>
             <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Consumo real de materia prima (por producto)</h3>
